@@ -16,9 +16,7 @@ import {
   Moon,
   Sun,
   Laptop,
-  CheckCircle2,
   GraduationCap,
-  Sparkles,
   ArrowRight,
   Sliders,
   Eye,
@@ -31,9 +29,10 @@ import type { Course } from "../../data";
 import type { AppRoute } from "../../router";
 import { normalizeArabicText } from "../../utils";
 import { FALLBACK_MAJORS } from "../../services/majorService";
-import { themeManager, type ThemeMode } from "../../themeManager";
+import { themeManager } from "../../themeManager";
 import { triggerHaptic } from "../../utils/haptics";
 import { togglePrivacyMask } from "../../services/privacyMaskStore";
+import { BaseModal } from "../common/BaseModal";
 
 export interface CommandPaletteProps {
   isOpen: boolean;
@@ -72,14 +71,14 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
   onNavigate,
   onSelectCourse,
   onOpenExport,
-  onOpenMajorSelector,
+  onOpenMajorSelector: _onOpenMajorSelector,
   onSelectMajor,
   onOpenComparison,
   onOpenCalendar,
   onOpenSystemHealth,
   onOpenAdvisor,
   onPrintTranscript,
-  activeMajorId,
+  activeMajorId: _activeMajorId,
   isAdmin = false,
 }) => {
   const [query, setQuery] = useState("");
@@ -92,17 +91,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
       setQuery("");
       setSelectedIndex(0);
       triggerHaptic("light");
-      setTimeout(() => inputRef.current?.focus(), 50);
     }
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = originalOverflow;
-    };
   }, [isOpen]);
 
   // Construct actions
@@ -388,6 +377,10 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
     onSelectMajor,
     onOpenComparison,
     onPrintTranscript,
+    isAdmin,
+    onOpenAdvisor,
+    onOpenCalendar,
+    onOpenSystemHealth,
   ]);
 
   // Filter actions based on query
@@ -456,9 +449,6 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
         ) {
           executeSelected(selectedIndex);
         }
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
       }
     };
 
@@ -481,136 +471,134 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
     }
   }, [selectedIndex]);
 
-  if (!isOpen) return null;
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="لوحة الأوامر السريعة"
-      className="fixed inset-0 z-[var(--z-modal)] flex items-start justify-center pt-14 sm:pt-20 px-3 sm:px-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150 no-print"
-      onClick={onClose}
+    <BaseModal
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="لوحة الأوامر السريعة"
+      variant="top"
+      maxWidth="max-w-xl"
+      hideCloseButton
+      initialFocusRef={inputRef}
+      className="rounded-2xl max-h-[80vh]"
+      bodyClassName="flex flex-col flex-1 min-h-0 overflow-hidden"
     >
+      {/* Search Input Bar */}
+      <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--line)] bg-[var(--sunken)]/50">
+        <Search size={18} className="text-[var(--text-3)] shrink-0" />
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setSelectedIndex(0);
+          }}
+          placeholder="ابحث عن مساق، إجراء، تخصص، أو نمط عرض... (Ctrl+K)"
+          className="flex-1 bg-transparent border-0 outline-none text-sm font-semibold text-[var(--text)] placeholder:text-[var(--text-3)]"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            className="p-1 rounded text-[var(--text-3)] hover:text-[var(--text)] cursor-pointer"
+          >
+            <X size={15} />
+          </button>
+        )}
+        <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--surface)] border border-[var(--line-control)] text-[var(--text-3)]">
+          ESC للإغلاق
+        </span>
+      </div>
+
+      {/* Results List */}
       <div
-        className="w-full max-w-xl bg-[var(--surface)] border border-[var(--line-control)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh] animate-in zoom-in-95 duration-150"
-        onClick={(e) => e.stopPropagation()}
+        ref={listRef}
+        className="flex-1 overflow-y-auto p-2 space-y-1 divide-y divide-[var(--line)]/40 divide-solid divide-opacity-30"
       >
-        {/* Search Input Bar */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--line)] bg-[var(--sunken)]/50">
-          <Search size={18} className="text-[var(--text-3)] shrink-0" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setSelectedIndex(0);
-            }}
-            placeholder="ابحث عن مساق، إجراء، تخصص، أو نمط عرض... (Ctrl+K)"
-            className="flex-1 bg-transparent border-0 outline-none text-sm font-semibold text-[var(--text)] placeholder:text-[var(--text-3)]"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              className="p-1 rounded text-[var(--text-3)] hover:text-[var(--text)] cursor-pointer"
-            >
-              <X size={15} />
-            </button>
-          )}
-          <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--surface)] border border-[var(--line-control)] text-[var(--text-3)]">
-            ESC للإغلاق
-          </span>
-        </div>
-
-        {/* Results List */}
-        <div
-          ref={listRef}
-          className="flex-1 overflow-y-auto p-2 space-y-1 divide-y divide-[var(--line)]/40 divide-solid divide-opacity-30"
-        >
-          {filteredActions.length === 0 ? (
-            <div className="py-12 text-center text-xs text-[var(--text-3)]">
-              لم يتم العثور على إجراءات أو مساقات مطابقة لـ «{query}»
-            </div>
-          ) : (
-            filteredActions.map((action, idx) => {
-              const isSelected = idx === selectedIndex;
-              return (
-                <div
-                  key={action.id}
-                  onClick={() => executeSelected(idx)}
-                  onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-colors select-none ${
-                    isSelected
-                      ? "bg-[var(--accent)] text-[var(--text-on-accent)] font-bold shadow-xs"
-                      : "text-[var(--text)] hover:bg-[var(--sunken)]"
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                        isSelected
-                          ? "bg-white/20 text-white"
-                          : "bg-[var(--sunken)] text-[var(--text)]"
-                      }`}
-                    >
-                      {action.icon}
-                    </div>
-                    <div className="truncate">
-                      <div className="text-[13px] leading-tight truncate">
-                        {action.title}
-                      </div>
-                      {action.subtitle && (
-                        <div
-                          className={`text-[11px] truncate mt-0.5 ${
-                            isSelected
-                              ? "text-white/80"
-                              : "text-[var(--text-3)] font-normal"
-                          }`}
-                        >
-                          {action.subtitle}
-                        </div>
-                      )}
-                    </div>
+        {filteredActions.length === 0 ? (
+          <div className="py-12 text-center text-xs text-[var(--text-3)]">
+            لم يتم العثور على إجراءات أو مساقات مطابقة لـ «{query}»
+          </div>
+        ) : (
+          filteredActions.map((action, idx) => {
+            const isSelected = idx === selectedIndex;
+            return (
+              <button
+                type="button"
+                key={action.id}
+                onClick={() => executeSelected(idx)}
+                onMouseEnter={() => setSelectedIndex(idx)}
+                className={`w-full text-right flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-colors select-none ${
+                  isSelected
+                    ? "bg-[var(--accent)] text-[var(--text-on-accent)] font-bold shadow-xs"
+                    : "text-[var(--text)] hover:bg-[var(--sunken)]"
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                      isSelected
+                        ? "bg-white/20 text-white"
+                        : "bg-[var(--sunken)] text-[var(--text)]"
+                    }`}
+                  >
+                    {action.icon}
                   </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {action.category === "theme" && (
-                      <span
-                        className={`text-[10px] px-2 py-0.5 rounded font-mono ${
+                  <div className="truncate">
+                    <div className="text-[13px] leading-tight truncate">
+                      {action.title}
+                    </div>
+                    {action.subtitle && (
+                      <div
+                        className={`text-[11px] truncate mt-0.5 ${
                           isSelected
-                            ? "bg-white/20 text-white"
-                            : "bg-[var(--sunken)] text-[var(--text-3)]"
+                            ? "text-white/80"
+                            : "text-[var(--text-3)] font-normal"
                         }`}
                       >
-                        مظهر
-                      </span>
+                        {action.subtitle}
+                      </div>
                     )}
-                    <ArrowRight
-                      size={13}
-                      className={`transition-transform ${
-                        isSelected
-                          ? "translate-x-0.5 text-white"
-                          : "text-transparent"
-                      }`}
-                    />
                   </div>
                 </div>
-              );
-            })
-          )}
-        </div>
 
-        {/* Footer shortcuts helper */}
-        <div className="px-4 py-2 border-t border-[var(--line)] bg-[var(--sunken)]/60 text-[11px] text-[var(--text-3)] flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span>↑↓ للتنقل</span>
-            <span>↵ للاختيار</span>
-            <span>ESC للإلغاء</span>
-          </div>
-          <span className="font-mono text-[10px]">Command Palette 2.0</span>
-        </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {action.category === "theme" && (
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded font-mono ${
+                        isSelected
+                          ? "bg-white/20 text-white"
+                          : "bg-[var(--sunken)] text-[var(--text-3)]"
+                      }`}
+                    >
+                      مظهر
+                    </span>
+                  )}
+                  <ArrowRight
+                    size={13}
+                    className={`transition-transform ${
+                      isSelected
+                        ? "translate-x-0.5 text-white"
+                        : "text-transparent"
+                    }`}
+                  />
+                </div>
+              </button>
+            );
+          })
+        )}
       </div>
-    </div>
+
+      {/* Footer shortcuts helper */}
+      <div className="px-4 py-2 border-t border-[var(--line)] bg-[var(--sunken)]/60 text-[11px] text-[var(--text-3)] flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <span>↑↓ للتنقل</span>
+          <span>↵ للاختيار</span>
+          <span>ESC للإلغاء</span>
+        </div>
+        <span className="font-mono text-[10px]">Command Palette 2.0</span>
+      </div>
+    </BaseModal>
   );
 };

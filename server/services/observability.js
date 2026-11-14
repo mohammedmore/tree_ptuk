@@ -27,7 +27,6 @@ const statusCodes = {
 };
 const requestsByMethod = {};
 const routeStats = new Map();
-const startTime = Date.now();
 
 /**
  * Normalizes dynamic paths into static route templates to prevent high cardinality.
@@ -393,19 +392,21 @@ export function toPrometheusFormat() {
       "sqlite_database_size_bytes",
       "Size of SQLite database file on disk",
       "gauge",
-      summary.database.metrics.sizeBytes || 0,
+      summary.database.metrics?.sizeBytes ?? 0,
     );
     addMetric(
       "sqlite_wal_size_bytes",
       "Size of SQLite WAL file on disk",
       "gauge",
-      summary.database.metrics.walSizeBytes || 0,
+      summary.database.metrics?.walSizeBytes ?? 0,
     );
     addMetric(
       "sqlite_registered_students_total",
       "Count of student profiles stored in SQLite",
       "gauge",
-      summary.database.metrics.studentsCount || 0,
+      summary.database.metrics?.tableCounts?.students ??
+        summary.database.metrics?.studentsCount ??
+        0,
     );
   }
 

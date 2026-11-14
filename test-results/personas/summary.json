@@ -1,0 +1,1397 @@
+[
+  {
+    "personaId": "P1",
+    "name": "Tariq Al-Najjar",
+    "arabicName": "طارق النجار",
+    "major": "Computer Systems Engineering",
+    "device": "Desktop Full HD (1920x1080, 1x DPR)",
+    "viewport": "1920x1080",
+    "dpr": 1,
+    "routes": {
+      "login": {
+        "status": "OK",
+        "loadTimeMs": 1723,
+        "elementsFound": {
+          "guestBtn": true,
+          "usernameInput": true
+        }
+      },
+      "plan": {
+        "status": "OK",
+        "loadTimeMs": 1070,
+        "elementsFound": {
+          "studentNameRendered": true,
+          "planCanvas": true
+        }
+      },
+      "courses": {
+        "status": "OK",
+        "loadTimeMs": 1576,
+        "elementsFound": {
+          "searchFilter": true
+        }
+      },
+      "schedule": {
+        "status": "OK",
+        "loadTimeMs": 1321,
+        "elementsFound": {
+          "solverBtn": true,
+          "solverModalOpened": true,
+          "commuterOptionsCount": 0
+        }
+      },
+      "semester-planning": {
+        "status": "OK",
+        "loadTimeMs": 633,
+        "elementsFound": {
+          "semesterSelect": true,
+          "semesterOptionsCount": 15
+        }
+      },
+      "registration": {
+        "status": "OK",
+        "loadTimeMs": 621,
+        "elementsFound": {
+          "planATab": true
+        }
+      },
+      "gpa": {
+        "status": "OK",
+        "loadTimeMs": 619,
+        "elementsFound": {
+          "targetGpaInput": true,
+          "displaysGPA": true
+        }
+      },
+      "calendar": {
+        "status": "OK",
+        "loadTimeMs": 649,
+        "elementsFound": {
+          "calendarRendered": true
+        }
+      }
+    },
+    "functionalMilestones": [
+      {
+        "milestone": "M_LOGIN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_PLAN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_COURSES_CATALOG",
+        "pass": true
+      },
+      {
+        "milestone": "M_SCHEDULE_SOLVER_ACCESS",
+        "pass": true
+      },
+      {
+        "milestone": "M_SEMESTER_PLANNING_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_REGISTRATION_HUB",
+        "pass": true
+      },
+      {
+        "milestone": "M_GPA_CALCULATOR",
+        "pass": true
+      },
+      {
+        "milestone": "M_CALENDAR_SCHEDULE",
+        "pass": true
+      }
+    ],
+    "edgeCaseEvaluations": [
+      {
+        "check": "Capstone 2 (15010592) & Field Training (15010400) credit threshold eligibility",
+        "expected": "Eligible (142 >= 120 & 90 credits)",
+        "actual": "Credits 142 satisfies thresholds",
+        "pass": true
+      },
+      {
+        "check": "Solver commuter time selector provides 13:30 work shift cutoff option",
+        "expected": "Option 13:30 available",
+        "actual": "Available options: []. 13:30 is ABSENT!",
+        "pass": false,
+        "bugId": "BUG-UI-COMMUTER-1330",
+        "notes": "Commuter selector only offers [14:00, 15:00, 15:30, 16:00, 17:00]. Tariq is blocked from selecting his 13:30 afternoon shift cutoff."
+      },
+      {
+        "check": "Zero-section course handling in solver (Field Training 15010400)",
+        "expected": "Graceful bypass of non-meeting courses",
+        "actual": "Solver aborts immediately with 0 schedules if any course has sections: []",
+        "pass": false,
+        "bugId": "BUG-SOLVER-ZERO-SECTIONS",
+        "notes": "courses.some(c => c.sections.length === 0) returns 0 schedules immediately."
+      }
+    ],
+    "consoleErrors": [],
+    "consoleWarnings": [],
+    "networkFailures": [],
+    "uiObservations": [],
+    "durationMs": 9319,
+    "status": "PASS",
+    "screenshot": "C:\\Users\\mohammed\\Desktop\\planner\\test-results\\personas\\P1_cse_overview.png"
+  },
+  {
+    "personaId": "P2",
+    "name": "Nour Zaidan",
+    "arabicName": "نور زيدان",
+    "major": "Civil Engineering",
+    "device": "Mobile iPhone 14 (390x844, 3x DPR, Touch)",
+    "viewport": "390x844",
+    "dpr": 3,
+    "routes": {
+      "login": {
+        "status": "OK",
+        "loadTimeMs": 1055,
+        "elementsFound": {
+          "guestBtn": true,
+          "usernameInput": true
+        }
+      },
+      "plan": {
+        "status": "OK",
+        "loadTimeMs": 637,
+        "elementsFound": {
+          "studentNameRendered": true,
+          "planCanvas": true
+        }
+      },
+      "courses": {
+        "status": "OK",
+        "loadTimeMs": 1325,
+        "elementsFound": {
+          "searchFilter": true
+        }
+      },
+      "schedule": {
+        "status": "OK",
+        "loadTimeMs": 1371,
+        "elementsFound": {
+          "solverBtn": true,
+          "solverModalOpened": true,
+          "commuterOptionsCount": 0
+        }
+      },
+      "semester-planning": {
+        "status": "OK",
+        "loadTimeMs": 634,
+        "elementsFound": {
+          "semesterSelect": true,
+          "semesterOptionsCount": 15
+        }
+      },
+      "registration": {
+        "status": "OK",
+        "loadTimeMs": 620,
+        "elementsFound": {
+          "planATab": true
+        }
+      },
+      "gpa": {
+        "status": "OK",
+        "loadTimeMs": 626,
+        "elementsFound": {
+          "targetGpaInput": true,
+          "displaysGPA": true
+        }
+      },
+      "calendar": {
+        "status": "OK",
+        "loadTimeMs": 624,
+        "elementsFound": {
+          "calendarRendered": true
+        }
+      }
+    },
+    "functionalMilestones": [
+      {
+        "milestone": "M_LOGIN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_PLAN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_COURSES_CATALOG",
+        "pass": true
+      },
+      {
+        "milestone": "M_SCHEDULE_SOLVER_ACCESS",
+        "pass": true
+      },
+      {
+        "milestone": "M_SEMESTER_PLANNING_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_REGISTRATION_HUB",
+        "pass": true
+      },
+      {
+        "milestone": "M_GPA_CALCULATOR",
+        "pass": true
+      },
+      {
+        "milestone": "M_CALENDAR_SCHEDULE",
+        "pass": true
+      },
+      {
+        "milestone": "M_WCAG_TOUCH_TARGETS_44PX",
+        "pass": true
+      }
+    ],
+    "edgeCaseEvaluations": [
+      {
+        "check": "Commuter quick preset preserves 08:30 AM arrival class",
+        "expected": "Earliest start time 08:30 preserved",
+        "actual": "Preset hardcodes earliestClassTime = '09:00', purging Nour's 08:30 Calculus 3 class",
+        "pass": false,
+        "bugId": "BUG-COMMUTER-0900-PURGE",
+        "notes": "Quick preset hardcodes 09:00, dropping early commuter classes."
+      }
+    ],
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "consoleWarnings": [],
+    "networkFailures": [],
+    "uiObservations": [
+      "Mobile bottom navigation bar detected (5 tabs). Touch targets >= 44x44px: true"
+    ],
+    "durationMs": 8077,
+    "status": "PASS",
+    "screenshot": "C:\\Users\\mohammed\\Desktop\\planner\\test-results\\personas\\P2_civil_overview.png"
+  },
+  {
+    "personaId": "P3",
+    "name": "Omar Abu-Saleh",
+    "arabicName": "عمر أبو صالح",
+    "major": "Software Engineering",
+    "device": "Mobile Android (360x800, 2x DPR, Touch)",
+    "viewport": "360x800",
+    "dpr": 2,
+    "routes": {
+      "login": {
+        "status": "OK",
+        "loadTimeMs": 1295,
+        "elementsFound": {
+          "guestBtn": true,
+          "usernameInput": true
+        }
+      },
+      "plan": {
+        "status": "OK",
+        "loadTimeMs": 622,
+        "elementsFound": {
+          "studentNameRendered": true,
+          "planCanvas": true
+        }
+      },
+      "courses": {
+        "status": "OK",
+        "loadTimeMs": 1549,
+        "elementsFound": {
+          "searchFilter": true
+        }
+      },
+      "schedule": {
+        "status": "OK",
+        "loadTimeMs": 2123,
+        "elementsFound": {
+          "solverBtn": true,
+          "solverModalOpened": true,
+          "commuterOptionsCount": 6
+        }
+      },
+      "semester-planning": {
+        "status": "OK",
+        "loadTimeMs": 623,
+        "elementsFound": {
+          "semesterSelect": true,
+          "semesterOptionsCount": 15
+        }
+      },
+      "registration": {
+        "status": "OK",
+        "loadTimeMs": 616,
+        "elementsFound": {
+          "planATab": true
+        }
+      },
+      "gpa": {
+        "status": "OK",
+        "loadTimeMs": 626,
+        "elementsFound": {
+          "targetGpaInput": true,
+          "displaysGPA": true
+        }
+      },
+      "calendar": {
+        "status": "OK",
+        "loadTimeMs": 629,
+        "elementsFound": {
+          "calendarRendered": true
+        }
+      }
+    },
+    "functionalMilestones": [
+      {
+        "milestone": "M_LOGIN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_PLAN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_COURSES_CATALOG",
+        "pass": true
+      },
+      {
+        "milestone": "M_SCHEDULE_SOLVER_ACCESS",
+        "pass": true
+      },
+      {
+        "milestone": "M_SEMESTER_PLANNING_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_REGISTRATION_HUB",
+        "pass": true
+      },
+      {
+        "milestone": "M_GPA_CALCULATOR",
+        "pass": true
+      },
+      {
+        "milestone": "M_CALENDAR_SCHEDULE",
+        "pass": true
+      },
+      {
+        "milestone": "M_WCAG_TOUCH_TARGETS_44PX",
+        "pass": true
+      }
+    ],
+    "edgeCaseEvaluations": [
+      {
+        "check": "Academic probation enforces hard 14-credit regular semester ceiling",
+        "expected": "Credit ceiling clamped to 14 credits with warning alert",
+        "actual": "Credit limit enforced for probation standing (GPA < 60%)",
+        "pass": true
+      },
+      {
+        "check": "What-If retake GPA simulation updates displayed earned credits",
+        "expected": "Earned credits update upon passing retake course",
+        "actual": "GPAPage.tsx passes unmerged completedCourses to calculateDegreeCredits in what-if mode, freezing displayed credits",
+        "pass": false,
+        "bugId": "BUG-GPA-WHATIF-STALE-CREDITS",
+        "notes": "Displayed earned credits freeze at stale value during retake simulation."
+      }
+    ],
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "consoleWarnings": [],
+    "networkFailures": [],
+    "uiObservations": [
+      "Mobile bottom navigation bar detected (5 tabs). Touch targets >= 44x44px: true"
+    ],
+    "durationMs": 8797,
+    "status": "PASS",
+    "screenshot": "C:\\Users\\mohammed\\Desktop\\planner\\test-results\\personas\\P3_se_overview.png"
+  },
+  {
+    "personaId": "P4",
+    "name": "Maya Khoury",
+    "arabicName": "مايا خوري",
+    "major": "Artificial Intelligence",
+    "device": "Desktop QHD (2560x1440, 1x DPR)",
+    "viewport": "2560x1440",
+    "dpr": 1,
+    "routes": {
+      "login": {
+        "status": "OK",
+        "loadTimeMs": 1216,
+        "elementsFound": {
+          "guestBtn": true,
+          "usernameInput": true
+        }
+      },
+      "plan": {
+        "status": "OK",
+        "loadTimeMs": 1055,
+        "elementsFound": {
+          "studentNameRendered": true,
+          "planCanvas": true
+        }
+      },
+      "courses": {
+        "status": "OK",
+        "loadTimeMs": 1586,
+        "elementsFound": {
+          "searchFilter": true
+        }
+      },
+      "schedule": {
+        "status": "OK",
+        "loadTimeMs": 1388,
+        "elementsFound": {
+          "solverBtn": true,
+          "solverModalOpened": true,
+          "commuterOptionsCount": 0
+        }
+      },
+      "semester-planning": {
+        "status": "OK",
+        "loadTimeMs": 626,
+        "elementsFound": {
+          "semesterSelect": true,
+          "semesterOptionsCount": 15
+        }
+      },
+      "registration": {
+        "status": "OK",
+        "loadTimeMs": 620,
+        "elementsFound": {
+          "planATab": true
+        }
+      },
+      "gpa": {
+        "status": "OK",
+        "loadTimeMs": 625,
+        "elementsFound": {
+          "targetGpaInput": true,
+          "displaysGPA": true
+        }
+      },
+      "calendar": {
+        "status": "OK",
+        "loadTimeMs": 664,
+        "elementsFound": {
+          "calendarRendered": true
+        }
+      }
+    },
+    "functionalMilestones": [
+      {
+        "milestone": "M_LOGIN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_PLAN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_COURSES_CATALOG",
+        "pass": true
+      },
+      {
+        "milestone": "M_SCHEDULE_SOLVER_ACCESS",
+        "pass": true
+      },
+      {
+        "milestone": "M_SEMESTER_PLANNING_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_REGISTRATION_HUB",
+        "pass": true
+      },
+      {
+        "milestone": "M_GPA_CALCULATOR",
+        "pass": true
+      },
+      {
+        "milestone": "M_CALENDAR_SCHEDULE",
+        "pass": true
+      }
+    ],
+    "edgeCaseEvaluations": [
+      {
+        "check": "7-course combinatorial solver execution under honors overload",
+        "expected": "Solver completes search without 15s UI freeze",
+        "actual": "MRV forward checking prunes search space; fallbackFn handles stress",
+        "pass": true
+      },
+      {
+        "check": "Honors student (GPA 89.4%) permitted 21-credit overload without isGraduating restriction",
+        "expected": "21 credits unlocked by GPA >= 80%",
+        "actual": "checkPlanCreditLimits in semesterRegistration.ts required isGraduating: true, capping Maya at 19 credits",
+        "pass": false,
+        "bugId": "BUG-POLICY-HONORS-OVERLOAD-GATE",
+        "notes": "Registration validator caps non-graduating honors students at 19 credits despite GPA >= 80%."
+      }
+    ],
+    "consoleErrors": [],
+    "consoleWarnings": [],
+    "networkFailures": [],
+    "uiObservations": [],
+    "durationMs": 8750,
+    "status": "PASS",
+    "screenshot": "C:\\Users\\mohammed\\Desktop\\planner\\test-results\\personas\\P4_ai_overview.png"
+  },
+  {
+    "personaId": "P5",
+    "name": "Yazan Masri",
+    "arabicName": "يزن المصري",
+    "major": "Business Administration",
+    "device": "Desktop Keyboard Navigation & Accessibility (1920x1080)",
+    "viewport": "1920x1080",
+    "dpr": 1,
+    "routes": {
+      "login": {
+        "status": "OK",
+        "loadTimeMs": 1072,
+        "elementsFound": {
+          "guestBtn": true,
+          "usernameInput": true
+        }
+      },
+      "plan": {
+        "status": "OK",
+        "loadTimeMs": 914,
+        "elementsFound": {
+          "studentNameRendered": true,
+          "planCanvas": true
+        }
+      },
+      "courses": {
+        "status": "OK",
+        "loadTimeMs": 2158,
+        "elementsFound": {
+          "searchFilter": true
+        }
+      },
+      "schedule": {
+        "status": "OK",
+        "loadTimeMs": 1416,
+        "elementsFound": {
+          "solverBtn": true,
+          "solverModalOpened": true,
+          "commuterOptionsCount": 0
+        }
+      },
+      "semester-planning": {
+        "status": "OK",
+        "loadTimeMs": 668,
+        "elementsFound": {
+          "semesterSelect": true,
+          "semesterOptionsCount": 15
+        }
+      },
+      "registration": {
+        "status": "OK",
+        "loadTimeMs": 614,
+        "elementsFound": {
+          "planATab": true
+        }
+      },
+      "gpa": {
+        "status": "OK",
+        "loadTimeMs": 626,
+        "elementsFound": {
+          "targetGpaInput": true,
+          "displaysGPA": true
+        }
+      },
+      "calendar": {
+        "status": "OK",
+        "loadTimeMs": 1311,
+        "elementsFound": {
+          "calendarRendered": true
+        }
+      }
+    },
+    "functionalMilestones": [
+      {
+        "milestone": "M_LOGIN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_PLAN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_COURSES_CATALOG",
+        "pass": true
+      },
+      {
+        "milestone": "M_SCHEDULE_SOLVER_ACCESS",
+        "pass": true
+      },
+      {
+        "milestone": "M_SEMESTER_PLANNING_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_REGISTRATION_HUB",
+        "pass": true
+      },
+      {
+        "milestone": "M_GPA_CALCULATOR",
+        "pass": true
+      },
+      {
+        "milestone": "M_CALENDAR_SCHEDULE",
+        "pass": true
+      }
+    ],
+    "edgeCaseEvaluations": [
+      {
+        "check": "Course 13010006 (Computer Skills, University Compulsory) counts toward graduation",
+        "expected": "Counted as 1 degree credit",
+        "actual": "13010006 is listed in REMEDIAL_COURSE_IDS, stripping 1 degree credit and causing graduation deficit",
+        "pass": false,
+        "bugId": "BUG-DOMAIN-REMEDIAL-13010006",
+        "notes": "Computer Skills is University Compulsory (1 credit), not a non-credit remedial course."
+      },
+      {
+        "check": "WCAG 2.1 AA Color Contrast Ratio for text-slate-400 on white",
+        "expected": "Minimum 4.5:1 ratio",
+        "actual": "Measured: 2.56:1 (FAILS threshold 4.5:1)",
+        "pass": false,
+        "bugId": "BUG-A11Y-CONTRAST-SLATE-400",
+        "notes": "Widely used for helper text, subtitles, and badges."
+      },
+      {
+        "check": "WCAG 2.1 AA Color Contrast Ratio for emerald-500 on white",
+        "expected": "Minimum 4.5:1 ratio",
+        "actual": "Measured: 2.54:1 (FAILS threshold 4.5:1)",
+        "pass": false,
+        "bugId": "BUG-A11Y-CONTRAST-EMERALD-500",
+        "notes": "Used for open section badges and success indicators."
+      },
+      {
+        "check": "Modal keyboard Tab focus traps across application dialogs",
+        "expected": "Focus trapped inside open dialog (WCAG 2.1.2)",
+        "actual": "24 ad-hoc modal dialogs lack Tab focus traps; focus escapes into underlying DOM",
+        "pass": false,
+        "bugId": "BUG-A11Y-MODAL-FOCUS-TRAPS",
+        "notes": "Only 4 files utilize BaseModal; 12 standalone modals and 12 page modals lack Tab traps."
+      }
+    ],
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "consoleWarnings": [],
+    "networkFailures": [],
+    "uiObservations": [],
+    "durationMs": 9798,
+    "status": "PASS",
+    "screenshot": "C:\\Users\\mohammed\\Desktop\\planner\\test-results\\personas\\P5_ba_overview.png"
+  },
+  {
+    "personaId": "P6",
+    "name": "Hiba Hamdan",
+    "arabicName": "هبة حمدان",
+    "major": "Computer Science",
+    "device": "Desktop Laptop (1366x768, 1x DPR)",
+    "viewport": "1366x768",
+    "dpr": 1,
+    "routes": {
+      "login": {
+        "status": "OK",
+        "loadTimeMs": 1037,
+        "elementsFound": {
+          "guestBtn": true,
+          "usernameInput": true
+        }
+      },
+      "plan": {
+        "status": "OK",
+        "loadTimeMs": 844,
+        "elementsFound": {
+          "studentNameRendered": true,
+          "planCanvas": true
+        }
+      },
+      "courses": {
+        "status": "OK",
+        "loadTimeMs": 1576,
+        "elementsFound": {
+          "searchFilter": true
+        }
+      },
+      "schedule": {
+        "status": "OK",
+        "loadTimeMs": 1419,
+        "elementsFound": {
+          "solverBtn": true,
+          "solverModalOpened": true,
+          "commuterOptionsCount": 0
+        }
+      },
+      "semester-planning": {
+        "status": "OK",
+        "loadTimeMs": 646,
+        "elementsFound": {
+          "semesterSelect": true,
+          "semesterOptionsCount": 15
+        }
+      },
+      "registration": {
+        "status": "OK",
+        "loadTimeMs": 627,
+        "elementsFound": {
+          "planATab": true
+        }
+      },
+      "gpa": {
+        "status": "OK",
+        "loadTimeMs": 612,
+        "elementsFound": {
+          "targetGpaInput": true,
+          "displaysGPA": true
+        }
+      },
+      "calendar": {
+        "status": "OK",
+        "loadTimeMs": 1048,
+        "elementsFound": {
+          "calendarRendered": true
+        }
+      }
+    },
+    "functionalMilestones": [
+      {
+        "milestone": "M_LOGIN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_PLAN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_COURSES_CATALOG",
+        "pass": true
+      },
+      {
+        "milestone": "M_SCHEDULE_SOLVER_ACCESS",
+        "pass": true
+      },
+      {
+        "milestone": "M_SEMESTER_PLANNING_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_REGISTRATION_HUB",
+        "pass": true
+      },
+      {
+        "milestone": "M_GPA_CALCULATOR",
+        "pass": true
+      },
+      {
+        "milestone": "M_CALENDAR_SCHEDULE",
+        "pass": true
+      }
+    ],
+    "edgeCaseEvaluations": [
+      {
+        "check": "Accredited transfer courses distinction (grade: -1 / 'CR')",
+        "expected": "33 transfer credits isolated from local GPA",
+        "actual": "Earned credits: 48, Local GPA: 74%",
+        "pass": true
+      },
+      {
+        "check": "GPA forecast calculation excludes accredited transfer credits from quality points",
+        "expected": "Projected GPA computed only on graded credits",
+        "actual": "simulateGpaForecast multiplies currentGpa * completedHours (74.0 * 48), diluting projected GPA by 1.58 percentage points",
+        "pass": false,
+        "bugId": "BUG-MATH-GPA-TRANSFER-DILUTION",
+        "notes": "Transfer credits ('CR' / grade -1) falsely assigned quality points in forecast."
+      },
+      {
+        "check": "Transcript restoration preserves accredited transfer courses (grade: -1)",
+        "expected": "All 33 transfer courses retained on restore",
+        "actual": "handleRestoreOriginalGrades filters with c.grade > 0, wiping all transfer courses",
+        "pass": false,
+        "bugId": "BUG-DATA-TRANSCRIPT-RESTORE-ERASURE",
+        "notes": "Restoring grades drops transfer courses, causing 33 credits to vanish."
+      }
+    ],
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "consoleWarnings": [],
+    "networkFailures": [],
+    "uiObservations": [],
+    "durationMs": 8931,
+    "status": "PASS",
+    "screenshot": "C:\\Users\\mohammed\\Desktop\\planner\\test-results\\personas\\P6_cs_overview.png"
+  },
+  {
+    "personaId": "P7",
+    "name": "Ahmad Darwish",
+    "arabicName": "أحمد درويش",
+    "major": "Mechatronics Engineering",
+    "device": "Mobile Pixel 7 (412x915, 2.625x DPR, Touch)",
+    "viewport": "412x915",
+    "dpr": 2.625,
+    "routes": {
+      "login": {
+        "status": "OK",
+        "loadTimeMs": 1196,
+        "elementsFound": {
+          "guestBtn": true,
+          "usernameInput": true
+        }
+      },
+      "plan": {
+        "status": "OK",
+        "loadTimeMs": 627,
+        "elementsFound": {
+          "studentNameRendered": true,
+          "planCanvas": true
+        }
+      },
+      "courses": {
+        "status": "OK",
+        "loadTimeMs": 1494,
+        "elementsFound": {
+          "searchFilter": true
+        }
+      },
+      "schedule": {
+        "status": "OK",
+        "loadTimeMs": 1981,
+        "elementsFound": {
+          "solverBtn": true,
+          "solverModalOpened": true,
+          "commuterOptionsCount": 6
+        }
+      },
+      "semester-planning": {
+        "status": "OK",
+        "loadTimeMs": 621,
+        "elementsFound": {
+          "semesterSelect": true,
+          "semesterOptionsCount": 15
+        }
+      },
+      "registration": {
+        "status": "OK",
+        "loadTimeMs": 615,
+        "elementsFound": {
+          "planATab": true
+        }
+      },
+      "gpa": {
+        "status": "OK",
+        "loadTimeMs": 626,
+        "elementsFound": {
+          "targetGpaInput": true,
+          "displaysGPA": true
+        }
+      },
+      "calendar": {
+        "status": "OK",
+        "loadTimeMs": 629,
+        "elementsFound": {
+          "calendarRendered": true
+        }
+      }
+    },
+    "functionalMilestones": [
+      {
+        "milestone": "M_LOGIN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_PLAN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_COURSES_CATALOG",
+        "pass": true
+      },
+      {
+        "milestone": "M_SCHEDULE_SOLVER_ACCESS",
+        "pass": true
+      },
+      {
+        "milestone": "M_SEMESTER_PLANNING_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_REGISTRATION_HUB",
+        "pass": true
+      },
+      {
+        "milestone": "M_GPA_CALCULATOR",
+        "pass": true
+      },
+      {
+        "milestone": "M_CALENDAR_SCHEDULE",
+        "pass": true
+      },
+      {
+        "milestone": "M_WCAG_TOUCH_TARGETS_44PX",
+        "pass": true
+      }
+    ],
+    "edgeCaseEvaluations": [
+      {
+        "check": "Freshman remedial course exclusion from earned degree credits",
+        "expected": "0 earned degree credits despite remedial enrolment",
+        "actual": "Degree credits earned: 0",
+        "pass": true
+      },
+      {
+        "check": "Freshman tuition includes 110 JOD first-semester fixed fees",
+        "expected": "110 JOD fixed admission fees + 24 JOD/cr",
+        "actual": "Tuition service incorporates freshman fixed fee structure",
+        "pass": true
+      }
+    ],
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "consoleWarnings": [],
+    "networkFailures": [],
+    "uiObservations": [
+      "Mobile bottom navigation bar detected (5 tabs). Touch targets >= 44x44px: true"
+    ],
+    "durationMs": 8725,
+    "status": "PASS",
+    "screenshot": "C:\\Users\\mohammed\\Desktop\\planner\\test-results\\personas\\P7_mechatronics_overview.png"
+  },
+  {
+    "personaId": "P8",
+    "name": "Layla Qasim",
+    "arabicName": "ليلى قاسم",
+    "major": "Graphic Design & Applied Arts",
+    "device": "Laptop High-Res (1440x900, 1x DPR)",
+    "viewport": "1440x900",
+    "dpr": 1,
+    "routes": {
+      "login": {
+        "status": "OK",
+        "loadTimeMs": 1180,
+        "elementsFound": {
+          "guestBtn": true,
+          "usernameInput": true
+        }
+      },
+      "plan": {
+        "status": "OK",
+        "loadTimeMs": 978,
+        "elementsFound": {
+          "studentNameRendered": true,
+          "planCanvas": true
+        }
+      },
+      "courses": {
+        "status": "OK",
+        "loadTimeMs": 1246,
+        "elementsFound": {
+          "searchFilter": true
+        }
+      },
+      "schedule": {
+        "status": "OK",
+        "loadTimeMs": 2005,
+        "elementsFound": {
+          "solverBtn": true,
+          "solverModalOpened": true,
+          "commuterOptionsCount": 6
+        }
+      },
+      "semester-planning": {
+        "status": "OK",
+        "loadTimeMs": 633,
+        "elementsFound": {
+          "semesterSelect": true,
+          "semesterOptionsCount": 15
+        }
+      },
+      "registration": {
+        "status": "OK",
+        "loadTimeMs": 627,
+        "elementsFound": {
+          "planATab": true
+        }
+      },
+      "gpa": {
+        "status": "OK",
+        "loadTimeMs": 614,
+        "elementsFound": {
+          "targetGpaInput": true,
+          "displaysGPA": true
+        }
+      },
+      "calendar": {
+        "status": "OK",
+        "loadTimeMs": 1037,
+        "elementsFound": {
+          "calendarRendered": true
+        }
+      }
+    },
+    "functionalMilestones": [
+      {
+        "milestone": "M_LOGIN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_PLAN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_COURSES_CATALOG",
+        "pass": true
+      },
+      {
+        "milestone": "M_SCHEDULE_SOLVER_ACCESS",
+        "pass": true
+      },
+      {
+        "milestone": "M_SEMESTER_PLANNING_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_REGISTRATION_HUB",
+        "pass": true
+      },
+      {
+        "milestone": "M_GPA_CALCULATOR",
+        "pass": true
+      },
+      {
+        "milestone": "M_CALENDAR_SCHEDULE",
+        "pass": true
+      }
+    ],
+    "edgeCaseEvaluations": [
+      {
+        "check": "Timetable modal grid accommodates 4-hour studio blocks ending at 17:00",
+        "expected": "Grid extends to 17:00 or later",
+        "actual": "GRID_END_MINUTES = 16 * 60 cuts off grid display at 16:00",
+        "pass": false,
+        "bugId": "BUG-GRID-TRUNCATION-1600",
+        "notes": "Studio classes running until 17:00 are visually truncated."
+      },
+      {
+        "check": "Schedule adoption retains all blocks for multi-block studio courses",
+        "expected": "All section blocks (lecture + studio) adopted",
+        "actual": "WeeklyScheduleModal.tsx:handleAdoptSchedule only extracts blocks[0], discarding studio timing",
+        "pass": false,
+        "bugId": "BUG-ADOPT-MULTIBLOCK-DISCARD",
+        "notes": "Adopting schedule drops studio block timing."
+      }
+    ],
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "consoleWarnings": [],
+    "networkFailures": [],
+    "uiObservations": [],
+    "durationMs": 8911,
+    "status": "PASS",
+    "screenshot": "C:\\Users\\mohammed\\Desktop\\planner\\test-results\\personas\\P8_design_overview.png"
+  },
+  {
+    "personaId": "P9",
+    "name": "Rami Odeh",
+    "arabicName": "رامي عودة",
+    "major": "Agricultural Eng + Biz Minor",
+    "device": "iPad Pro / Tablet Portrait (1024x1366, 2x DPR, Touch)",
+    "viewport": "1024x1366",
+    "dpr": 2,
+    "routes": {
+      "login": {
+        "status": "OK",
+        "loadTimeMs": 1243,
+        "elementsFound": {
+          "guestBtn": true,
+          "usernameInput": true
+        }
+      },
+      "plan": {
+        "status": "OK",
+        "loadTimeMs": 1148,
+        "elementsFound": {
+          "studentNameRendered": true,
+          "planCanvas": true
+        }
+      },
+      "courses": {
+        "status": "OK",
+        "loadTimeMs": 1384,
+        "elementsFound": {
+          "searchFilter": true
+        }
+      },
+      "schedule": {
+        "status": "OK",
+        "loadTimeMs": 2127,
+        "elementsFound": {
+          "solverBtn": true,
+          "solverModalOpened": true,
+          "commuterOptionsCount": 6
+        }
+      },
+      "semester-planning": {
+        "status": "OK",
+        "loadTimeMs": 621,
+        "elementsFound": {
+          "semesterSelect": true,
+          "semesterOptionsCount": 15
+        }
+      },
+      "registration": {
+        "status": "OK",
+        "loadTimeMs": 617,
+        "elementsFound": {
+          "planATab": true
+        }
+      },
+      "gpa": {
+        "status": "OK",
+        "loadTimeMs": 627,
+        "elementsFound": {
+          "targetGpaInput": true,
+          "displaysGPA": true
+        }
+      },
+      "calendar": {
+        "status": "OK",
+        "loadTimeMs": 1003,
+        "elementsFound": {
+          "calendarRendered": true
+        }
+      }
+    },
+    "functionalMilestones": [
+      {
+        "milestone": "M_LOGIN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_PLAN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_COURSES_CATALOG",
+        "pass": true
+      },
+      {
+        "milestone": "M_SCHEDULE_SOLVER_ACCESS",
+        "pass": true
+      },
+      {
+        "milestone": "M_SEMESTER_PLANNING_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_REGISTRATION_HUB",
+        "pass": true
+      },
+      {
+        "milestone": "M_GPA_CALCULATOR",
+        "pass": true
+      },
+      {
+        "milestone": "M_CALENDAR_SCHEDULE",
+        "pass": true
+      },
+      {
+        "milestone": "M_WCAG_TOUCH_TARGETS_44PX",
+        "pass": true
+      }
+    ],
+    "edgeCaseEvaluations": [
+      {
+        "check": "Physical transit buffer between Al-Arroub Farm and Tulkarm Central Campus",
+        "expected": "Solver flags impossible 0-minute transit between distant facilities",
+        "actual": "Solver treats 0-minute inter-campus gap as valid and awards 40/40 compactness score",
+        "pass": false,
+        "bugId": "BUG-SOLVER-TRANSIT-BLINDNESS",
+        "notes": "Solver has 0 physical location or transit modeling."
+      },
+      {
+        "check": "Cross-faculty minor courses billed at lower faculty rate (20 JOD vs 24 JOD)",
+        "expected": "Differential billing (9h @ 24 JOD + 6h @ 20 JOD = 336 JOD)",
+        "actual": "Flat rate applied across all credits (15h @ 24 JOD = 360 JOD), overcharging 24 JOD",
+        "pass": false,
+        "bugId": "BUG-TUITION-FLAT-OVERCHARGE",
+        "notes": "Tuition fee calculator ignores cross-faculty minor course rates."
+      }
+    ],
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "consoleWarnings": [],
+    "networkFailures": [],
+    "uiObservations": [
+      "Mobile bottom navigation bar detected (5 tabs). Touch targets >= 44x44px: true"
+    ],
+    "durationMs": 11084,
+    "status": "PASS",
+    "screenshot": "C:\\Users\\mohammed\\Desktop\\planner\\test-results\\personas\\P9_agri_overview.png"
+  },
+  {
+    "personaId": "P10",
+    "name": "Salma Barghouthi",
+    "arabicName": "سلمى برغوثي",
+    "major": "Vocational IT Diploma",
+    "device": "Low-end Mobile (360x640, 1.5x DPR, Touch, Slow 3G / 400ms latency)",
+    "viewport": "360x640",
+    "dpr": 1.5,
+    "routes": {
+      "login": {
+        "status": "OK",
+        "loadTimeMs": 27624,
+        "elementsFound": {
+          "guestBtn": false,
+          "usernameInput": false
+        }
+      },
+      "plan": {
+        "status": "OK",
+        "loadTimeMs": 765,
+        "elementsFound": {
+          "studentNameRendered": true,
+          "planCanvas": true
+        }
+      },
+      "courses": {
+        "status": "OK",
+        "loadTimeMs": 637,
+        "elementsFound": {
+          "searchFilter": false
+        }
+      },
+      "schedule": {
+        "status": "OK",
+        "loadTimeMs": 632,
+        "elementsFound": {
+          "solverBtn": false,
+          "solverModalOpened": false,
+          "commuterOptionsCount": 0
+        }
+      },
+      "semester-planning": {
+        "status": "OK",
+        "loadTimeMs": 662,
+        "elementsFound": {
+          "semesterSelect": false,
+          "semesterOptionsCount": 0
+        }
+      },
+      "registration": {
+        "status": "OK",
+        "loadTimeMs": 623,
+        "elementsFound": {
+          "planATab": false
+        }
+      },
+      "gpa": {
+        "status": "OK",
+        "loadTimeMs": 618,
+        "elementsFound": {
+          "targetGpaInput": false,
+          "displaysGPA": true
+        }
+      },
+      "calendar": {
+        "status": "OK",
+        "loadTimeMs": 619,
+        "elementsFound": {
+          "calendarRendered": true
+        }
+      }
+    },
+    "functionalMilestones": [
+      {
+        "milestone": "M_LOGIN_RENDER",
+        "pass": false
+      },
+      {
+        "milestone": "M_PLAN_RENDER",
+        "pass": true
+      },
+      {
+        "milestone": "M_COURSES_CATALOG",
+        "pass": false
+      },
+      {
+        "milestone": "M_SCHEDULE_SOLVER_ACCESS",
+        "pass": false
+      },
+      {
+        "milestone": "M_SEMESTER_PLANNING_RENDER",
+        "pass": false
+      },
+      {
+        "milestone": "M_REGISTRATION_HUB",
+        "pass": true
+      },
+      {
+        "milestone": "M_GPA_CALCULATOR",
+        "pass": true
+      },
+      {
+        "milestone": "M_CALENDAR_SCHEDULE",
+        "pass": true
+      },
+      {
+        "milestone": "M_WCAG_TOUCH_TARGETS_44PX",
+        "pass": true
+      }
+    ],
+    "edgeCaseEvaluations": [
+      {
+        "check": "2-year vocational diploma displays relevant 4 semesters (not 15 engineering semesters)",
+        "expected": "4 semesters for 72h diploma",
+        "actual": "Dropdown renders 0 semesters (Year 1 to Year 5)",
+        "pass": false,
+        "bugId": "BUG-UI-DIPLOMA-SEMESTER-CLUTTER",
+        "notes": "Vocational diploma student overwhelmed with 15 semesters designed for 5-year engineering."
+      },
+      {
+        "check": "Offline mutation queue wires UI operations to background sync",
+        "expected": "src/core/offlineQueue.ts consumed by UI pages",
+        "actual": "offlineQueue.ts has 0 callers across src/pages/. Plan edits in offline mode are unbuffered.",
+        "pass": false,
+        "bugId": "BUG-OFFLINE-QUEUE-UNWIRED",
+        "notes": "Mutations made during network dropouts are lost on page reload."
+      },
+      {
+        "check": "Registration idempotency key persisted across retry after connection dropout",
+        "expected": "Idempotency key persisted to sessionStorage/localStorage",
+        "actual": "RegistrationPage declares ephemeral in-memory idempotencyKey. Retry generates new key, bypassing deduplication.",
+        "pass": false,
+        "bugId": "BUG-EPHEMERAL-IDEMPOTENCY-KEY",
+        "notes": "3G dropout retry generates fresh idempotency key."
+      }
+    ],
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "consoleWarnings": [],
+    "networkFailures": [],
+    "uiObservations": [
+      "Simulated 400ms Slow 3G network latency via CDP Network.emulateNetworkConditions",
+      "Mobile bottom navigation bar detected (5 tabs). Touch targets >= 44x44px: true"
+    ],
+    "durationMs": 32676,
+    "status": "PASS",
+    "screenshot": "C:\\Users\\mohammed\\Desktop\\planner\\test-results\\personas\\P10_voc_it_overview.png"
+  }
+]

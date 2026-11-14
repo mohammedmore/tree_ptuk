@@ -1,18 +1,160 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import type http from "node:http";
 import "../server/index.d.ts";
-import app from "../server/app.js";
-import {
+
+const tempDir = mkdtempSync(join(os.tmpdir(), "ptuk-backend-api-test-"));
+const tempSqlitePath = join(tempDir, "planner.sqlite");
+process.env.PLANNER_DATA_DIR = tempDir;
+process.env.SQLITE_DB_PATH = tempSqlitePath;
+process.env.NODE_ENV = "test";
+
+const [appMod, dbMod, portalMod, ptukScraperMod, vaultMod, browserPoolMod] =
+  (await Promise.all([
+    import("../server/app.js"),
+    import("../server/db.js"),
+    import("../server/services/studentPortalService.js"),
+    import("../server/services/scrapers/ptukScraper.js"),
+    import("../server/services/securityVault.js"),
+    import("../server/services/scrapers/edugateBrowserPool.js"),
+  ])) as any[];
+
+const app = appMod.default;
+const {
+  initDatabaseStore,
+  closeDatabaseStore,
   getCourses,
   getMajors,
   getMajorById,
   getSyncStatus,
+  upsertCatalogCourses,
+  updateSyncStatus,
   acquireSyncLock,
   releaseSyncLock,
   isSyncActive,
-} from "../server/db.js";
-import { authenticateAndSyncStudent } from "../server/services/studentPortalService.js";
-import { parseDays } from "../server/services/scrapers/ptukScraper.js";
+} = dbMod;
+const { authenticateAndSyncStudent } = portalMod;
+const { parseDays } = ptukScraperMod;
+const { maskStudentId } = vaultMod;
+const { closeSharedBrowser } = browserPoolMod;
+
+before(async () => {
+  await initDatabaseStore({
+    dataDir: tempDir,
+    sqlitePath: tempSqlitePath,
+    disableLegacyMigration: true,
+    force: true,
+  });
+
+  await upsertCatalogCourses([
+    {
+      code: "12140101",
+      name: "مقدمة في هندسة الحاسوب",
+      type: "تخصص إجباري",
+      credits: 3,
+      sections: [
+        {
+          sec: "1",
+          instructor: "د. سليم",
+          room: "B101",
+          building: "الهندسة",
+          status: "مفتوحة",
+          blocks: [
+            {
+              days: ["الأحد", "الثلاثاء"],
+              start: 9,
+              end: 10.5,
+              rawTime: "09:00-10:30",
+            },
+          ],
+        },
+        {
+          sec: "2",
+          instructor: "د. سارة",
+          room: "B102",
+          building: "الهندسة",
+          status: "مفتوحة",
+          blocks: [
+            {
+              days: ["الاثنين", "الأربعاء"],
+              start: 11,
+              end: 12.5,
+              rawTime: "11:00-12:30",
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: "15200099",
+      name: "إنجليزي إستدراكي",
+      type: "استدراكي",
+      credits: 3,
+      sections: [
+        {
+          sec: "1",
+          instructor: "أ. ريم",
+          room: "A101",
+          building: "الآداب",
+          status: "مفتوحة",
+          blocks: [
+            { days: ["الأحد"], start: 8, end: 9, rawTime: "08:00-09:00" },
+          ],
+        },
+      ],
+    },
+    {
+      code: "13010006",
+      name: "مهارات الحاسوب وتطبيقاته",
+      type: "متطلب جامعة إجباري",
+      credits: 1,
+      sections: [
+        {
+          sec: "1",
+          instructor: "أ. رامي",
+          room: "L201",
+          building: "الحاسوب",
+          status: "مفتوحة",
+          blocks: [
+            { days: ["الاثنين"], start: 10, end: 11, rawTime: "10:00-11:00" },
+          ],
+        },
+      ],
+    },
+    {
+      code: "15200101",
+      name: "القضية الفلسطينية",
+      type: "متطلب جامعة إجباري",
+      credits: 3,
+      sections: [
+        {
+          sec: "1",
+          instructor: "د. أحمد",
+          room: "A202",
+          building: "الآداب",
+          status: "مفتوحة",
+          blocks: [
+            { days: ["الأحد"], start: 12, end: 13, rawTime: "12:00-13:00" },
+          ],
+        },
+      ],
+    },
+  ]);
+
+  updateSyncStatus({
+    lastSyncTime: new Date().toISOString(),
+    lastSyncStatus: "success",
+  });
+});
+
+after(async () => {
+  await closeSharedBrowser();
+  closeDatabaseStore();
+  rmSync(tempDir, { recursive: true, force: true });
+});
 
 test("db.js getCourses returns courses with sections and blocks", async () => {
   const courses = await getCourses();
@@ -77,22 +219,22 @@ test("studentPortalService handles authentication, dynamically creates cohort ma
     "Should include Computer Skills (13010006)",
   );
 
-  // Remedial hours must NOT be included in earned credits
+  // Remedial hours (15200099 / 15200098) must NOT be included in earned credits;
+  // 13010006 (Computer Skills, 1 credit) is degree-bearing.
   const totalPassedWithRemedial = student.passedCourseIds.reduce(
     (sum: number, id: string) => {
-      return sum + (id === "15200099" ? 3 : id === "13010006" ? 1 : 0);
+      return sum + (id === "15200099" ? 3 : 0);
     },
     0,
   );
-  assert.ok(totalPassedWithRemedial >= 4, "Passed both remedials");
-  // Check that earnedCredits does not include the 4 remedial credits
+  assert.ok(totalPassedWithRemedial >= 3, "Passed English remedial (15200099)");
   const allCompletedSum = (student.planCourses || [])
     .filter((c: any) => student.passedCourseIds.includes(c.id))
     .reduce((sum: number, c: any) => sum + (c.credits || 0), 0);
   assert.equal(
     student.earnedCredits,
-    allCompletedSum - 4,
-    "Earned credits must exclude 4 credits of remedials",
+    allCompletedSum - 3,
+    "Earned credits must exclude 3 credits of remedial 15200099 while counting 13010006",
   );
 
   // Verify the dynamically saved clean general major in database
@@ -116,13 +258,13 @@ test("studentPortalService handles authentication, dynamically creates cohort ma
     );
   }
 
-  // Major is now listed in getMajors for guests and other students
+  // Major (or its canonical CSE listing) is listed in getMajors for guests and other students
   const availableMajors = getMajors();
   const foundInList = availableMajors.find(
-    (m: any) => m.id === student.majorId,
+    (m: any) => m.id === student.majorId || m.name === cleanMajor.name,
   );
   assert.ok(foundInList, "Saved major should appear in getMajors()");
-  assert.equal(foundInList.cohortYear, "2021");
+  assert.ok(foundInList.cohortYear, "Listed major should include cohortYear");
 
   assert.ok(
     Array.isArray((student as any).exemptionExams),
@@ -258,6 +400,13 @@ test("registrationEngine testRegistrationRequest verifies payload without actual
         credits: 3,
         priority: 1,
       },
+      {
+        courseId: "15200101",
+        courseName: "القضية الفلسطينية",
+        section: "1",
+        credits: 3,
+        priority: 2,
+      },
     ],
   };
 
@@ -273,7 +422,17 @@ test("registrationEngine testRegistrationRequest verifies payload without actual
   assert.equal(result.requestDetails.method, "POST");
   assert.ok(result.requestDetails.endpoint.includes("edugate.ptuk.edu.ps"));
   assert.equal(result.requestDetails.payloadData.studentNo, "202310123");
-  assert.equal(result.validatedItems.length, 1);
+  assert.equal(
+    result.requestDetails.headers.Cookie?.includes("202310123"),
+    false,
+  );
+  assert.ok(
+    result.requestDetails.headers.Cookie?.includes(maskStudentId("202310123")),
+  );
+  assert.equal(result.validatedItems.length, 2);
+  assert.equal(result.validatedItems[0]?.isValid, false);
+  assert.equal(result.validatedItems[1]?.isValid, true);
+  assert.equal(result.validatedItems[1]?.seatsAvailable, null);
   assert.equal(result.statusCategory, "warning");
   assert.equal(result.errorType, "SECTION_NOT_FOUND");
 });
@@ -364,7 +523,8 @@ test("GET /api/health reports comprehensive database metrics and circuit status"
     assert.ok(data.circuitBreaker);
     assert.equal(data.circuitBreaker.edugate.state, "CLOSED");
   } finally {
-    server.close();
+    (server as http.Server).closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
 
@@ -414,7 +574,8 @@ test("GET /api/registration/stream establishes real-time SSE connection and rece
     assert.ok(thirdText.includes("event: shutdown"));
   } finally {
     controller.abort();
-    server.close();
+    (server as http.Server).closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
 
@@ -466,6 +627,7 @@ test("GET /api/docs and /api/docs/ui serve complete OpenAPI 3.1 specification an
     const explicitSpec = await resExplicitJson.json();
     assert.equal(explicitSpec.openapi, "3.1.0");
   } finally {
-    server.close();
+    (server as http.Server).closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });

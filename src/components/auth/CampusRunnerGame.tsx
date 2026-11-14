@@ -13,7 +13,6 @@ import {
   Sparkles,
   Zap,
   ArrowLeft,
-  CheckCircle2,
   Clock,
 } from "lucide-react";
 
@@ -114,12 +113,17 @@ export const CampusRunnerGame: React.FC<CampusRunnerGameProps> = ({
   const animFrameIdRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number | null>(null);
   const interactionCountRef = useRef(0);
+  const onUserPlayedRef = useRef(onUserPlayed);
+
+  useEffect(() => {
+    onUserPlayedRef.current = onUserPlayed;
+  }, [onUserPlayed]);
 
   const jump = useCallback(() => {
     if (typeof window !== "undefined" && window.innerWidth < 768) return;
     interactionCountRef.current++;
     if (interactionCountRef.current >= 2) {
-      onUserPlayed?.();
+      onUserPlayedRef.current?.();
     }
     const s = gameStateRef.current;
     if (s.isDead) return;
@@ -149,7 +153,7 @@ export const CampusRunnerGame: React.FC<CampusRunnerGameProps> = ({
   }, []);
 
   const restartGame = useCallback(() => {
-    onUserPlayed?.();
+    onUserPlayedRef.current?.();
     setRedirectCountdown(null);
     const s = gameStateRef.current;
     s.playerY = GROUND_Y - 40;
@@ -258,8 +262,9 @@ export const CampusRunnerGame: React.FC<CampusRunnerGameProps> = ({
         // Spawn obstacles (Solid road/construction barriers on the ground)
         s.nextObstacleDist -= s.speed;
         if (s.nextObstacleDist <= 0) {
-          const types: Obstacle["type"][] = ["barrier", "cone", "rock"];
-          const selectedType = types[Math.floor(Math.random() * types.length)];
+          const types = ["barrier", "cone", "rock"] as const;
+          const selectedType =
+            types[Math.floor(Math.random() * types.length)] ?? "barrier";
           const width =
             selectedType === "barrier" ? 28 : selectedType === "cone" ? 18 : 24;
           const height =
@@ -299,6 +304,7 @@ export const CampusRunnerGame: React.FC<CampusRunnerGameProps> = ({
         // Update items and check collection
         for (let i = s.items.length - 1; i >= 0; i--) {
           const item = s.items[i];
+          if (!item) continue;
           item.x -= s.speed;
 
           // Player hitbox (px=62, py=s.playerY, pw=26, ph=38)
@@ -376,6 +382,7 @@ export const CampusRunnerGame: React.FC<CampusRunnerGameProps> = ({
         // Update obstacles and check collisions
         for (let i = s.obstacles.length - 1; i >= 0; i--) {
           const obs = s.obstacles[i];
+          if (!obs) continue;
           obs.x -= s.speed;
 
           const px = 64;
@@ -425,6 +432,7 @@ export const CampusRunnerGame: React.FC<CampusRunnerGameProps> = ({
       // Update particles
       for (let i = s.particles.length - 1; i >= 0; i--) {
         const p = s.particles[i];
+        if (!p) continue;
         p.x += p.vx;
         p.y += p.vy;
         p.life++;
@@ -436,6 +444,7 @@ export const CampusRunnerGame: React.FC<CampusRunnerGameProps> = ({
       // Update floating texts
       for (let i = s.floatingTexts.length - 1; i >= 0; i--) {
         const ft = s.floatingTexts[i];
+        if (!ft) continue;
         ft.y -= 0.8;
         ft.life++;
         if (ft.life >= ft.maxLife) {
@@ -847,7 +856,6 @@ export const CampusRunnerGame: React.FC<CampusRunnerGameProps> = ({
     <div
       ref={containerRef}
       className="relative w-full rounded-t-2xl border-t-2 border-x border-emerald-500/40 bg-slate-950 overflow-hidden shadow-2xl select-none flex-1 max-h-[calc(100vh-180px)] min-h-[160px] flex flex-col justify-end"
-      onClick={gameOver ? restartGame : jump}
       role="region"
       aria-label="لعبة ركض الطالب على أرضية المتصفح"
     >
@@ -891,6 +899,17 @@ export const CampusRunnerGame: React.FC<CampusRunnerGameProps> = ({
         ref={canvasRef}
         width={VIRTUAL_WIDTH}
         height={VIRTUAL_HEIGHT}
+        role="button"
+        tabIndex={0}
+        aria-label="منطقة اللعب: انقر أو اضغط مسافة للقفز"
+        onClick={gameOver ? restartGame : jump}
+        onKeyDown={(e) => {
+          if (e.key === " " || e.key === "Enter") {
+            e.preventDefault();
+            if (gameOver) restartGame();
+            else jump();
+          }
+        }}
         className="w-full h-full max-h-[220px] sm:max-h-[250px] block cursor-pointer"
       />
 

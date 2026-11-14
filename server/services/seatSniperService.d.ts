@@ -8,9 +8,9 @@ export interface TargetSeatStatus {
   courseCode: string;
   sec: string;
   courseName: string;
-  capacity: number;
-  registered: number;
-  available: number;
+  capacity: number | null;
+  registered: number | null;
+  available: number | null;
   isFull: boolean;
   instructor: string;
   time: string;

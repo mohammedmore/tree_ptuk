@@ -1,21 +1,7 @@
-import React, { useState, useMemo } from "react";
-import {
-  X,
-  Sliders,
-  CheckCircle2,
-  AlertCircle,
-  Clock,
-  Layers,
-  ArrowRightLeft,
-  Plus,
-  Trash2,
-  Calendar,
-  Sparkles,
-  BookOpen,
-} from "lucide-react";
-import type { Course, ScheduleEntry } from "../../data";
-import { fetchCourses } from "../../services/courseService";
-import type { CatalogCourse } from "../../services/scheduleSolver";
+import React, { useState, useMemo, useId } from "react";
+import { X, Sliders, ArrowRightLeft, Plus, Trash2 } from "lucide-react";
+import { BaseModal } from "../common/BaseModal";
+import type { Course } from "../../data";
 import { triggerHaptic } from "../../utils/haptics";
 
 export interface CourseComparisonDrawerProps {
@@ -65,25 +51,6 @@ export const CourseComparisonDrawer: React.FC<CourseComparisonDrawerProps> = ({
     }
   }, [isOpen, initialCourseA?.id, initialCourseB?.id]);
 
-  React.useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = originalOverflow;
-    };
-  }, [isOpen, onClose]);
-
   const courseA = useMemo(
     () => courses.find((c) => c.id === courseAId) || null,
     [courses, courseAId],
@@ -93,8 +60,6 @@ export const CourseComparisonDrawer: React.FC<CourseComparisonDrawerProps> = ({
     [courses, courseBId],
   );
 
-  if (!isOpen) return null;
-
   const handleSwapSelection = () => {
     triggerHaptic("swap");
     const temp = courseAId;
@@ -102,7 +67,9 @@ export const CourseComparisonDrawer: React.FC<CourseComparisonDrawerProps> = ({
     setCourseBId(temp);
   };
 
-  const renderCourseColumn = (c: Course | null, slot: "A" | "B") => {
+  const courseASelectId = useId();
+  const courseBSelectId = useId();
+  const renderCourseColumn = (c: Course | null, _slot: "A" | "B") => {
     if (!c) {
       return (
         <div className="flex-1 p-6 text-center text-xs text-[var(--text-3)] border border-dashed border-[var(--line)] rounded-xl">
@@ -264,105 +231,110 @@ export const CourseComparisonDrawer: React.FC<CourseComparisonDrawerProps> = ({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="درج مقارنة المساقات الاختيارية"
-      className="fixed inset-0 z-[var(--z-modal)] flex justify-end bg-black/60 backdrop-blur-xs animate-in fade-in duration-150 no-print"
-      onClick={onClose}
+    <BaseModal
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="درج مقارنة المساقات الاختيارية"
+      variant="drawer"
+      maxWidth="max-w-full sm:max-w-2xl"
+      hideCloseButton
+      bodyClassName="flex flex-col flex-1 min-h-0 overflow-hidden"
     >
-      <div
-        className="w-full max-w-full sm:max-w-2xl bg-[var(--surface)] border-r border-[var(--line)] h-full shadow-2xl flex flex-col animate-in slide-in-from-right duration-200"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-[var(--line)] flex items-center justify-between bg-[var(--sunken)]/60">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[var(--accent)]/15 text-[var(--accent)] flex items-center justify-center">
-              <Sliders size={18} />
-            </div>
-            <div>
-              <h3 className="font-bold text-[16px] text-[var(--text)]">
-                مقارنة المساقات الاختيارية جنباً إلى جنب
-              </h3>
-              <p className="text-xs text-[var(--text-3)]">
-                قارن الساعات والمتطلبات والمحتوى لاختيار الأنسب لخطتك
-              </p>
-            </div>
+      {/* Header */}
+      <div className="p-4 sm:p-5 border-b border-[var(--line)] flex items-center justify-between bg-[var(--sunken)]/60">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-[var(--accent)]/15 text-[var(--accent)] flex items-center justify-center">
+            <Sliders size={18} />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 text-[var(--text-3)] hover:text-[var(--text)] rounded-lg hover:bg-[var(--sunken)] transition-colors cursor-pointer"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        {/* Course Selectors Bar */}
-        <div className="p-4 border-b border-[var(--line)] bg-[var(--sunken)]/30 flex flex-col sm:flex-row items-center gap-3">
-          <div className="flex-1 w-full">
-            <label className="text-[11px] font-bold text-[var(--text-3)] block mb-1">
-              المساق الأول (أ):
-            </label>
-            <select
-              value={courseAId}
-              onChange={(e) => setCourseAId(e.target.value)}
-              className="w-full bg-[var(--surface)] border border-[var(--line-control)] text-xs font-semibold rounded-lg p-2 text-[var(--text)] outline-none"
-            >
-              {courses.map((c) => (
-                <option key={`a-${c.id}`} value={c.id}>
-                  {c.name} ({c.id}) - {c.category}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleSwapSelection}
-            title="تبديل طرفي المقارنة"
-            className="p-2 mt-4 rounded-full bg-[var(--surface)] border border-[var(--line-control)] hover:bg-[var(--accent)] hover:text-white transition-all cursor-pointer shadow-xs"
-          >
-            <ArrowRightLeft size={14} />
-          </button>
-
-          <div className="flex-1 w-full">
-            <label className="text-[11px] font-bold text-[var(--text-3)] block mb-1">
-              المساق الثاني (ب):
-            </label>
-            <select
-              value={courseBId}
-              onChange={(e) => setCourseBId(e.target.value)}
-              className="w-full bg-[var(--surface)] border border-[var(--line-control)] text-xs font-semibold rounded-lg p-2 text-[var(--text)] outline-none"
-            >
-              {courses.map((c) => (
-                <option key={`b-${c.id}`} value={c.id}>
-                  {c.name} ({c.id}) - {c.category}
-                </option>
-              ))}
-            </select>
+          <div>
+            <h3 className="font-bold text-[16px] text-[var(--text)]">
+              مقارنة المساقات الاختيارية جنباً إلى جنب
+            </h3>
+            <p className="text-xs text-[var(--text-3)]">
+              قارن الساعات والمتطلبات والمحتوى لاختيار الأنسب لخطتك
+            </p>
           </div>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="p-1.5 text-[var(--text-3)] hover:text-[var(--text)] rounded-lg hover:bg-[var(--sunken)] transition-colors cursor-pointer"
+        >
+          <X size={18} />
+        </button>
+      </div>
 
-        {/* Side-by-side comparison matrix body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col sm:flex-row gap-4">
-          {renderCourseColumn(courseA, "A")}
-          {renderCourseColumn(courseB, "B")}
+      {/* Course Selectors Bar */}
+      <div className="p-4 border-b border-[var(--line)] bg-[var(--sunken)]/30 flex flex-col sm:flex-row items-center gap-3">
+        <div className="flex-1 w-full">
+          <label
+            htmlFor={courseASelectId}
+            className="text-[11px] font-bold text-[var(--text-3)] block mb-1"
+          >
+            المساق الأول (أ):
+          </label>
+          <select
+            id={courseASelectId}
+            value={courseAId}
+            onChange={(e) => setCourseAId(e.target.value)}
+            className="w-full bg-[var(--surface)] border border-[var(--line-control)] text-xs font-semibold rounded-lg p-2 text-[var(--text)] outline-none"
+          >
+            {courses.map((c) => (
+              <option key={`a-${c.id}`} value={c.id}>
+                {c.name} ({c.id}) - {c.category}
+              </option>
+            ))}
+          </select>
         </div>
 
-        {/* Footer */}
-        <div className="p-3 border-t border-[var(--line)] bg-[var(--sunken)]/50 text-[11px] text-[var(--text-3)] flex items-center justify-between">
-          <span>يتم تطبيق التعديلات فوراً على خطتك وجدولك</span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-[var(--line-control)]/30 hover:bg-[var(--line-control)]/50 text-[var(--text)] font-semibold transition-colors cursor-pointer"
+        <button
+          type="button"
+          onClick={handleSwapSelection}
+          title="تبديل طرفي المقارنة"
+          className="p-2 mt-4 rounded-full bg-[var(--surface)] border border-[var(--line-control)] hover:bg-[var(--accent)] hover:text-white transition-all cursor-pointer shadow-xs"
+        >
+          <ArrowRightLeft size={14} />
+        </button>
+
+        <div className="flex-1 w-full">
+          <label
+            htmlFor={courseBSelectId}
+            className="text-[11px] font-bold text-[var(--text-3)] block mb-1"
           >
-            إغلاق المقارنة
-          </button>
+            المساق الثاني (ب):
+          </label>
+          <select
+            id={courseBSelectId}
+            value={courseBId}
+            onChange={(e) => setCourseBId(e.target.value)}
+            className="w-full bg-[var(--surface)] border border-[var(--line-control)] text-xs font-semibold rounded-lg p-2 text-[var(--text)] outline-none"
+          >
+            {courses.map((c) => (
+              <option key={`b-${c.id}`} value={c.id}>
+                {c.name} ({c.id}) - {c.category}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
-    </div>
+
+      {/* Side-by-side comparison matrix body */}
+      <div className="flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col sm:flex-row gap-4">
+        {renderCourseColumn(courseA, "A")}
+        {renderCourseColumn(courseB, "B")}
+      </div>
+
+      {/* Footer */}
+      <div className="p-3 border-t border-[var(--line)] bg-[var(--sunken)]/50 text-[11px] text-[var(--text-3)] flex items-center justify-between">
+        <span>يتم تطبيق التعديلات فوراً على خطتك وجدولك</span>
+        <button
+          type="button"
+          onClick={onClose}
+          className="px-4 py-1.5 rounded-lg bg-[var(--line-control)]/30 hover:bg-[var(--line-control)]/50 text-[var(--text)] font-semibold transition-colors cursor-pointer"
+        >
+          إغلاق المقارنة
+        </button>
+      </div>
+    </BaseModal>
   );
 };

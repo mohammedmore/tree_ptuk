@@ -1,7 +1,39 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
 import "../server/index.d.ts";
 import {
+  sanitizeSafeHttpUrl,
+  normalizeSharedScheduleSnapshot,
+} from "../src/core/sharedSchedules.js";
+
+const tempDir = mkdtempSync(join(os.tmpdir(), "ptuk-security-test-"));
+const tempSqlitePath = join(tempDir, "planner.sqlite");
+process.env.PLANNER_DATA_DIR = tempDir;
+process.env.SQLITE_DB_PATH = tempSqlitePath;
+process.env.NODE_ENV = "test";
+
+const [
+  vaultMod,
+  securityMiddlewareMod,
+  sqliteDbMod,
+  validatorsMod,
+  appMod,
+  dbMod,
+  browserPoolMod,
+] = (await Promise.all([
+  import("../server/services/securityVault.js"),
+  import("../server/middleware/security.js"),
+  import("../server/sqliteDb.js"),
+  import("../server/validators.js"),
+  import("../server/app.js"),
+  import("../server/db.js"),
+  import("../server/services/scrapers/edugateBrowserPool.js"),
+])) as any[];
+
+const {
   encryptPayload,
   decryptPayload,
   signSessionToken,
@@ -14,30 +46,41 @@ import {
   recordSuccessfulLogin,
   sanitizeStudentRecordForClient,
   hydrateSecurityStateFromDb,
-} from "../server/services/securityVault.js";
-import {
+} = vaultMod;
+const {
   sanitizeBody,
   sanitizeQuery,
   enforceContentType,
   additionalSecurityHeaders,
   validateSsrfTarget,
   extractClientIdentity,
-} from "../server/middleware/security.js";
-import {
+} = securityMiddlewareMod;
+const {
+  getSqliteDb,
+  sqliteGetStudent,
   sqliteGetRevokedTokens,
   sqliteGetAccountLockouts,
-} from "../server/sqliteDb.js";
-import {
-  studentLoginSchema,
-  registrationExecuteSchema,
-  registrationPrewarmSchema,
-  syncPtukSchema,
-} from "../server/validators.js";
-import {
-  sanitizeSafeHttpUrl,
-  normalizeSharedScheduleSnapshot,
-} from "../src/core/sharedSchedules.js";
-import app, { validateProductionSecurityEnvironment } from "../server/app.js";
+} = sqliteDbMod;
+const { studentLoginSchema, registrationExecuteSchema } = validatorsMod;
+const app = appMod.default;
+const { validateProductionSecurityEnvironment } = appMod;
+const { initDatabaseStore, closeDatabaseStore } = dbMod;
+const { closeSharedBrowser } = browserPoolMod;
+
+before(async () => {
+  await initDatabaseStore({
+    dataDir: tempDir,
+    sqlitePath: tempSqlitePath,
+    disableLegacyMigration: true,
+    force: true,
+  });
+});
+
+after(async () => {
+  await closeSharedBrowser();
+  closeDatabaseStore();
+  rmSync(tempDir, { recursive: true, force: true });
+});
 
 test("securityVault encryptPayload and decryptPayload AES-256-GCM roundtrip", () => {
   const secretData = "my-secret-student-payload-12345";
@@ -177,14 +220,14 @@ test("middleware sanitizeQuery prevents HTTP Parameter Pollution (HPP)", () => {
 
 test("middleware enforceContentType blocks invalid content types on mutating methods", () => {
   let statusCode = 200;
-  let responseJson: any = null;
+  let _responseJson: any = null;
   const res: any = {
     status(code: number) {
       statusCode = code;
       return this;
     },
     json(data: any) {
-      responseJson = data;
+      _responseJson = data;
       return this;
     },
   };
@@ -229,12 +272,12 @@ test("middleware additionalSecurityHeaders sets strict headers and no-store for 
 
   assert.equal(headers["x-frame-options"], "DENY");
   assert.equal(headers["x-content-type-options"], "nosniff");
-  assert.ok(headers["permissions-policy"].includes("camera=()"));
+  assert.ok(headers["permissions-policy"]?.includes("camera=()"));
   assert.ok(
-    headers["cache-control"].includes("no-store"),
+    headers["cache-control"]?.includes("no-store"),
     "Student API must have no-store cache control",
   );
-  assert.ok(headers["cache-control"].includes("private"));
+  assert.ok(headers["cache-control"]?.includes("private"));
 });
 
 test("middleware validateSsrfTarget blocks internal IP targets and permits PTUK domains", () => {
@@ -319,7 +362,7 @@ test("sharedSchedules normalizeSharedScheduleSnapshot purges malicious resourceL
   assert.ok(normalized);
   assert.equal(normalized.courses.length, 1);
   assert.equal(
-    normalized.courses[0].resourceLink,
+    normalized.courses[0]?.resourceLink,
     undefined,
     "Malicious javascript: URI must be stripped",
   );
@@ -372,7 +415,8 @@ test("API security: GET /api/student/:studentId prevents IDOR and rejects unauth
     // The owner token must not be rejected with 403 (it can be 200 or 404 if record not found yet)
     assert.notEqual(authRes.status, 403);
   } finally {
-    server.close();
+    server.closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
 
@@ -448,7 +492,8 @@ test("API security: POST /api/student/logout revokes session token over HTTP", a
       "Token must be invalidated after logout",
     );
   } finally {
-    server.close();
+    server.closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
 
@@ -460,7 +505,6 @@ test("server startup security validation catches missing production configuratio
 
 test("database encryption at rest encrypts student profiles on disk", async () => {
   const fs = await import("node:fs");
-  const path = await import("node:path");
   const { saveStudentRecord, getStudentRecord, persistStateSync } =
     await import("../server/db.js");
 
@@ -476,33 +520,41 @@ test("database encryption at rest encrypts student profiles on disk", async () =
   saveStudentRecord(testStudentId, sensitiveStudentPayload);
   persistStateSync();
 
-  // Read the raw json file directly from the filesystem
-  const dbPath = path.join(process.cwd(), "data", "db.json");
-  assert.ok(fs.existsSync(dbPath), "db.json must exist");
-  const rawDiskContent = fs.readFileSync(dbPath, "utf8");
-
-  // Verify that sensitive strings are NEVER in plain text on disk
+  // Verify the encrypted payload stored in SQLite students table
+  const encryptedInRow = sqliteGetStudent(testStudentId);
+  assert.ok(
+    typeof encryptedInRow === "string" && encryptedInRow.length > 0,
+    "Encrypted student row must exist in SQLite students table",
+  );
   assert.equal(
-    rawDiskContent.includes("Secret Student Name 99"),
+    encryptedInRow.includes("Secret Student Name 99"),
+    false,
+    "Encrypted row must NOT contain student name in plain text",
+  );
+  assert.equal(
+    encryptedInRow.includes("5000 JOD"),
+    false,
+    "Encrypted row must NOT contain financial balance in plain text",
+  );
+
+  const dbRow = getSqliteDb()
+    .prepare("SELECT encrypted_payload FROM students WHERE student_id = ?")
+    .get(testStudentId) as { encrypted_payload: string } | undefined;
+  assert.ok(dbRow?.encrypted_payload, "students table row must exist");
+  assert.equal(dbRow!.encrypted_payload, encryptedInRow);
+
+  // Verify raw SQLite database bytes on disk do NOT contain sensitive strings in plain text
+  assert.ok(fs.existsSync(tempSqlitePath), "SQLite file must exist on disk");
+  const rawSqliteBytes = fs.readFileSync(tempSqlitePath).toString("latin1");
+  assert.equal(
+    rawSqliteBytes.includes("Secret Student Name 99"),
     false,
     "Student name must NOT be stored in plain text on disk",
   );
   assert.equal(
-    rawDiskContent.includes("5000 JOD"),
+    rawSqliteBytes.includes("5000 JOD"),
     false,
     "Financial balance must NOT be stored in plain text on disk",
-  );
-
-  // Verify ciphertext envelope exists
-  const parsed = JSON.parse(rawDiskContent);
-  assert.ok(
-    parsed.students_encrypted,
-    "students_encrypted field must exist on disk",
-  );
-  assert.equal(
-    parsed.students,
-    undefined,
-    "Unencrypted students object must be omitted from disk",
   );
 
   // Verify memory reading still retrieves decrypted data seamlessly
@@ -682,6 +734,44 @@ test("BOLA protection: POST /api/registration/execute blocks registration on mis
       "Error message should mention BOLA violation",
     );
   } finally {
-    server.close();
+    server.closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test("BOLA protection: POST /api/registration/execute blocks unauthenticated registration without session token", async () => {
+  const http = await import("node:http");
+  const server = http.createServer(app);
+
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const address = server.address() as any;
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  try {
+    // Attempt to execute registration without Authorization header
+    const resp = await fetch(`${baseUrl}/api/registration/execute`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        studentId: "202110123",
+        plans: { A: { items: [] } },
+      }),
+    });
+
+    assert.equal(
+      resp.status,
+      401,
+      "Must reject unauthenticated request with HTTP 401 Unauthorized",
+    );
+    const json = await resp.json();
+    assert.ok(
+      json.error.includes("غير مصرح به") || json.error.includes("رمز الجلسة"),
+      "Error message should indicate missing authorization",
+    );
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });

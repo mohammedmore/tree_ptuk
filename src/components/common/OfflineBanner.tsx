@@ -1,5 +1,5 @@
 import React from "react";
-import { WifiOff, CheckCircle2, CloudCheck } from "lucide-react";
+import { WifiOff, CheckCircle2 } from "lucide-react";
 import { useNetworkStatus } from "../../hooks/useNetworkStatus";
 
 export const OfflineBanner: React.FC = () => {
@@ -13,10 +13,11 @@ export const OfflineBanner: React.FC = () => {
     return (
       <div
         role="status"
-        className="no-print bg-emerald-600/90 text-white text-xs px-3 py-1.5 text-center font-bold flex items-center justify-center gap-2 transition-all animate-in fade-in slide-in-from-top-1 duration-200"
+        aria-live="polite"
+        className="no-print bg-emerald-700 text-white text-xs px-3 py-1.5 text-center font-bold flex items-center justify-center gap-2 transition-all animate-in fade-in slide-in-from-top-1 duration-200"
       >
         <CheckCircle2 size={14} className="shrink-0" />
-        <span>عادت شبكة الإنترنت! تمت مزامنة كافة التعديلات تلقائياً.</span>
+        <span>عادت شبكة الإنترنت! التعديلات محفوظة محلياً على هذا الجهاز.</span>
       </div>
     );
   }

@@ -62,8 +62,8 @@ test("preserves legacy single-day weekly schedule entries", () => {
   };
 
   assert.deepEqual(
-    normalizeSharedScheduleSnapshot(snapshot)?.weeklySchedule.semester.course
-      .days,
+    normalizeSharedScheduleSnapshot(snapshot)?.weeklySchedule.semester?.course
+      ?.days,
     ["الأحد"],
   );
 });

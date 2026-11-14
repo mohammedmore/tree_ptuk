@@ -10,7 +10,14 @@ interface BaseModalProps {
   children: React.ReactNode;
   maxWidth?: string;
   className?: string;
+  bodyClassName?: string;
+  overlayClassName?: string;
   ariaLabel?: string;
+  ariaLabelledBy?: string;
+  variant?: "center" | "top" | "drawer";
+  hideCloseButton?: boolean;
+  initialFocusRef?: React.RefObject<HTMLElement | null>;
+  dir?: "rtl" | "ltr";
 }
 
 let openModalCount = 0;
@@ -22,7 +29,14 @@ const ModalContent: React.FC<Omit<BaseModalProps, "isOpen">> = ({
   children,
   maxWidth = "max-w-2xl",
   className,
+  bodyClassName,
+  overlayClassName,
   ariaLabel,
+  ariaLabelledBy,
+  variant = "center",
+  hideCloseButton = false,
+  initialFocusRef,
+  dir,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -34,7 +48,11 @@ const ModalContent: React.FC<Omit<BaseModalProps, "isOpen">> = ({
       bodyOverflowBeforeModal = document.body.style.overflow;
     openModalCount += 1;
     document.body.style.overflow = "hidden";
-    (closeButtonRef.current ?? dialogRef.current)?.focus();
+    (
+      initialFocusRef?.current ??
+      closeButtonRef.current ??
+      dialogRef.current
+    )?.focus();
 
     return () => {
       openModalCount -= 1;
@@ -47,7 +65,7 @@ const ModalContent: React.FC<Omit<BaseModalProps, "isOpen">> = ({
         previouslyFocused.focus();
       }
     };
-  }, []);
+  }, [initialFocusRef]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -77,6 +95,11 @@ const ModalContent: React.FC<Omit<BaseModalProps, "isOpen">> = ({
 
       const firstElement = focusableElements[0];
       const lastElement = focusableElements[focusableElements.length - 1];
+      if (!firstElement || !lastElement) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
       if (
         event.shiftKey &&
         (document.activeElement === firstElement ||
@@ -98,9 +121,22 @@ const ModalContent: React.FC<Omit<BaseModalProps, "isOpen">> = ({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
 
+  const isDrawer = variant === "drawer";
+  const isTop = variant === "top";
+  const resolvedLabelledBy = ariaLabelledBy ?? (title ? titleId : undefined);
+
   return (
     <div
-      className="fixed inset-0 bg-[var(--scrim)] backdrop-blur-xs z-[110] flex items-center justify-center p-2 sm:p-4"
+      role="presentation"
+      className={cn(
+        "fixed inset-0 bg-[var(--scrim)] backdrop-blur-xs z-[110] flex no-print",
+        isDrawer
+          ? "justify-end p-0"
+          : isTop
+            ? "items-start justify-center pt-14 sm:pt-20 px-3 sm:px-4"
+            : "items-center justify-center p-2 sm:p-4",
+        overlayClassName,
+      )}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -110,16 +146,28 @@ const ModalContent: React.FC<Omit<BaseModalProps, "isOpen">> = ({
         data-base-modal
         role="dialog"
         aria-modal="true"
-        aria-labelledby={title ? titleId : undefined}
-        aria-label={title ? undefined : (ariaLabel ?? "نافذة حوارية")}
+        aria-labelledby={resolvedLabelledBy}
+        aria-label={
+          resolvedLabelledBy ? undefined : (ariaLabel ?? "نافذة حوارية")
+        }
+        dir={dir}
         tabIndex={-1}
-        initial={{ opacity: 0, scale: 0.95, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        transition={{ duration: 0.3, ease: "easeOut" }}
+        initial={
+          isDrawer ? { opacity: 0, x: 40 } : { opacity: 0, scale: 0.95, y: 20 }
+        }
+        animate={
+          isDrawer ? { opacity: 1, x: 0 } : { opacity: 1, scale: 1, y: 0 }
+        }
+        exit={
+          isDrawer ? { opacity: 0, x: 40 } : { opacity: 0, scale: 0.95, y: 20 }
+        }
+        transition={{ duration: 0.25, ease: "easeOut" }}
         onClick={(event) => event.stopPropagation()}
         className={cn(
-          "bg-[var(--surface)] text-[var(--text)] rounded-xl sm:rounded-2xl shadow-2xl relative overflow-hidden border border-[var(--line)] flex flex-col max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] w-full",
+          "bg-[var(--surface)] text-[var(--text)] shadow-2xl relative overflow-hidden border border-[var(--line)] flex flex-col w-full",
+          isDrawer
+            ? "h-full max-h-full rounded-none border-r"
+            : "rounded-xl sm:rounded-2xl max-h-[calc(100dvh-1rem)] sm:max-h-[90vh]",
           maxWidth,
           className,
         )}
@@ -142,7 +190,7 @@ const ModalContent: React.FC<Omit<BaseModalProps, "isOpen">> = ({
               <X size={20} aria-hidden="true" />
             </button>
           </div>
-        ) : (
+        ) : !hideCloseButton ? (
           <button
             ref={closeButtonRef}
             type="button"
@@ -152,8 +200,10 @@ const ModalContent: React.FC<Omit<BaseModalProps, "isOpen">> = ({
           >
             <X size={20} aria-hidden="true" />
           </button>
-        )}
-        <div className="overflow-y-auto flex-1 custom-scrollbar">
+        ) : null}
+        <div
+          className={bodyClassName ?? "overflow-y-auto flex-1 custom-scrollbar"}
+        >
           {children}
         </div>
       </motion.div>

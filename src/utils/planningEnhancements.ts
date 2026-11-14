@@ -4,6 +4,12 @@ import {
   SEMESTERS,
   getRecommendedSemesterOfCourse,
 } from "../constants";
+import {
+  normalizeDayKey,
+  parseTimeToMinutes,
+} from "../core/scheduleTimeParser";
+import { isPrerequisiteSatisfied } from "../core/courseProgress";
+import { isOnlineComponent, isTbaSection } from "../services/scheduleSolver";
 
 export interface BottleneckInfo {
   courseId: string;
@@ -44,9 +50,15 @@ export function computeMultipleCriticalTracks(
   courses.forEach((c) => dependentsMap.set(c.id, []));
 
   courses.forEach((c) => {
-    (c.prerequisites || []).forEach((pId) => {
-      if (dependentsMap.has(pId)) {
-        dependentsMap.get(pId)!.push(c.id);
+    (c.prerequisites || []).forEach((prereqRule) => {
+      const prereqIds = String(prereqRule)
+        .split(/[/|]|\s+OR\s+/i)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      for (const pId of prereqIds) {
+        if (dependentsMap.has(pId)) {
+          dependentsMap.get(pId)!.push(c.id);
+        }
       }
     });
   });
@@ -190,7 +202,8 @@ export function simulateProjectedGpa(
     (r) =>
       typeof r.grade === "number" &&
       !isNaN(r.grade) &&
-      r.grade > 0 &&
+      r.grade >= 0 &&
+      r.grade <= 100 &&
       r.credits > 0,
   );
 
@@ -206,7 +219,8 @@ export function simulateProjectedGpa(
     (r) =>
       typeof r.grade === "number" &&
       !isNaN(r.grade) &&
-      r.grade > 0 &&
+      r.grade >= 0 &&
+      r.grade <= 100 &&
       r.credits > 0,
   );
 
@@ -251,13 +265,19 @@ export function classifyCourseReadiness(
   const prereqs = course.prerequisites || [];
   if (prereqs.length === 0) return "ready";
 
+  const combinedSatisfied = new Set<string>([
+    ...completedCourseIds,
+    ...allPriorPlannedIds,
+  ]);
+
   let allCompleted = true;
   let allCompletedOrPrior = true;
 
   for (const p of prereqs) {
-    if (!completedCourseIds.has(p)) {
+    const rule = String(p);
+    if (!isPrerequisiteSatisfied(rule, completedCourseIds)) {
       allCompleted = false;
-      if (!allPriorPlannedIds.has(p)) {
+      if (!isPrerequisiteSatisfied(rule, combinedSatisfied)) {
         allCompletedOrPrior = false;
       }
     }
@@ -323,14 +343,18 @@ export function autoPlanToGraduation(
     });
     startIndex = resolvedIndex !== -1 ? resolvedIndex : 0;
   }
+  const startSemName = targetSemesters[startIndex] ?? "";
+  const startGlobalIndex = SEMESTERS.indexOf(startSemName);
 
-  // Purge unlocked upcoming semesters from previous planning to re-balance cleanly
+  // Purge unlocked upcoming semesters (including unlocked summer semesters when includeSummer is false)
   for (const [cId, sem] of Object.entries(result)) {
-    const sIdx = targetSemesters.indexOf(sem as any);
-    if (sIdx >= startIndex && !lockedSemesters.has(sem)) {
+    const globalIdx = SEMESTERS.indexOf(sem);
+    if (globalIdx >= startGlobalIndex && !lockedSemesters.has(sem)) {
       delete result[cId];
     }
   }
+
+  const coursesById = new Map(courses.map((c) => [c.id, c]));
 
   // Track credits already completed, currently registered, or assigned per category to respect elective limits
   const categoryCreditsScheduled: Record<string, number> = {};
@@ -340,14 +364,14 @@ export function autoPlanToGraduation(
       c.category
     ) {
       categoryCreditsScheduled[c.category] =
-        (categoryCreditsScheduled[c.category] || 0) + (c.credits || 3);
+        (categoryCreditsScheduled[c.category] || 0) + (c.credits ?? 3);
     }
   });
   Object.entries(result).forEach(([cId]) => {
-    const c = courses.find((item) => item.id === cId);
+    const c = coursesById.get(cId);
     if (c?.category) {
       categoryCreditsScheduled[c.category] =
-        (categoryCreditsScheduled[c.category] || 0) + (c.credits || 3);
+        (categoryCreditsScheduled[c.category] || 0) + (c.credits ?? 3);
     }
   });
 
@@ -391,7 +415,7 @@ export function autoPlanToGraduation(
   // Assign to upcoming semesters
   for (let sIdx = startIndex; sIdx < targetSemesters.length; sIdx++) {
     const semName = targetSemesters[sIdx];
-    if (lockedSemesters.has(semName)) continue;
+    if (!semName || lockedSemesters.has(semName)) continue;
 
     const isFirstTerm = semName.includes("الفصل الأول");
     const isSecondTerm = semName.includes("الفصل الثاني");
@@ -410,13 +434,24 @@ export function autoPlanToGraduation(
     let termCredits = Object.entries(result)
       .filter(([, s]) => s === semName)
       .reduce((sum, [id]) => {
-        const c = courses.find((item) => item.id === id);
-        return sum + (c?.credits || 0);
+        const c = coursesById.get(id);
+        return sum + (c?.credits ?? 0);
       }, 0);
+
+    const satisfiedBeforeTerm = new Set<string>([
+      ...completedCourseIds,
+      ...registeredSet,
+    ]);
+    for (const [assignedId, assignedSem] of Object.entries(result)) {
+      const assignedIdx = targetSemesters.indexOf(assignedSem as any);
+      if (assignedIdx >= 0 && assignedIdx < sIdx) {
+        satisfiedBeforeTerm.add(assignedId);
+      }
+    }
 
     for (let i = 0; i < remaining.length; i++) {
       const candidate = remaining[i];
-      if (passedOrAssigned.has(candidate.id)) continue;
+      if (!candidate || passedOrAssigned.has(candidate.id)) continue;
 
       // Elective category ceiling check:
       // If course is an elective and the category's required hour ceiling is already met, skip!
@@ -462,23 +497,22 @@ export function autoPlanToGraduation(
 
       // Prerequisite check: All prereqs must be in completedCourseIds OR registeredSet OR assigned to an earlier semester
       const prereqs = candidate.prerequisites || [];
-      const prereqsSatisfied = prereqs.every((pId) => {
-        if (completedCourseIds.has(pId) || registeredSet.has(pId)) return true;
-        const assignedSem = result[pId];
-        if (!assignedSem) return false;
-        const assignedIdx = targetSemesters.indexOf(assignedSem as any);
-        return assignedIdx >= 0 && assignedIdx < sIdx;
-      });
+      const prereqsSatisfied = prereqs.every((pId) =>
+        isPrerequisiteSatisfied(String(pId), satisfiedBeforeTerm),
+      );
 
       if (!prereqsSatisfied) continue;
 
-      // Credit limit check
-      const courseCredits = candidate.credits || 3;
+      // Credit limit check: strictly enforce termMaxCredits unless empty term receives a single course exceeding cap
+      const courseCredits = candidate.credits ?? 3;
+      if (termCredits + courseCredits > termMaxCredits && termCredits > 0) {
+        continue;
+      }
       if (
-        termCredits + courseCredits > termMaxCredits &&
-        termCredits >= termMinCredits
+        termCredits === 0 &&
+        courseCredits > termMaxCredits &&
+        termMinCredits > termMaxCredits
       ) {
-        // Semester is sufficiently filled
         continue;
       }
 
@@ -499,63 +533,102 @@ export function autoPlanToGraduation(
   return result;
 }
 
-function parseTimeToMinutes(tStr: string): number | null {
-  if (!tStr) return null;
-  const match = tStr.trim().match(/^(\d{1,2}):(\d{2})$/);
-  if (!match) return null;
-  return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+function extractSectionMeetingBlocks(
+  section: any,
+): Array<{ days: string[]; startMin: number; endMin: number }> {
+  if (!section || isOnlineComponent(section) || isTbaSection(section)) {
+    // Note: legacy flat section objects `{ times: "10:00-11:00", days: "ن ث ر" }` don't have `.blocks`,
+    // so `isTbaSection` would return `true` if `blocks` is missing! Only skip via `isTbaSection` when `blocks` exists or rawTime is TBA.
+    if (!section) return [];
+    if (isOnlineComponent(section)) return [];
+    if (section.activity?.includes("إلكتروني")) return [];
+    const rawTime = String(section.rawTime || "").toLowerCase();
+    if (
+      rawTime.includes("tba") ||
+      rawTime.includes("لم يحدد") ||
+      rawTime.includes("غير محدد")
+    ) {
+      return [];
+    }
+  }
+
+  const extractDays = (obj: any): string[] => {
+    const rawList = Array.isArray(obj.days)
+      ? obj.days
+      : typeof obj.days === "string"
+        ? obj.days.split(/[\s,،]+/).filter(Boolean)
+        : typeof obj.day === "string"
+          ? [obj.day]
+          : [];
+    return rawList.map(normalizeDayKey).filter(Boolean) as string[];
+  };
+
+  if (Array.isArray(section.blocks) && section.blocks.length > 0) {
+    const blocks: Array<{ days: string[]; startMin: number; endMin: number }> =
+      [];
+    for (const block of section.blocks) {
+      if (isOnlineComponent(block)) continue;
+      const days = extractDays(block);
+      const startMin = parseTimeToMinutes(block.start ?? block.startTime);
+      const endMin = parseTimeToMinutes(block.end ?? block.endTime);
+      if (
+        days.length > 0 &&
+        startMin !== null &&
+        endMin !== null &&
+        endMin > startMin
+      ) {
+        blocks.push({ days, startMin, endMin });
+      }
+    }
+    return blocks;
+  }
+
+  let startMin = parseTimeToMinutes(section.start ?? section.startTime);
+  let endMin = parseTimeToMinutes(section.end ?? section.endTime);
+
+  if (
+    (startMin === null || endMin === null) &&
+    typeof section.times === "string"
+  ) {
+    const parts = section.times.split(/[-–—]/);
+    if (parts.length === 2) {
+      startMin = parseTimeToMinutes(parts[0]);
+      endMin = parseTimeToMinutes(parts[1]);
+    }
+  }
+
+  if (startMin !== null && endMin !== null && endMin > startMin) {
+    return [{ days: extractDays(section), startMin, endMin }];
+  }
+
+  return [];
 }
 
 function sectionsOverlap(s1: any, s2: any): boolean {
   if (!s1 || !s2) return false;
   if (
-    s1.isOnline ||
-    s2.isOnline ||
+    isOnlineComponent(s1) ||
+    isOnlineComponent(s2) ||
     s1.activity?.includes("إلكتروني") ||
     s2.activity?.includes("إلكتروني")
   ) {
     return false;
   }
 
-  const extractDays = (s: any): string[] => {
-    if (Array.isArray(s.days)) return s.days;
-    if (typeof s.days === "string")
-      return s.days.split(/[\s,،]+/).filter(Boolean);
-    if (typeof s.day === "string") return [s.day];
-    return [];
-  };
+  const blocks1 = extractSectionMeetingBlocks(s1);
+  const blocks2 = extractSectionMeetingBlocks(s2);
+  if (blocks1.length === 0 || blocks2.length === 0) return false;
 
-  const days1 = extractDays(s1);
-  const days2 = extractDays(s2);
-  if (days1.length > 0 && days2.length > 0) {
-    const hasSharedDay = days1.some((d) => days2.includes(d));
-    if (!hasSharedDay) return false;
-  }
-
-  const parseRange = (s: any): { start: number; end: number } | null => {
-    if (typeof s.start === "number" && typeof s.end === "number") {
-      return { start: s.start, end: s.end };
-    }
-    if (s.startTime && s.endTime) {
-      const start = parseTimeToMinutes(s.startTime);
-      const end = parseTimeToMinutes(s.endTime);
-      if (start !== null && end !== null) return { start, end };
-    }
-    if (typeof s.times === "string") {
-      const parts = s.times.split(/[-–—]/);
-      if (parts.length === 2) {
-        const start = parseTimeToMinutes(parts[0]);
-        const end = parseTimeToMinutes(parts[1]);
-        if (start !== null && end !== null) return { start, end };
+  for (const b1 of blocks1) {
+    for (const b2 of blocks2) {
+      if (b1.days.length > 0 && b2.days.length > 0) {
+        const hasSharedDay = b1.days.some((d) => b2.days.includes(d));
+        if (!hasSharedDay) continue;
+      }
+      if (b1.startMin < b2.endMin && b2.startMin < b1.endMin) {
+        return true;
       }
     }
-    return null;
-  };
-
-  const r1 = parseRange(s1);
-  const r2 = parseRange(s2);
-  if (r1 && r2) {
-    return r1.start < r2.end && r2.start < r1.end;
   }
 
   return false;
@@ -622,6 +695,7 @@ export function checkSemesterScheduleFeasibility(
       for (let j = i + 1; j < coursesWithSections.length; j++) {
         const c1 = coursesWithSections[i];
         const c2 = coursesWithSections[j];
+        if (!c1 || !c2) continue;
         const s1List = c1.sections || [];
         const s2List = c2.sections || [];
 

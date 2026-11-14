@@ -1,20 +1,100 @@
-import test from "node:test";
+import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import app from "../server/app.js";
-import {
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import { join } from "node:path";
+
+const tempDir = mkdtempSync(join(os.tmpdir(), "ptuk-seat-sniper-test-"));
+const tempSqlitePath = join(tempDir, "planner.sqlite");
+process.env.PLANNER_DATA_DIR = tempDir;
+process.env.SQLITE_DB_PATH = tempSqlitePath;
+process.env.NODE_ENV = "test";
+
+const [appMod, dbMod, sniperMod, vaultMod, browserPoolMod] = (await Promise.all(
+  [
+    import("../server/app.js"),
+    import("../server/db.js"),
+    import("../server/services/seatSniperService.js"),
+    import("../server/services/securityVault.js"),
+    import("../server/services/scrapers/edugateBrowserPool.js"),
+  ],
+)) as any[];
+
+const app = appMod.default;
+const { initDatabaseStore, closeDatabaseStore, upsertCatalogCourses } = dbMod;
+const {
   checkTargetSeatsAvailability,
   snipeAndRegister,
   sqliteSaveTrackedSeats,
   sqliteGetTrackedSeats,
   sqliteRemoveTrackedSeat,
-} from "../server/services/seatSniperService.js";
-import { signSessionToken } from "../server/services/securityVault.js";
+} = sniperMod;
+const { signSessionToken } = vaultMod;
+const { closeSharedBrowser } = browserPoolMod;
+
+before(async () => {
+  await initDatabaseStore({
+    dataDir: tempDir,
+    sqlitePath: tempSqlitePath,
+    disableLegacyMigration: true,
+    force: true,
+  });
+
+  await upsertCatalogCourses([
+    {
+      code: "15200101",
+      name: "القضية الفلسطينية",
+      credits: 3,
+      sections: [
+        {
+          sec: "1",
+          instructor: "د. أحمد",
+          room: "101",
+          building: "الآداب",
+          status: "مفتوحة",
+          blocks: [{ days: ["الأحد"], start: 9, end: 10 }],
+        },
+        {
+          sec: "2",
+          instructor: "د. سارة",
+          room: "102",
+          building: "الآداب",
+          status: "مفتوحة",
+          capacity: 40,
+          registered: 35,
+          blocks: [{ days: ["الاثنين"], start: 11, end: 12 }],
+        },
+      ],
+    },
+    {
+      code: "15200102",
+      name: "اللغة العربية",
+      credits: 3,
+      sections: [
+        {
+          sec: "2",
+          instructor: "د. خالد",
+          room: "103",
+          building: "الآداب",
+          status: "مفتوحة",
+          blocks: [{ days: ["الثلاثاء"], start: 10, end: 11 }],
+        },
+      ],
+    },
+  ]);
+});
+
+after(async () => {
+  await closeSharedBrowser();
+  closeDatabaseStore();
+  rmSync(tempDir, { recursive: true, force: true });
+});
 
 test("seatSniper: checkTargetSeatsAvailability returns accurate seat calculations", async () => {
-  // Test with real courses that exist in the database (or fallback)
   const targets = [
-    { courseCode: "15200101", sec: "1", courseName: "برمجة 1" },
+    { courseCode: "15200101", sec: "1", courseName: "القضية الفلسطينية" },
+    { courseCode: "15200101", sec: "2", courseName: "القضية الفلسطينية" },
     {
       courseCode: "NONEXISTENT_COURSE",
       sec: "1",
@@ -23,15 +103,23 @@ test("seatSniper: checkTargetSeatsAvailability returns accurate seat calculation
   ];
 
   const results = await checkTargetSeatsAvailability(targets);
-  assert.equal(results.length, 2);
+  assert.equal(results.length, 3);
 
-  const realCourse = results[0];
-  assert.equal(realCourse.courseCode, "15200101");
-  assert.equal(typeof realCourse.capacity, "number");
-  assert.equal(typeof realCourse.registered, "number");
-  assert.equal(typeof realCourse.isFull, "boolean");
+  const unknownCapCourse = results[0];
+  assert.equal(unknownCapCourse.courseCode, "15200101");
+  assert.equal(unknownCapCourse.capacity, null);
+  assert.equal(unknownCapCourse.registered, null);
+  assert.equal(unknownCapCourse.available, null);
+  assert.equal(unknownCapCourse.isFull, false);
 
-  const invalidCourse = results[1];
+  const knownCapCourse = results[1];
+  assert.equal(knownCapCourse.courseCode, "15200101");
+  assert.equal(knownCapCourse.capacity, 40);
+  assert.equal(knownCapCourse.registered, 35);
+  assert.equal(knownCapCourse.available, 5);
+  assert.equal(knownCapCourse.isFull, false);
+
+  const invalidCourse = results[2];
   assert.equal(invalidCourse.courseCode, "NONEXISTENT_COURSE");
   assert.equal(invalidCourse.isFull, true);
   assert.equal(invalidCourse.available, 0);
@@ -123,6 +211,7 @@ test("seatSniper: POST /api/registration/snipe-check enforces security and execu
     assert.equal(data.success, true);
     assert.equal(data.data.totalChecked, 1);
   } finally {
-    server.close();
+    server.closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });

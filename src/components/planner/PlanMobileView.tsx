@@ -7,7 +7,6 @@ import {
   Calendar,
   Layers,
   Circle,
-  X,
 } from "lucide-react";
 import type { Course } from "../../data";
 import { cn } from "../../utils";
@@ -134,7 +133,7 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
   return (
     <div dir="rtl" className="w-full space-y-3 p-3.5 pb-24">
       {/* Mobile Top Controls: Expand All / Match Count */}
-      <div className="flex items-center justify-between px-1 py-0.5 text-xs text-[var(--text-3)]">
+      <div className="flex items-center justify-between px-1 py-0.5 text-xs text-[var(--text-2)]">
         <span>
           {filteredCourseIds
             ? `نتائج البحث: ${totalMatchingCourses} مادة`
@@ -155,7 +154,7 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
           <p className="text-sm font-semibold text-[var(--text)]">
             لا توجد مواد مطابقة للبحث والتصفية
           </p>
-          <p className="text-xs text-[var(--text-3)]">
+          <p className="text-xs text-[var(--text-2)]">
             جرب تغيير شروط البحث أو الفلاتر المحددة
           </p>
         </div>
@@ -201,17 +200,17 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
                     {header.title}
                   </span>
                   {completedCount === courses.length && courses.length > 0 && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-semibold">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
                       مكتمل
                     </span>
                   )}
                 </div>
-                <span className="text-[12px] text-[var(--text-3)] tabular-nums block">
+                <span className="text-[12px] text-[var(--text-2)] tabular-nums block">
                   {totalCreditsInCol} ساعات • {completedCount}/{courses.length}{" "}
                   مواد منجزة
                 </span>
               </div>
-              <div className="text-[var(--text-3)] p-1">
+              <div className="text-[var(--text-2)] p-1">
                 {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
               </div>
             </button>
@@ -242,6 +241,7 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
                   return (
                     <div
                       key={c.id}
+                      data-course-id={c.id}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
@@ -279,39 +279,39 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
                             className={cn(
                               "text-[14px] font-semibold leading-snug",
                               isLocked
-                                ? "text-[var(--text-3)]"
+                                ? "text-[var(--text-2)]"
                                 : "text-[var(--text)]",
                             )}
                           >
                             {c.name}
                           </span>
                           {isCompleted ? (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 flex items-center gap-0.5">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 flex items-center gap-0.5">
                               <Check size={9} strokeWidth={3} />
                               منجزة ✔
                             </span>
                           ) : isPlanned ? (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/25 flex items-center gap-0.5">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-sky-500/15 text-sky-800 dark:text-sky-200 border border-sky-500/25 flex items-center gap-0.5">
                               <Circle
                                 size={8}
                                 strokeWidth={2.5}
-                                className="fill-current text-sky-500"
+                                className="fill-current text-sky-700 dark:text-sky-300"
                               />
                               مخططة ⭕
                             </span>
                           ) : (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-md font-medium text-[var(--text-3)] bg-[var(--sunken)] border border-[var(--line-control)] flex items-center gap-0.5">
-                              <X size={8} strokeWidth={2.5} />
-                              متبقية ✖
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-md font-medium text-[var(--text-2)] bg-[var(--sunken)] border border-[var(--line-control)] flex items-center gap-0.5">
+                              <Circle size={7} strokeWidth={2.5} />
+                              متبقية
                             </span>
                           )}
                         </div>
 
-                        <div className="flex items-center gap-2 text-[12px] text-[var(--text-3)] tabular-nums">
+                        <div className="flex items-center gap-2 text-[12px] text-[var(--text-2)] tabular-nums">
                           {isLocked && (
                             <Lock
                               size={12}
-                              className="shrink-0 text-[var(--text-3)]"
+                              className="shrink-0 text-[var(--text-2)]"
                             />
                           )}
                           <bdi className="font-mono">{c.id}</bdi>
@@ -349,8 +349,8 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
                             className={cn(
                               "w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border text-xs flex items-center justify-center transition-colors cursor-pointer active:scale-90",
                               isPlanned
-                                ? "bg-[var(--accent)] text-white border-[var(--accent)]"
-                                : "bg-[var(--surface)] border-[var(--line-control)] text-[var(--text-3)] hover:text-[var(--text)]",
+                                ? "bg-[var(--accent)] text-[var(--text-on-accent)] border-[var(--accent)]"
+                                : "bg-[var(--surface)] border-[var(--line-control)] text-[var(--text-2)] hover:text-[var(--text)]",
                             )}
                           >
                             <Calendar size={16} />

@@ -6,18 +6,18 @@ export interface TrackedSeat {
   room?: string;
   time?: string;
   lastKnownSeats?: number;
-  registered?: number;
-  capacity?: number;
+  registered?: number | null;
+  capacity?: number | null;
   isFull: boolean;
   trackedAt: string;
 }
 
 export interface SectionCapacityDetails {
-  registered: number;
-  capacity: number;
-  available: number;
+  registered: number | null;
+  capacity: number | null;
+  available: number | null;
   isFull: boolean;
-  label: string; // e.g. "40 / 40 طالب"
+  label: string; // e.g. "40 / 40 طالب" or "غير محدد"
 }
 
 export interface NotificationSettings {
@@ -30,9 +30,10 @@ const STORAGE_NOTIF_KEY = "ptuk_notif_settings_v1";
 /**
  * Checks whether a given section status indicates that it is closed or full.
  * In PTUK portal: 'مغلقة', 'مغلق', 'ممتلئة', etc.
+ * Missing/empty status defaults to false (never flag unknown sections as closed).
  */
 export function isSectionClosed(status?: string): boolean {
-  if (!status) return true; // If status is not provided, allow tracking
+  if (!status || !status.trim()) return false;
   const s = status.trim().toLowerCase();
   if (
     s.includes("مفتوح") ||
@@ -53,74 +54,101 @@ export function isSectionClosed(status?: string): boolean {
 }
 
 /**
- * Computes or retrieves exact student count and capacity for a section.
- * Enables students to see live enrollment before deciding to track a section.
+ * Computes or retrieves authentic student count and capacity for a section.
+ * Never fabricates capacity (e.g. 40) when portal capacity data is unavailable.
  */
 export function getSectionCapacityDetails(
   section: {
     sec?: string;
     status?: string;
-    capacity?: number;
-    registered?: number;
+    capacity?: number | null;
+    registered?: number | null;
   },
-  courseCode?: string,
+  _courseCode?: string,
 ): SectionCapacityDetails {
-  const rawCap =
-    typeof section.capacity === "number" && section.capacity > 0
+  const knownCap =
+    typeof section.capacity === "number" &&
+    Number.isFinite(section.capacity) &&
+    section.capacity > 0
       ? section.capacity
-      : 40;
+      : null;
 
   // 1. If status string explicitly contains ratio numbers like "38/40" or "40/40"
   if (section.status) {
     const match = section.status.match(/(\d+)\s*[/\\-]\s*(\d+)/);
-    if (match) {
+    if (match && match[1] !== undefined && match[2] !== undefined) {
       const reg = parseInt(match[1], 10);
-      const cap = parseInt(match[2], 10) || rawCap;
-      const available = Math.max(0, cap - reg);
-      const isFull = reg >= cap || isSectionClosed(section.status);
+      const parsedCap = parseInt(match[2], 10);
+      const cap = parsedCap > 0 ? parsedCap : knownCap;
+      const available = cap !== null ? Math.max(0, cap - reg) : null;
+      const isFull =
+        (cap !== null && reg >= cap) || isSectionClosed(section.status);
       return {
         registered: reg,
         capacity: cap,
         available,
         isFull,
-        label: `${reg} / ${cap} طالب`,
+        label: cap !== null ? `${reg} / ${cap} طالب` : "غير محدد",
       };
     }
   }
 
+  const closed = isSectionClosed(section.status);
+
   // 2. If registered count is explicitly provided
-  if (typeof section.registered === "number" && section.registered >= 0) {
+  if (
+    typeof section.registered === "number" &&
+    Number.isFinite(section.registered) &&
+    section.registered >= 0
+  ) {
     const reg = section.registered;
-    const available = Math.max(0, rawCap - reg);
-    const isFull = reg >= rawCap || isSectionClosed(section.status);
+    if (knownCap !== null) {
+      const available = Math.max(0, knownCap - reg);
+      const isFull = reg >= knownCap || closed;
+      return {
+        registered: reg,
+        capacity: knownCap,
+        available,
+        isFull,
+        label: `${reg} / ${knownCap} طالب`,
+      };
+    }
     return {
       registered: reg,
-      capacity: rawCap,
-      available,
-      isFull,
-      label: `${reg} / ${rawCap} طالب`,
+      capacity: null,
+      available: null,
+      isFull: closed,
+      label: closed ? "مغلقة (السعة غير محددة)" : "مفتوحة (السعة غير محددة)",
     };
   }
 
-  // 3. If closed: section has reached or exceeded full capacity
-  const closed = isSectionClosed(section.status);
-  if (closed) {
+  // 3. If capacity is known without registered count
+  if (knownCap !== null) {
+    if (closed) {
+      return {
+        registered: knownCap,
+        capacity: knownCap,
+        available: 0,
+        isFull: true,
+        label: `${knownCap} / ${knownCap} طالب`,
+      };
+    }
     return {
-      registered: rawCap,
-      capacity: rawCap,
-      available: 0,
-      isFull: true,
-      label: `${rawCap} / ${rawCap} طالب`,
+      registered: 0,
+      capacity: knownCap,
+      available: knownCap,
+      isFull: false,
+      label: "مفتوحة (شواغر متاحة)",
     };
   }
 
-  // 4. If open without explicit counts: report authentic open status without fabricating random/hashed numbers
+  // 4. Capacity and registered count are both unknown: return null without fabricating 40
   return {
-    registered: 0,
-    capacity: rawCap,
-    available: rawCap,
-    isFull: false,
-    label: "مفتوحة (شواغر متاحة)",
+    registered: null,
+    capacity: null,
+    available: null,
+    isFull: closed,
+    label: closed ? "مغلقة (السعة غير محددة)" : "غير محدد",
   };
 }
 
@@ -167,8 +195,8 @@ export function toggleTrackSection(
   instructor?: string,
   room?: string,
   isFull = true,
-  registered?: number,
-  capacity?: number,
+  registered?: number | null,
+  capacity?: number | null,
 ): boolean {
   const current = getTrackedSeats();
   const exists = current.some(
@@ -193,8 +221,8 @@ export function toggleTrackSection(
         instructor,
         room,
         isFull,
-        registered,
-        capacity,
+        registered: registered ?? undefined,
+        capacity: capacity ?? undefined,
         trackedAt: new Date().toISOString(),
       },
     ];
@@ -222,8 +250,8 @@ export function trackMultipleSections(
     instructor?: string;
     room?: string;
     isFull?: boolean;
-    registered?: number;
-    capacity?: number;
+    registered?: number | null;
+    capacity?: number | null;
   }>,
 ): number {
   const current = getTrackedSeats();
@@ -240,8 +268,8 @@ export function trackMultipleSections(
         instructor: item.instructor,
         room: item.room,
         isFull: item.isFull ?? true,
-        registered: item.registered,
-        capacity: item.capacity,
+        registered: item.registered ?? undefined,
+        capacity: item.capacity ?? undefined,
         trackedAt: new Date().toISOString(),
       });
       existingKeys.add(key);

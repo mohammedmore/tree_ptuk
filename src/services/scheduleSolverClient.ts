@@ -11,17 +11,19 @@ import type {
   SolverWorkerResponse,
 } from "../workers/scheduleSolver.worker";
 
-interface PendingResolver {
-  resolve: (val: any) => void;
-  reject: (err: any) => void;
+interface PendingResolver<T = unknown> {
+  worker: Worker;
+  resolve: (val: T) => void;
+  reject: (err: unknown) => void;
+  fallbackFn: () => T;
   timer?: ReturnType<typeof setTimeout>;
 }
 
-class ScheduleWorkerPool {
+export class ScheduleWorkerPool {
   private workers: Worker[] = [];
   private poolSize: number;
   private currentWorkerIndex = 0;
-  private pendingResolvers = new Map<string, PendingResolver>();
+  private pendingResolvers = new Map<string, PendingResolver<any>>();
 
   constructor(poolSize = 2) {
     if (typeof navigator !== "undefined" && navigator.hardwareConcurrency) {
@@ -31,6 +33,45 @@ class ScheduleWorkerPool {
       );
     } else {
       this.poolSize = poolSize;
+    }
+  }
+
+  private evictAndRecoverWorker(worker: Worker, reason: string): void {
+    const idx = this.workers.indexOf(worker);
+    if (idx !== -1) {
+      this.workers.splice(idx, 1);
+      if (this.workers.length > 0) {
+        this.currentWorkerIndex = this.currentWorkerIndex % this.workers.length;
+      } else {
+        this.currentWorkerIndex = 0;
+      }
+    }
+
+    try {
+      worker.terminate();
+    } catch {
+      // Ignore worker termination errors
+    }
+
+    const entriesToRecover: Array<[string, PendingResolver<any>]> = [];
+    for (const [id, entry] of this.pendingResolvers.entries()) {
+      if (entry.worker === worker) {
+        entriesToRecover.push([id, entry]);
+      }
+    }
+
+    for (const [id, entry] of entriesToRecover) {
+      this.pendingResolvers.delete(id);
+      if (entry.timer) clearTimeout(entry.timer);
+      try {
+        entry.resolve(entry.fallbackFn());
+      } catch (fallbackErr) {
+        console.warn(
+          `[ScheduleWorkerPool] Fallback failed after ${reason}:`,
+          fallbackErr,
+        );
+        entry.reject(fallbackErr);
+      }
     }
   }
 
@@ -46,7 +87,9 @@ class ScheduleWorkerPool {
       );
 
       worker.onmessage = (event: MessageEvent<SolverWorkerResponse>) => {
-        const { id, type, result, error } = event.data;
+        const data = event?.data;
+        if (!data || typeof data.id !== "string") return;
+        const { id, type, result, error } = data;
         const entry = this.pendingResolvers.get(id);
         if (!entry) return;
 
@@ -61,14 +104,18 @@ class ScheduleWorkerPool {
 
       worker.onerror = (err) => {
         console.warn(
-          "Schedule worker encountered an error, falling back:",
+          "Schedule worker encountered an error, evicting & falling back:",
           err,
         );
-        this.pendingResolvers.forEach(({ reject, timer }) => {
-          if (timer) clearTimeout(timer);
-          reject(new Error("Worker terminated due to error"));
-        });
-        this.pendingResolvers.clear();
+        this.evictAndRecoverWorker(worker, "onerror");
+      };
+
+      worker.onmessageerror = (err) => {
+        console.warn(
+          "Schedule worker message deserialization failed, evicting & falling back:",
+          err,
+        );
+        this.evictAndRecoverWorker(worker, "onmessageerror");
       };
 
       return worker;
@@ -83,7 +130,6 @@ class ScheduleWorkerPool {
       return null;
     }
 
-    // Lazy populate pool
     if (this.workers.length < this.poolSize) {
       const newWorker = this.initWorker();
       if (newWorker) {
@@ -93,11 +139,10 @@ class ScheduleWorkerPool {
 
     if (this.workers.length === 0) return null;
 
-    // Round-robin dispatch
     const worker = this.workers[this.currentWorkerIndex % this.workers.length];
     this.currentWorkerIndex =
       (this.currentWorkerIndex + 1) % this.workers.length;
-    return worker;
+    return worker ?? null;
   }
 
   public execute<T>(
@@ -116,16 +161,20 @@ class ScheduleWorkerPool {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         if (this.pendingResolvers.has(id)) {
-          this.pendingResolvers.delete(id);
-          try {
-            resolve(fallbackFn());
-          } catch (err) {
-            reject(err);
-          }
+          console.warn(
+            `Schedule worker request ${id} timed out; evicting worker and falling back.`,
+          );
+          this.evictAndRecoverWorker(worker, "timeout");
         }
       }, 15000);
 
-      this.pendingResolvers.set(id, { resolve, reject, timer });
+      this.pendingResolvers.set(id, {
+        worker,
+        resolve,
+        reject,
+        fallbackFn,
+        timer,
+      });
 
       const request: SolverWorkerRequest = {
         id,
@@ -134,16 +183,33 @@ class ScheduleWorkerPool {
         filters,
       };
 
-      worker.postMessage(request);
+      try {
+        worker.postMessage(request);
+      } catch (err) {
+        console.warn(
+          "Worker postMessage failed, evicting & falling back:",
+          err,
+        );
+        this.evictAndRecoverWorker(worker, "postMessage_error");
+      }
     });
   }
 
   public terminate() {
+    for (const [id, entry] of this.pendingResolvers.entries()) {
+      if (entry.timer) clearTimeout(entry.timer);
+      entry.reject(new Error("Solver worker pool terminated"));
+      this.pendingResolvers.delete(id);
+    }
     for (const w of this.workers) {
-      w.terminate();
+      try {
+        w.terminate();
+      } catch {
+        // ignore termination error
+      }
     }
     this.workers = [];
-    this.pendingResolvers.clear();
+    this.currentWorkerIndex = 0;
   }
 }
 

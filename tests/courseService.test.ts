@@ -30,7 +30,7 @@ test("searchCourses searches by code and normalized Arabic text variants", async
   const withoutHamza = await searchCourses("انجليزي");
   assert.ok(withHamza.length > 0);
   assert.ok(withoutHamza.length > 0);
-  assert.equal(withHamza[0].id, withoutHamza[0].id);
+  assert.equal(withHamza[0]?.id, withoutHamza[0]?.id);
 
   // Search by partial text
   const partial = await searchCourses("حاسوب");
@@ -42,8 +42,8 @@ test("fetchCoursesByCodes preserves order, deduplicates, and falls back to stati
   const results = await fetchCoursesByCodes(codes);
 
   assert.equal(results.length, 2);
-  assert.equal(results[0].id, "15200099");
-  assert.equal(results[1].id, "13010006");
+  assert.equal(results[0]?.id, "15200099");
+  assert.equal(results[1]?.id, "13010006");
 
   // Rejects invalid input
   await assert.rejects(

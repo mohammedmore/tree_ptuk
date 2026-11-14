@@ -171,7 +171,7 @@ test("real catalog category requirements sum to TOTAL_CREDITS (164) excluding re
   assert.equal(categoryRequirements[REMEDIAL_CATEGORY], 3);
 });
 
-test("isRemedialCourse and isDegreeCreditBearing identify remedial courses (English and Computer Skills)", () => {
+test("isRemedialCourse and isDegreeCreditBearing identify remedial courses (English) while treating Computer Skills as degree-bearing", () => {
   const englishRemedial = mockCourses.find((c) => c.id === "15200099")!;
   const computerSkills = mockCourses.find((c) => c.id === "13010006")!;
   const standard = mockCourses.find((c) => c.id === "15200106")!;
@@ -183,12 +183,12 @@ test("isRemedialCourse and isDegreeCreditBearing identify remedial courses (Engl
   assert.equal(isDegreeCreditBearing(REMEDIAL_COURSE_ID), false);
   assert.equal(isDegreeCreditBearing("15200099"), false);
 
-  assert.equal(isRemedialCourse(computerSkills), true);
-  assert.equal(isRemedialCourse(COMPUTER_SKILLS_COURSE_ID), true);
-  assert.equal(isRemedialCourse("13010006"), true);
-  assert.equal(isDegreeCreditBearing(computerSkills), false);
-  assert.equal(isDegreeCreditBearing(COMPUTER_SKILLS_COURSE_ID), false);
-  assert.equal(isDegreeCreditBearing("13010006"), false);
+  assert.equal(isRemedialCourse(computerSkills), false);
+  assert.equal(isRemedialCourse(COMPUTER_SKILLS_COURSE_ID), false);
+  assert.equal(isRemedialCourse("13010006"), false);
+  assert.equal(isDegreeCreditBearing(computerSkills), true);
+  assert.equal(isDegreeCreditBearing(COMPUTER_SKILLS_COURSE_ID), true);
+  assert.equal(isDegreeCreditBearing("13010006"), true);
 
   assert.equal(isRemedialCourse(standard), false);
   assert.equal(isRemedialCourse("15200106"), false);
@@ -196,7 +196,7 @@ test("isRemedialCourse and isDegreeCreditBearing identify remedial courses (Engl
   assert.equal(isDegreeCreditBearing("15200106"), true);
 });
 
-test("calculateDegreeCredits excludes both English remedial and Computer Skills from earned total", () => {
+test("calculateDegreeCredits excludes English remedial and includes Computer Skills in earned total", () => {
   const completed = new Set([
     "15200099",
     "13010006",
@@ -205,8 +205,8 @@ test("calculateDegreeCredits excludes both English remedial and Computer Skills 
     "12010101",
   ]);
   const credits = calculateDegreeCredits(mockCourses, completed);
-  // 15200106 (3) + 11100101 (3) + 12010101 (4) = 10 cr (remedials 3 cr + 1 cr excluded)
-  assert.equal(credits, 10);
+  // 13010006 (1) + 15200106 (3) + 11100101 (3) + 12010101 (4) = 11 cr (English remedial 3 cr excluded)
+  assert.equal(credits, 11);
 });
 
 test("calculatePlannedCredits excludes completed and remedial courses", () => {
@@ -581,7 +581,10 @@ test("detectPrerequisiteCycles identifies circular dependency loops and confirms
 
   const detected = detectPrerequisiteCycles(cyclicCourses);
   assert.ok(detected.length > 0, "Must detect direct cyclic loop");
-  assert.ok(detected[0].includes("C_A") && detected[0].includes("C_B"));
+  const firstCycle = detected[0];
+  assert.ok(
+    firstCycle && firstCycle.includes("C_A") && firstCycle.includes("C_B"),
+  );
 
   // getTransitivePrerequisites handles cyclic graph without infinite recursion or stack overflow
   const transitive = getTransitivePrerequisites("C_A", cyclicCourses);
@@ -613,16 +616,20 @@ test("calculateYearlyProgress accurately sums completed and total degree credits
 
   // 164-credit CSE engineering plan scales to 5 academic years
   assert.equal(yearly.length, 5);
-  assert.equal(yearly[0].year, 1);
-  assert.ok(yearly[0].totalCredits > 30);
-  assert.ok(yearly[0].completedCredits >= 9);
-  assert.ok(yearly[0].percentage > 0 && yearly[0].percentage <= 100);
+  const year1 = yearly[0];
+  const year4 = yearly[3];
+  const year5 = yearly[4];
+  assert.ok(year1 && year4 && year5);
+  assert.equal(year1.year, 1);
+  assert.ok(year1.totalCredits > 30);
+  assert.ok(year1.completedCredits >= 9);
+  assert.ok(year1.percentage > 0 && year1.percentage <= 100);
 
   // Year 4 and Year 5 should have 0 completed initially
-  assert.equal(yearly[3].completedCredits, 0);
-  assert.equal(yearly[3].percentage, 0);
-  assert.equal(yearly[4].year, 5);
-  assert.equal(yearly[4].completedCredits, 0);
+  assert.equal(year4.completedCredits, 0);
+  assert.equal(year4.percentage, 0);
+  assert.equal(year5.year, 5);
+  assert.equal(year5.completedCredits, 0);
 
   // 132-credit Bachelor plan scales to 4 academic years
   const bachelorYearly = calculateYearlyProgress(
@@ -691,10 +698,10 @@ test("getTopRetakeRecommendations returns all courses boosting GPA by more than 
   );
 
   assert.equal(recs.length, 2);
-  assert.equal(recs[0].course.id, "C1");
-  assert.ok(recs[0].potentialGpaBoost > 0.1);
-  assert.equal(recs[1].course.id, "C2");
-  assert.ok(recs[1].potentialGpaBoost > 0.1);
+  assert.equal(recs[0]?.course.id, "C1");
+  assert.ok((recs[0]?.potentialGpaBoost ?? 0) > 0.1);
+  assert.equal(recs[1]?.course.id, "C2");
+  assert.ok((recs[1]?.potentialGpaBoost ?? 0) > 0.1);
 });
 
 test("getTopRetakeRecommendations respects custom limits when provided", () => {
@@ -733,8 +740,8 @@ test("getTopRetakeRecommendations respects custom limits when provided", () => {
     0.1,
   );
   assert.equal(limited.length, 2);
-  assert.equal(limited[0].course.id, "A");
-  assert.equal(limited[1].course.id, "B");
+  assert.equal(limited[0]?.course.id, "A");
+  assert.equal(limited[1]?.course.id, "B");
 });
 
 test("calculateGPA allows what-if simulation for courses with existing grade > 75 without arbitrary block", () => {
@@ -794,6 +801,8 @@ test("getTopRetakeRecommendations includes and prioritizes failed courses", () =
     0.1,
   );
   assert.equal(recs.length, 2);
-  assert.equal(recs[0].course.id, "FAIL1"); // Failed course prioritized first
-  assert.ok(recs[0].potentialGpaBoost > recs[1].potentialGpaBoost);
+  assert.equal(recs[0]?.course.id, "FAIL1"); // Failed course prioritized first
+  assert.ok(
+    (recs[0]?.potentialGpaBoost ?? 0) > (recs[1]?.potentialGpaBoost ?? 0),
+  );
 });

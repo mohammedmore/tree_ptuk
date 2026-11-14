@@ -162,6 +162,22 @@ test("academicPolicy: getStudentCreditLimits enforces PTUK credit limits", () =>
   });
   assert.equal(highGpaSummer.maxCredits, 12);
   assert.equal(highGpaSummer.isHighGpaOrGraduating, true);
+
+  // 7. Graduating senior in regular semester (allowed up to 21)
+  const graduatingReg = getStudentCreditLimits({
+    semesterName: "الفصل الأول 2024/2025",
+    isGraduating: true,
+  });
+  assert.equal(graduatingReg.maxCredits, 21);
+  assert.equal(graduatingReg.isHighGpaOrGraduating, true);
+
+  // 8. Graduating senior in summer semester (allowed up to 12)
+  const graduatingSummer = getStudentCreditLimits({
+    semesterName: "الفصل الصيفي 2024/2025",
+    isGraduating: true,
+  });
+  assert.equal(graduatingSummer.maxCredits, 12);
+  assert.equal(graduatingSummer.isHighGpaOrGraduating, true);
 });
 
 test("academicPolicy: getOfficialDegreeTotalCredits scales across diploma, bachelor, and engineering", () => {
@@ -200,7 +216,7 @@ test("academicPolicy: getOfficialDegreeTotalCredits scales across diploma, bache
   assert.equal(getOfficialDegreeTotalCredits(null, undefined, 164), 164);
 });
 
-test("academicPolicy: calculateOfficialTuition uses major hourly rate and 25 JOD registration fee", () => {
+test("academicPolicy: calculateOfficialTuition uses major hourly rate and unified 26 JOD fixed fees (25 + 1 union)", () => {
   // 15 credits for Computer Systems Engineering (24 JOD/hr)
   const cseStudent: Partial<StudentSyncProfile> = {
     majorName: "هندسة أنظمة الحاسوب",
@@ -209,11 +225,11 @@ test("academicPolicy: calculateOfficialTuition uses major hourly rate and 25 JOD
     15,
     cseStudent as StudentSyncProfile,
   );
-  // 15 * 24 = 360 creditsCostJOD + 25 fixedFees = 385 JOD
+  // 15 * 24 = 360 creditsCostJOD + 26 fixedFees = 386 JOD
   assert.equal(tuition.creditsCostJOD, 360);
-  assert.equal(tuition.fixedFees, 25);
-  assert.equal(tuition.totalJOD, 385);
-  assert.equal(tuition.totalILS, Math.round(385 * 5.2));
+  assert.equal(tuition.fixedFees, 26);
+  assert.equal(tuition.totalJOD, 386);
+  assert.equal(tuition.totalILS, Math.round(386 * 5.15));
 });
 
 test("academicPolicy: isSectionOnline accurately classifies delivery type", () => {

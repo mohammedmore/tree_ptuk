@@ -11,7 +11,7 @@ interface LoginSyncExperienceProps {
 }
 
 export const LoginSyncExperience: React.FC<LoginSyncExperienceProps> = ({
-  studentId,
+  studentId: _studentId,
   isSuccess = false,
   onCancel,
   onProceedToPlanner,

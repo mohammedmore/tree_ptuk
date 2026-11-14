@@ -1,16 +1,50 @@
-import test from "node:test";
+import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import app from "../server/app.js";
-import {
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import { join } from "node:path";
+
+const tempDir = mkdtempSync(join(os.tmpdir(), "ptuk-observability-test-"));
+const tempSqlitePath = join(tempDir, "planner.sqlite");
+process.env.PLANNER_DATA_DIR = tempDir;
+process.env.SQLITE_DB_PATH = tempSqlitePath;
+process.env.NODE_ENV = "test";
+
+const [appMod, dbMod, obsMod, breakerMod, browserPoolMod] = (await Promise.all([
+  import("../server/app.js"),
+  import("../server/db.js"),
+  import("../server/services/observability.js"),
+  import("../server/utils/circuitBreaker.js"),
+  import("../server/services/scrapers/edugateBrowserPool.js"),
+])) as any[];
+
+const app = appMod.default;
+const { initDatabaseStore, closeDatabaseStore } = dbMod;
+const {
   recordRequest,
   getLatencyPercentiles,
   normalizeRoute,
-  getMetricsSummary,
   toPrometheusFormat,
   resetMetrics,
-} from "../server/services/observability.js";
-import { edugateCircuitBreaker } from "../server/utils/circuitBreaker.js";
+} = obsMod;
+const { edugateCircuitBreaker } = breakerMod;
+const { closeSharedBrowser } = browserPoolMod;
+
+before(async () => {
+  await initDatabaseStore({
+    dataDir: tempDir,
+    sqlitePath: tempSqlitePath,
+    disableLegacyMigration: true,
+    force: true,
+  });
+});
+
+after(async () => {
+  await closeSharedBrowser();
+  closeDatabaseStore();
+  rmSync(tempDir, { recursive: true, force: true });
+});
 
 test("observability: normalizeRoute masks numeric IDs and UUIDs to prevent metric cardinality explosion", () => {
   assert.equal(
@@ -95,6 +129,11 @@ test("observability: toPrometheusFormat produces valid Prometheus exposition tex
 });
 
 test("observability: HTTP endpoints /metrics, /api/health/live, /api/health/ready, /api/observability/stats", async () => {
+  const prevAdminKey = process.env.ADMIN_API_KEY;
+  const prevInsecureAdmin = process.env.ALLOW_INSECURE_DEV_ADMIN;
+  delete process.env.ADMIN_API_KEY;
+  delete process.env.ALLOW_INSECURE_DEV_ADMIN;
+
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, resolve));
   const address = server.address() as any;
@@ -128,8 +167,22 @@ test("observability: HTTP endpoints /metrics, /api/health/live, /api/health/read
     assert.equal(readyData.sqliteHealthy, true);
     assert.equal(readyData.circuitState, "CLOSED");
 
-    // 4. Observability stats JSON endpoint
-    const statsRes = await fetch(`${baseUrl}/api/observability/stats`);
+    // 4. Observability stats JSON endpoint (fail-closed without ADMIN_API_KEY, authorized with x-api-key)
+    const unauthStatsRes = await fetch(`${baseUrl}/api/observability/stats`);
+    assert.equal(unauthStatsRes.status, 403);
+
+    process.env.ADMIN_API_KEY = "test-observability-admin-key";
+    const invalidKeyStatsRes = await fetch(
+      `${baseUrl}/api/observability/stats`,
+      {
+        headers: { "x-api-key": "wrong-admin-key" },
+      },
+    );
+    assert.equal(invalidKeyStatsRes.status, 401);
+
+    const statsRes = await fetch(`${baseUrl}/api/observability/stats`, {
+      headers: { "x-api-key": "test-observability-admin-key" },
+    });
     assert.equal(statsRes.status, 200);
     const statsData = await statsRes.json();
     assert.ok(statsData.status);
@@ -160,6 +213,13 @@ test("observability: HTTP endpoints /metrics, /api/health/live, /api/health/read
     edugateCircuitBreaker.reset();
     assert.equal(edugateCircuitBreaker.getStatus().state, "CLOSED");
   } finally {
-    server.close();
+    if (prevAdminKey === undefined) delete process.env.ADMIN_API_KEY;
+    else process.env.ADMIN_API_KEY = prevAdminKey;
+    if (prevInsecureAdmin === undefined)
+      delete process.env.ALLOW_INSECURE_DEV_ADMIN;
+    else process.env.ALLOW_INSECURE_DEV_ADMIN = prevInsecureAdmin;
+
+    server.closeAllConnections?.();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });

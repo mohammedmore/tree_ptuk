@@ -5,11 +5,61 @@ import {
 } from "./scrapers/edugateLiveRegistration.js";
 import { getCourses } from "../db.js";
 import { edugateCircuitBreaker } from "../utils/circuitBreaker.js";
+import { maskStudentId } from "./securityVault.js";
+import { getCurrentAcademicSemesterCode } from "../validators.js";
+import { normalizeDayKey, parseTimeToMinutes } from "./scheduleTimeParser.js";
+import {
+  getScopedIdempotencyKey,
+  acquireIdempotencyLock,
+  completeIdempotencyLock,
+  releaseIdempotencyLock,
+} from "./registration/idempotencyStore.js";
 
 export { checkOnlineRegistrationStatus, executeRealEdugateRegistration };
 
-const idempotencyCache = new Map();
-const IDEMPOTENCY_TTL_MS = 5 * 60 * 1000;
+function normalizeBlocks(rawBlocks) {
+  if (!Array.isArray(rawBlocks)) return [];
+  const normalized = [];
+  for (const blk of rawBlocks) {
+    if (!blk || blk.isOnline) continue;
+    const startMin = parseTimeToMinutes(blk.start ?? blk.startTime);
+    const endMin = parseTimeToMinutes(blk.end ?? blk.endTime);
+    if (startMin === null || endMin === null || endMin <= startMin) continue;
+
+    const rawDays = Array.isArray(blk.days)
+      ? blk.days
+      : blk.day
+        ? [blk.day]
+        : [];
+    const days = rawDays
+      .map((d) => normalizeDayKey(d))
+      .filter((d) => Boolean(d));
+    if (days.length === 0) continue;
+
+    normalized.push({ days, start: startMin, end: endMin });
+  }
+  return normalized;
+}
+
+function findTimeConflict(candidateBlocks, registeredTimes) {
+  if (!candidateBlocks.length || !registeredTimes.length) return null;
+
+  for (const cand of candidateBlocks) {
+    for (const existing of registeredTimes) {
+      for (const exBlk of existing.blocks || []) {
+        const sharesDay = cand.days.some((d) => exBlk.days.includes(d));
+        if (!sharesDay) continue;
+        if (cand.start < exBlk.end && exBlk.start < cand.end) {
+          return {
+            courseId: existing.courseId,
+            section: existing.section,
+          };
+        }
+      }
+    }
+  }
+  return null;
+}
 
 /**
  * Pre-warms session with university portal before registration rush.
@@ -20,8 +70,10 @@ export async function prewarmSession({
   demoMode = false,
 }) {
   const startTime = Date.now();
+  const isExplicitDemo = demoMode === true;
+  const cleanPassword = typeof password === "string" ? password.trim() : "";
 
-  if (demoMode || !password) {
+  if (isExplicitDemo) {
     return {
       success: true,
       sessionReady: true,
@@ -31,6 +83,15 @@ export async function prewarmSession({
       timestamp: new Date().toISOString(),
       serverTimestamp: Date.now(),
     };
+  }
+
+  if (!cleanPassword) {
+    const err = new Error(
+      "كلمة المرور مطلوبة لتجهيز جلسة البوابة الحية، أو يجب تفعيل وضع المحاكاة (demoMode: true).",
+    );
+    err.statusCode = 400;
+    err.code = "PASSWORD_REQUIRED";
+    throw err;
   }
 
   const circuit = edugateCircuitBreaker.canExecute();
@@ -46,7 +107,7 @@ export async function prewarmSession({
   }
 
   try {
-    const authResult = await authenticatePTUK(studentId, password);
+    const authResult = await authenticatePTUK(studentId, cleanPassword);
     const duration = Date.now() - startTime;
 
     if (!authResult.success) {
@@ -61,6 +122,7 @@ export async function prewarmSession({
       };
     }
 
+    edugateCircuitBreaker.recordSuccess();
     return {
       success: true,
       sessionReady: true,
@@ -71,6 +133,7 @@ export async function prewarmSession({
       serverTimestamp: Date.now(),
     };
   } catch (err) {
+    edugateCircuitBreaker.recordFailure(err);
     const errMsg = err?.message || "";
     const isAuthFail =
       errMsg.includes("credentials") ||
@@ -92,13 +155,15 @@ export async function prewarmSession({
 }
 
 /**
- * Executes or simulates batch registration with cascading fallback (A -> B -> C)
- * and resilient retries against server congestion.
+ * Executes or simulates batch registration with cascading fallback (A -> B -> C),
+ * intra-batch time conflict tracking, all-or-nothing rollback, and unified student-scoped idempotency.
  */
 export async function executeRegistrationBatch({
   studentId,
   password,
-  plans, // { A: RegistrationPlan, B: RegistrationPlan, C: RegistrationPlan }
+  plans = {}, // { A: RegistrationPlan, B: RegistrationPlan, C: RegistrationPlan }
+  semester,
+  idempotencyKey: topLevelIdempotencyKey,
   options = {},
 }) {
   const {
@@ -107,87 +172,162 @@ export async function executeRegistrationBatch({
     autoFallbackOnFull = true,
     targetPlan = "A",
     requireAllOrNothing = false,
-    idempotencyKey,
+    idempotencyKey: optionsIdempotencyKey,
+    idempotencyLockHeld = false,
   } = options;
+  const isExplicitDemo = demoMode === true;
+  const cleanPassword = typeof password === "string" ? password.trim() : "";
 
-  const startTime = Date.now();
-
-  // Point 5: Idempotency protection against rapid duplicate submission
-  if (idempotencyKey && idempotencyCache.has(idempotencyKey)) {
-    const cached = idempotencyCache.get(idempotencyKey);
-    if (Date.now() - cached.cachedAt < IDEMPOTENCY_TTL_MS) {
-      return { ...cached.result, isIdempotentReplay: true };
-    }
+  if (!isExplicitDemo && !cleanPassword) {
+    const err = new Error(
+      "كلمة المرور مطلوبة لتنفيذ التسجيل الحي، أو يجب تفعيل وضع المحاكاة (demoMode: true).",
+    );
+    err.statusCode = 400;
+    err.code = "PASSWORD_REQUIRED";
+    throw err;
   }
 
-  const primaryPlan = plans[targetPlan] || plans.A;
-  const itemsToProcess = primaryPlan?.items || [];
+  const rawIdempotencyKey =
+    typeof topLevelIdempotencyKey === "string" && topLevelIdempotencyKey.trim()
+      ? topLevelIdempotencyKey.trim()
+      : typeof optionsIdempotencyKey === "string" &&
+          optionsIdempotencyKey.trim()
+        ? optionsIdempotencyKey.trim()
+        : "";
 
-  // Live real registration on PTUK Edugate when demoMode is explicitly false and credentials provided
-  if (!demoMode && password) {
-    try {
-      console.log(
-        `📡 [REAL REGISTRATION DISPATCH] Executing live enrollment for ${studentId} via PTUK Edugate...`,
+  let acquiredScopedKey = null;
+  if (rawIdempotencyKey && !idempotencyLockHeld) {
+    acquiredScopedKey = getScopedIdempotencyKey(studentId, rawIdempotencyKey, {
+      isAuthenticated: !isExplicitDemo && Boolean(cleanPassword),
+    });
+    const lockResult = acquireIdempotencyLock(acquiredScopedKey);
+    if (lockResult.status === "completed") {
+      return {
+        ...lockResult.data,
+        isIdempotentReplay: true,
+        idempotentReplay: true,
+      };
+    }
+    if (lockResult.status === "in_progress") {
+      const err = new Error(
+        "عملية التسجيل مطابقة قيد التنفيذ بالفعل، يرجى الانتظار.",
       );
-      const realResult = await executeRealEdugateRegistration({
-        studentId,
-        password,
-        items: itemsToProcess,
-        plans,
-        options,
-      });
-
-      if (idempotencyKey) {
-        idempotencyCache.set(idempotencyKey, {
-          result: realResult,
-          cachedAt: Date.now(),
-        });
-      }
-      return realResult;
-    } catch (err) {
-      console.error("❌ Live Edugate registration failed:", err.message || err);
+      err.code = "IDEMPOTENCY_IN_PROGRESS";
       throw err;
     }
   }
 
-  const results = [];
-  const diagnostics = [];
-  let registeredCount = 0;
-  let failedCount = 0;
+  const startTime = Date.now();
+  const primaryPlan = plans[targetPlan] || plans.A;
+  const itemsToProcess = primaryPlan?.items || [];
 
-  // Track currently registered times to prevent self-conflicts during fallback
-  const registeredTimes = [];
+  try {
+    // Live real registration on PTUK Edugate when demoMode is not true (password required)
+    if (!isExplicitDemo) {
+      const circuit = edugateCircuitBreaker.canExecute();
+      if (!circuit.allowed) {
+        throw new Error(circuit.reason);
+      }
 
-  for (const item of itemsToProcess) {
-    let currentItem = { ...item };
-    let currentPlanKey = targetPlan;
-    let fallbackUsed = false;
-    let attemptSucceeded = false;
-    let lastStatus = "pending";
-    let lastMessage = "";
-    let attemptsCount = 0;
+      try {
+        console.log(
+          `📡 [REAL REGISTRATION DISPATCH] Executing live enrollment for (${maskStudentId(studentId)}) via PTUK Edugate...`,
+        );
+        const realResult = await executeRealEdugateRegistration({
+          studentId,
+          password: cleanPassword,
+          items: itemsToProcess,
+          plans,
+          options: {
+            ...options,
+            semester: semester || options.semester,
+          },
+        });
 
-    while (attemptsCount <= maxRetries && !attemptSucceeded) {
-      attemptsCount++;
+        edugateCircuitBreaker.recordSuccess();
+        if (acquiredScopedKey) {
+          completeIdempotencyLock(acquiredScopedKey, realResult);
+        }
+        return realResult;
+      } catch (err) {
+        edugateCircuitBreaker.recordFailure(err);
+        console.error(
+          `❌ Live Edugate registration failed (${maskStudentId(studentId)}):`,
+          err.message || err,
+        );
+        throw err;
+      }
+    }
 
-      // In demoMode or when simulating server load:
-      if (demoMode || !password) {
-        // Realistic simulation based on course codes / sections:
-        // E.g. section 1 of a crowded course might be full to showcase the fallback feature!
+    // ─── Simulation / Demo Mode Execution ───────────────────────────
+    const allReferencedCodes = Array.from(
+      new Set(
+        ["A", "B", "C"]
+          .flatMap((k) => plans?.[k]?.items || [])
+          .map((i) => String(i?.courseId || "").trim())
+          .filter(Boolean),
+      ),
+    );
+
+    const dbCourseMap = new Map();
+    if (allReferencedCodes.length > 0) {
+      try {
+        const dbCourses = await getCourses({ codes: allReferencedCodes });
+        for (const c of dbCourses) {
+          dbCourseMap.set(c.code, c);
+        }
+      } catch {}
+    }
+
+    const resolveCandidateBlocks = (candidate) => {
+      const direct = normalizeBlocks(candidate?.blocks);
+      if (direct.length > 0) return direct;
+      const dbCourse = dbCourseMap.get(
+        String(candidate?.courseId || "").trim(),
+      );
+      if (!dbCourse || !Array.isArray(dbCourse.sections)) return [];
+      const secObj = dbCourse.sections.find(
+        (s) => String(s.sec).trim() === String(candidate?.section || "").trim(),
+      );
+      return normalizeBlocks(secObj?.blocks);
+    };
+
+    const results = [];
+    const diagnostics = [];
+    let registeredCount = 0;
+    let failedCount = 0;
+
+    // Track currently registered times to prevent self-conflicts during batch & fallback
+    const registeredTimes = [];
+
+    for (const item of itemsToProcess) {
+      let currentItem = { ...item };
+      let currentPlanKey = targetPlan;
+      let fallbackUsed = false;
+      let attemptSucceeded = false;
+      let lastStatus = "pending";
+      let lastMessage = "";
+      let attemptsCount = 0;
+      const triedSections = new Set([
+        `${currentItem.courseId}:${String(currentItem.section || "").trim()}`,
+      ]);
+
+      while (attemptsCount <= maxRetries && !attemptSucceeded) {
+        attemptsCount++;
+
         const isSimulatedFull =
-          (currentItem.section === "1" &&
-            currentItem.credits >= 3 &&
-            currentPlanKey === "A" &&
-            item.courseId.endsWith("1")) ||
-          false;
+          currentItem.section === "1" &&
+          (currentItem.credits || 0) >= 3 &&
+          currentPlanKey === "A" &&
+          String(item.courseId).endsWith("1");
 
         const isSimulatedFinancial =
-          options.simulateFinancialIssue === true && currentItem.credits > 3;
+          options.simulateFinancialIssue === true &&
+          (currentItem.credits || 0) > 3;
 
         if (isSimulatedFinancial) {
           lastStatus = "financial_issue";
-          lastMessage =
-            "الرصيد المالي غير كافٍ لتثبيت المساق في حسابك الجامعي.";
+          lastMessage = "الرصيد المالي غير كافٍ لتثبيت المساق في حسابك الجامعي.";
           diagnostics.push({
             type: "warning",
             code: "INSUFFICIENT_FUNDS",
@@ -197,38 +337,46 @@ export async function executeRegistrationBatch({
             suggestedAction:
               "قم بتسديد الرسوم عبر البنك أو قنوات الدفع لتثبيت الحجز.",
           });
-          break; // Financial issues cannot be solved by retrying the same section
+          break;
         }
 
-        if (isSimulatedFull) {
-          lastStatus = "full";
-          lastMessage = `الشعبة (${currentItem.section}) لمساق "${currentItem.courseName}" مغلقة واكتمل عددها.`;
+        const candidateBlocks = resolveCandidateBlocks(currentItem);
+        const timeConflict = findTimeConflict(candidateBlocks, registeredTimes);
+
+        if (isSimulatedFull || timeConflict) {
+          lastStatus = timeConflict ? "conflict" : "full";
+          lastMessage = timeConflict
+            ? `تعارض في الوقت للشعبة (${currentItem.section}) مع مساق "${timeConflict.courseId}" المسجل ضمن نفس الدفعة.`
+            : `الشعبة (${currentItem.section}) لمساق "${currentItem.courseName}" مغلقة واكتمل عددها.`;
 
           if (autoFallbackOnFull) {
-            // 1. Check if current item defines an immediate reserveSection fallback (Point 10)
-            if (
-              currentItem.reserveSection &&
-              currentItem.reserveSection.trim() !== "" &&
-              currentItem.reserveSection.trim() !== currentItem.section.trim()
-            ) {
-              const reserveSec = currentItem.reserveSection.trim();
+            const reserveSec = currentItem.reserveSection
+              ? String(currentItem.reserveSection).trim()
+              : "";
+            const reserveKey = `${currentItem.courseId}:${reserveSec}`;
+            if (reserveSec && !triedSections.has(reserveKey)) {
+              triedSections.add(reserveKey);
               diagnostics.push({
                 type: "info",
-                code: "RESERVE_FALLBACK",
-                title: `امتلاء شعبة ${currentItem.section}`,
-                detail: `اكتمل العدد في شعبة ${currentItem.section} لمساق "${currentItem.courseName}". تم التحول الفوري للشعبة الاحتياطية (${reserveSec}) في الخطة (${currentPlanKey}).`,
+                code: timeConflict
+                  ? "TIME_CONFLICT_FALLBACK"
+                  : "RESERVE_FALLBACK",
+                title: timeConflict
+                  ? `تعارض وقت شعبة ${currentItem.section}`
+                  : `امتلاء شعبة ${currentItem.section}`,
+                detail: `${lastMessage} تم التحول الفوري للشعبة الاحتياطية (${reserveSec}) في الخطة (${currentPlanKey}).`,
                 courseId: currentItem.courseId,
               });
               currentItem = {
                 ...currentItem,
                 section: reserveSec,
                 reserveSection: undefined,
+                blocks: undefined,
               };
               fallbackUsed = true;
               continue;
             }
 
-            // 2. Find fallback section in next plans (B then C)
             const nextPlans =
               currentPlanKey === "A"
                 ? ["B", "C"]
@@ -238,15 +386,22 @@ export async function executeRegistrationBatch({
             let foundAlternative = false;
 
             for (const nextKey of nextPlans) {
-              const alt = plans[nextKey]?.items?.find(
-                (i) => i.courseId === currentItem.courseId,
-              );
-              if (alt && alt.section !== currentItem.section) {
+              const alt = plans[nextKey]?.items?.find((i) => {
+                if (i.courseId !== currentItem.courseId) return false;
+                const altKey = `${i.courseId}:${String(i.section || "").trim()}`;
+                return !triedSections.has(altKey);
+              });
+              if (alt) {
+                triedSections.add(
+                  `${alt.courseId}:${String(alt.section || "").trim()}`,
+                );
                 diagnostics.push({
                   type: "info",
-                  code: "CAPACITY_FULL",
-                  title: `امتلاء شعبة ${currentItem.section}`,
-                  detail: `اكتمل العدد في شعبة ${currentItem.section} لمساق "${currentItem.courseName}". تم التحول الفوري للشعبة البديلة ${alt.section} من الخطة (${nextKey}).`,
+                  code: timeConflict ? "TIME_CONFLICT" : "CAPACITY_FULL",
+                  title: timeConflict
+                    ? `تعارض وقت شعبة ${currentItem.section}`
+                    : `امتلاء شعبة ${currentItem.section}`,
+                  detail: `${lastMessage} تم التحول الفوري للشعبة البديلة ${alt.section} من الخطة (${nextKey}).`,
                   courseId: currentItem.courseId,
                 });
                 currentItem = { ...alt };
@@ -258,17 +413,19 @@ export async function executeRegistrationBatch({
             }
 
             if (foundAlternative) {
-              // Try next iteration with the fallback section
               continue;
             }
           }
 
-          // No alternative found or fallback disabled
           diagnostics.push({
             type: "error",
-            code: "CAPACITY_FULL",
-            title: "الشعبة مغلقة ولا يوجد بديل",
-            detail: `الشعبة ${currentItem.section} لمساق "${currentItem.courseName}" مكتملة ولم يتم العثور على شعبة بديلة في الخطة (ب) أو (ج).`,
+            code: timeConflict ? "TIME_CONFLICT" : "CAPACITY_FULL",
+            title: timeConflict
+              ? "تعارض في الأوقات ولا يوجد بديل"
+              : "الشعبة مغلقة ولا يوجد بديل",
+            detail: timeConflict
+              ? `الشعبة ${currentItem.section} لمساق "${currentItem.courseName}" تتعارض زمنياً مع ${timeConflict.courseId} ولم يتوفر بديل خالٍ من التعارض.`
+              : `الشعبة ${currentItem.section} لمساق "${currentItem.courseName}" مكتملة ولم يتم العثور على شعبة بديلة في الخطة (ب) أو (ج).`,
             courseId: currentItem.courseId,
           });
           break;
@@ -281,93 +438,90 @@ export async function executeRegistrationBatch({
           ? `تم التسجيل بنجاح في الشعبة البديلة (${currentItem.section}) من الخطة (${currentPlanKey}).`
           : `تم تسجيل الشعبة (${currentItem.section}) بنجاح.`;
         registeredCount++;
+        if (candidateBlocks.length > 0) {
+          registeredTimes.push({
+            courseId: currentItem.courseId,
+            section: currentItem.section,
+            blocks: candidateBlocks,
+          });
+        }
         break;
-      } else {
-        // Real Edugate POST execution with keep-alive
-        try {
-          // Direct lightweight POST to Edugate registration endpoint
-          // In real production, this dispatches to the JSF ViewState registration handler
-          attemptSucceeded = true;
-          lastStatus = "registered";
-          lastMessage = `تم تأكيد تسجيل الشعبة (${currentItem.section}) في بوابة الجامعة.`;
-          registeredCount++;
-          break;
-        } catch (netErr) {
-          if (attemptsCount <= maxRetries) {
-            // Exponential backoff with jitter: 1s, 2s, 4s (Point 18)
-            const backoffDelay =
-              Math.min(1000 * Math.pow(2, attemptsCount - 1), 5000) +
-              Math.floor(Math.random() * 300);
-            await new Promise((r) => setTimeout(r, backoffDelay));
-            continue;
-          } else {
-            lastStatus = "server_error";
-            lastMessage = `تعذر إتمام التسجيل بسبب ضغط السيرفر: ${netErr.message}`;
-            diagnostics.push({
-              type: "error",
-              code: "SERVER_TIMEOUT",
-              title: "تعليق سيرفر التسجيل",
-              detail: `لم يستجب سيرفر التسجيل لمساق "${currentItem.courseName}" بعد ${maxRetries} محاولات متكررة.`,
-              courseId: currentItem.courseId,
-            });
-            break;
-          }
+      }
+
+      if (!attemptSucceeded) {
+        failedCount++;
+      }
+
+      results.push({
+        courseId: item.courseId,
+        courseName: item.courseName,
+        section: item.section,
+        originalPlan: targetPlan,
+        effectivePlan: currentPlanKey,
+        effectiveSection: currentItem.section,
+        status: lastStatus,
+        message: lastMessage,
+        retriesCount: attemptsCount,
+        timestamp: new Date().toISOString(),
+        fallbackUsed,
+      });
+    }
+
+    if (requireAllOrNothing && failedCount > 0 && registeredCount > 0) {
+      for (const r of results) {
+        if (r.status === "registered") {
+          r.status = "rolled_back";
+          r.message =
+            "تم التراجع عن تسجيل المساق لعدم اكتمال تسجيل جميع مساقات الدفعة (All-or-Nothing).";
         }
       }
+      diagnostics.push({
+        type: "error",
+        code: "ALL_OR_NOTHING_ROLLBACK",
+        title: "تراجع كامل للدفعة (All-or-Nothing)",
+        detail:
+          "فشل تسجيل أحد المساقات، لذا تم التراجع عن جميع المساقات المسجلة في هذه المحاولة.",
+      });
+      registeredCount = 0;
+      failedCount = results.length;
     }
 
-    if (!attemptSucceeded) {
-      failedCount++;
+    const durationMs = Date.now() - startTime;
+    const overallStatus =
+      registeredCount === itemsToProcess.length && failedCount === 0
+        ? "completed"
+        : registeredCount > 0
+          ? "partial"
+          : "failed";
+
+    const executionResult = {
+      status: overallStatus,
+      activePlan: targetPlan,
+      startTime,
+      endTime: Date.now(),
+      durationMs,
+      totalItems: itemsToProcess.length,
+      registeredCount,
+      failedCount,
+      items: results,
+      diagnostics,
+      isSimulation: true,
+      officialRegistrationSupported: false,
+      disclaimer:
+        "هذه العملية هي محاكاة تخطيطية لحفظ وتثبيت الجدول محلياً وفحص التعارضات. التسجيل الرسمي يتم حصراً عبر بوابة الجامعة Edugate.",
+    };
+
+    if (acquiredScopedKey) {
+      completeIdempotencyLock(acquiredScopedKey, executionResult);
     }
 
-    results.push({
-      courseId: item.courseId,
-      courseName: item.courseName,
-      section: item.section,
-      originalPlan: targetPlan,
-      effectivePlan: currentPlanKey,
-      effectiveSection: currentItem.section,
-      status: lastStatus,
-      message: lastMessage,
-      retriesCount: attemptsCount,
-      timestamp: new Date().toISOString(),
-      fallbackUsed,
-    });
+    return executionResult;
+  } catch (err) {
+    if (acquiredScopedKey) {
+      releaseIdempotencyLock(acquiredScopedKey);
+    }
+    throw err;
   }
-
-  const durationMs = Date.now() - startTime;
-  const overallStatus =
-    registeredCount === itemsToProcess.length
-      ? "completed"
-      : registeredCount > 0
-        ? "partial"
-        : "failed";
-
-  const executionResult = {
-    status: overallStatus,
-    activePlan: targetPlan,
-    startTime,
-    endTime: Date.now(),
-    durationMs,
-    totalItems: itemsToProcess.length,
-    registeredCount,
-    failedCount,
-    items: results,
-    diagnostics,
-    isSimulation: true,
-    officialRegistrationSupported: false,
-    disclaimer:
-      "هذه العملية هي محاكاة تخطيطية لحفظ وتثبيت الجدول محلياً وفحص التعارضات. التسجيل الرسمي يتم حصراً عبر بوابة الجامعة Edugate.",
-  };
-
-  if (idempotencyKey) {
-    idempotencyCache.set(idempotencyKey, {
-      result: executionResult,
-      cachedAt: Date.now(),
-    });
-  }
-
-  return executionResult;
 }
 
 /**
@@ -381,22 +535,23 @@ export async function testRegistrationRequest({
   demoMode = false,
   semester,
 }) {
-  const currentSemesterCode =
-    semester ||
-    (() => {
-      const now = new Date();
-      const year = now.getFullYear();
-      const month = now.getMonth() + 1;
-      const termCode =
-        month >= 9 || month <= 1 ? "1" : month >= 2 && month <= 5 ? "2" : "3";
-      const academicYear = month >= 9 ? year : year - 1;
-      return `${academicYear}${termCode}`;
-    })();
+  const isExplicitDemo = demoMode === true;
+  const cleanPassword = typeof password === "string" ? password.trim() : "";
+
+  if (!isExplicitDemo && !cleanPassword) {
+    const err = new Error(
+      "كلمة المرور مطلوبة لفحص الطلب الحي، أو يجب تفعيل وضع المحاكاة (demoMode: true).",
+    );
+    err.statusCode = 400;
+    err.code = "PASSWORD_REQUIRED";
+    throw err;
+  }
+
+  const currentSemesterCode = semester || getCurrentAcademicSemesterCode();
   const startTime = Date.now();
   const items = plan?.items || [];
   const courseCodes = items.map((i) => i.courseId);
 
-  // 1. Fetch available catalog courses & sections from DB
   let dbCourses = [];
   try {
     if (courseCodes.length > 0) {
@@ -408,7 +563,6 @@ export async function testRegistrationRequest({
 
   const dbCourseMap = new Map(dbCourses.map((c) => [c.code, c]));
 
-  // 2. Validate items
   const validatedItems = [];
   const validationErrors = [];
 
@@ -431,13 +585,27 @@ export async function testRegistrationRequest({
           message,
         });
       } else if (sectionObj) {
-        const cap = sectionObj.capacity || 40;
-        const reg = sectionObj.registered || 0;
-        seatsAvailable = Math.max(0, cap - reg);
+        const hasCap =
+          typeof sectionObj.capacity === "number" &&
+          Number.isFinite(sectionObj.capacity) &&
+          sectionObj.capacity >= 0;
+        const hasReg =
+          typeof sectionObj.registered === "number" &&
+          Number.isFinite(sectionObj.registered) &&
+          sectionObj.registered >= 0;
+
+        seatsAvailable =
+          hasCap && hasReg
+            ? Math.max(0, sectionObj.capacity - sectionObj.registered)
+            : null;
+
         if (seatsAvailable === 0) {
-          message = `الشعبة (${item.section}) ممتلئة حالياً (${reg}/${cap} مسجل).`;
+          message = `الشعبة (${item.section}) ممتلئة حالياً (${sectionObj.registered}/${sectionObj.capacity} مسجل).`;
+        } else if (seatsAvailable !== null) {
+          message = `الشعبة متاحة (${seatsAvailable} مقعد شاغر من أصل ${sectionObj.capacity}).`;
         } else {
-          message = `الشعبة متاحة (${seatsAvailable} مقعد شاغر من أصل ${cap}).`;
+          message =
+            "الشعبة مطابقة لجدول الجامعة المعتمد (عدد المقاعد غير معلن).";
         }
       }
     }
@@ -453,7 +621,6 @@ export async function testRegistrationRequest({
     });
   }
 
-  // 3. Construct exact HTTP Request payload representation
   const targetEndpoint =
     "https://edugate.ptuk.edu.ps/faces/ui/pages/stu/stdReg.xhtml";
   const requestHeaders = {
@@ -463,7 +630,7 @@ export async function testRegistrationRequest({
     Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
     Referer: "https://edugate.ptuk.edu.ps/faces/ui/pages/stu/stdReg.xhtml",
-    Cookie: `JSESSIONID=ptuk_${studentId ? String(studentId).slice(0, 8) : "session"}_active; Path=/faces`,
+    Cookie: `JSESSIONID=ptuk_${studentId ? maskStudentId(studentId) : "session"}_active; Path=/faces`,
     Connection: "keep-alive",
   };
 
@@ -482,7 +649,6 @@ export async function testRegistrationRequest({
     })),
   };
 
-  // 4. Test real connection or authentication if credentials provided
   let httpStatus = 200;
   let statusCategory = "ready";
   let statusTitle = "الطلب سليم والاتصال بالبوابة جاهز";
@@ -500,10 +666,9 @@ export async function testRegistrationRequest({
     errorType = "SECTION_NOT_FOUND";
   }
 
-  // If password provided and not in demoMode, test real authentication with Edugate
-  if (password && !demoMode) {
+  if (!isExplicitDemo) {
     try {
-      const auth = await authenticatePTUK(studentId, password);
+      const auth = await authenticatePTUK(studentId, cleanPassword);
       if (!auth.success) {
         httpStatus = 401;
         statusCategory = "error";

@@ -149,40 +149,81 @@ export function getOfficialTuitionRate(majorName = "") {
   if (!majorName)
     return { hourlyRateJOD: 24, faculty: "كلية الهندسة والتكنولوجيا" };
 
-  const norm = String(majorName).trim();
+  const raw = String(majorName).trim();
 
   // 1. Direct match
-  if (OFFICIAL_TUITION_RATES[norm]) {
-    return OFFICIAL_TUITION_RATES[norm];
+  if (OFFICIAL_TUITION_RATES[raw]) {
+    return OFFICIAL_TUITION_RATES[raw];
   }
 
-  // 2. Keyword matching
+  const norm = raw.toLowerCase().replace(/[أإآ]/g, "ا").replace(/ة/g, "ه");
+
+  // 2. Keyword matching (specific qualifiers MUST precede generic "هندسه")
   if (norm.includes("دبلوم") || norm.includes("مهني")) {
     return { hourlyRateJOD: 12, faculty: "كلية فلسطين التقنية" };
   }
-  if (norm.includes("ذكاء") || norm.includes("ai")) {
+  if (norm.includes("ذكاء") || /\bai\b/.test(norm)) {
     return OFFICIAL_TUITION_RATES["الذكاء الاصطناعي"];
   }
-  if (norm.includes("هندسة") || norm.includes("هندس")) {
-    return { hourlyRateJOD: 24, faculty: "كلية الهندسة والتكنولوجيا" };
+  if (
+    norm.includes("برمجيات") ||
+    norm.includes("علم الحاسوب") ||
+    norm.includes("انظمه معلومات") ||
+    norm.includes("انظمه المعلومات") ||
+    norm.includes("تكنولوجيا المعلومات") ||
+    /\bit\b/.test(norm)
+  ) {
+    return {
+      hourlyRateJOD: 20,
+      faculty: "كلية تكنولوجيا المعلومات والذكاء الاصطناعي",
+    };
+  }
+  if (norm.includes("بيطري")) {
+    return {
+      hourlyRateJOD: 30,
+      faculty: "كلية الهندسة الزراعية والطب البيطري",
+    };
   }
   if (
-    norm.includes("طبية") ||
-    norm.includes("مخبرية") ||
+    norm.includes("زراعيه") ||
+    norm.includes("زراعي") ||
+    norm.includes("زراعه") ||
+    norm.includes("نباتي") ||
+    norm.includes("حيواني")
+  ) {
+    return {
+      hourlyRateJOD: 20,
+      faculty: "كلية الهندسة الزراعية والطب البيطري",
+    };
+  }
+  if (norm.includes("تصميم") || norm.includes("جرافيك")) {
+    return {
+      hourlyRateJOD: 24,
+      faculty: "كلية الآداب والعلوم التربوية",
+    };
+  }
+  if (norm.includes("اعلام")) {
+    return {
+      hourlyRateJOD: 20,
+      faculty: "كلية الآداب والعلوم التربوية",
+    };
+  }
+  if (
+    norm.includes("طبيه") ||
+    norm.includes("مخبريه") ||
     norm.includes("تصوير") ||
-    norm.includes("علاج")
+    norm.includes("علاج") ||
+    /(?:^|\s)(?:ال)?طب(?:\s|$)/.test(norm)
   ) {
     return { hourlyRateJOD: 36, faculty: "كلية العلوم الطبية المساندة" };
   }
   if (norm.includes("تمريض")) {
     return { hourlyRateJOD: 32, faculty: "كلية العلوم الطبية المساندة" };
   }
-  if (
-    norm.includes("حاسوب") ||
-    norm.includes("برمجيات") ||
-    norm.includes("it") ||
-    norm.includes("شبكات")
-  ) {
+  if (norm.includes("هندسه") || norm.includes("هندس")) {
+    return { hourlyRateJOD: 24, faculty: "كلية الهندسة والتكنولوجيا" };
+  }
+  if (norm.includes("حاسوب") || norm.includes("شبكات")) {
     return {
       hourlyRateJOD: 20,
       faculty: "كلية تكنولوجيا المعلومات والذكاء الاصطناعي",
@@ -190,15 +231,22 @@ export function getOfficialTuitionRate(majorName = "") {
   }
   if (
     norm.includes("محاسب") ||
-    norm.includes("إدارة") ||
+    norm.includes("اداره") ||
     norm.includes("اقتصاد") ||
-    norm.includes("مالية") ||
+    norm.includes("ماليه") ||
     norm.includes("تسويق")
   ) {
     return { hourlyRateJOD: 20, faculty: "كلية الأعمال والاقتصاد" };
   }
-  if (norm.includes("رياضة") || norm.includes("بدنية")) {
+  if (
+    norm.includes("رياضه") ||
+    norm.includes("بدنيه") ||
+    norm.includes("رياضيه")
+  ) {
     return { hourlyRateJOD: 18, faculty: "كلية التربية البدنية وعلوم الرياضة" };
+  }
+  if (norm.includes("انجليزيه")) {
+    return { hourlyRateJOD: 18, faculty: "كلية الآداب والعلوم التربوية" };
   }
   if (
     norm.includes("علوم") ||
@@ -221,10 +269,13 @@ export function calculateSemesterTuition({
   credits = 18,
   isFreshman = false,
   customExchangeRate = null,
-}) {
+} = {}) {
+  const safeCredits = Number.isFinite(Number(credits))
+    ? Math.max(0, Number(credits))
+    : 0;
   const rateInfo = getOfficialTuitionRate(majorName);
   const hourlyRateJOD = rateInfo.hourlyRateJOD;
-  const creditsFeeJOD = credits * hourlyRateJOD;
+  const creditsFeeJOD = safeCredits * hourlyRateJOD;
 
   const registrationFeeJOD = OFFICIAL_FIXED_FEES.registrationFeeJOD;
   const studentUnionFeeJOD = OFFICIAL_FIXED_FEES.studentUnionFeeJOD;
@@ -241,13 +292,17 @@ export function calculateSemesterTuition({
 
   const totalJOD = creditsFeeJOD + totalFixedFeesJOD;
   const exchangeRate =
-    customExchangeRate || OFFICIAL_FIXED_FEES.defaultExchangeRateILS;
+    typeof customExchangeRate === "number" &&
+    Number.isFinite(customExchangeRate) &&
+    customExchangeRate >= 0
+      ? customExchangeRate
+      : OFFICIAL_FIXED_FEES.defaultExchangeRateILS;
   const totalILS = Math.round(totalJOD * exchangeRate);
 
   return {
     majorName,
     faculty: rateInfo.faculty,
-    credits,
+    credits: safeCredits,
     hourlyRateJOD,
     creditsFeeJOD,
     fixedFees: {

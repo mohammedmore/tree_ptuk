@@ -75,6 +75,8 @@ export function normalizeDayKey(value: unknown): CanonicalDay | null {
 
   const clean = str
     .toLowerCase()
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[\u064B-\u065F\u0670]/g, "")
     .replace(/[أإآ]/g, "ا")
     .replace(/ى/g, "ي")
     .replace(/ة/g, "ه")
@@ -93,19 +95,33 @@ export function normalizeDayKey(value: unknown): CanonicalDay | null {
   return null;
 }
 
+function normalizeNumeralChars(value: string): string {
+  return value
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+}
+
 export function parseTimeToMinutes(timeVal: unknown): number | null {
-  if (typeof timeVal === "number" && Number.isFinite(timeVal)) {
-    return Math.round(timeVal * 60);
+  if (typeof timeVal === "number") {
+    if (!Number.isFinite(timeVal) || timeVal < 0 || timeVal > 1440) {
+      return null;
+    }
+    return timeVal <= 24 ? Math.round(timeVal * 60) : Math.round(timeVal);
   }
-  if (!timeVal) return null;
-  const clean = String(timeVal).trim();
-  const match = /^([0-1]?\d|2[0-3]):([0-5]\d)$/.exec(clean);
+  if (timeVal === null || timeVal === undefined) return null;
+  const clean = normalizeNumeralChars(String(timeVal)).trim();
+  if (!clean) return null;
+
+  const match = /^(?:([0-1]?\d|2[0-3]):([0-5]\d)|(24):(00))$/.exec(clean);
   if (match) {
-    return Number(match[1]) * 60 + Number(match[2]);
+    const h = Number(match[1] ?? match[3]);
+    const m = Number(match[2] ?? match[4]);
+    return h * 60 + m;
   }
+
   const num = Number(clean);
-  if (!isNaN(num) && num >= 0 && num <= 24) {
-    return Math.round(num * 60);
+  if (Number.isFinite(num) && num >= 0 && num <= 1440) {
+    return num <= 24 ? Math.round(num * 60) : Math.round(num);
   }
   return null;
 }

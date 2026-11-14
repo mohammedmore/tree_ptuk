@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { cn } from "../../utils";
 import type { Course, ScheduleEntry } from "../../data";
-import { SEMESTERS, TOTAL_CREDITS } from "../../constants";
+import { SEMESTERS, TOTAL_CREDITS, isCseMajor } from "../../constants";
 import {
   isRemedialCourse,
   calculateGPA,
@@ -20,6 +20,7 @@ import {
 import { getCachedStudentProfile } from "../../services/studentService";
 import { normalizeDayKey } from "../../services/scheduleSolver";
 import { escapeCsvValue } from "../../core/csv";
+import { BaseModal } from "../common/BaseModal";
 
 interface ExportModalProps {
   isExportModalOpen: boolean;
@@ -38,6 +39,7 @@ interface ExportModalProps {
   darkMode: boolean;
   categoryRequirements?: Record<string, number>;
   totalDegreeCredits?: number;
+  activeMajorId?: string;
 }
 
 const ExportModal: React.FC<ExportModalProps> = ({
@@ -57,6 +59,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
   darkMode,
   categoryRequirements,
   totalDegreeCredits,
+  activeMajorId,
 }) => {
   const [isExportLoading, setIsExportLoading] = React.useState(false);
   const [importError, setImportError] = React.useState<string | null>(null);
@@ -84,8 +87,9 @@ const ExportModal: React.FC<ExportModalProps> = ({
       );
       if (sum >= 60 && sum <= 260) return sum;
     }
-    return TOTAL_CREDITS;
-  }, [totalDegreeCredits, categoryRequirements]);
+    const isCse = isCseMajor(activeMajorId);
+    return isCse ? TOTAL_CREDITS : 132;
+  }, [totalDegreeCredits, categoryRequirements, activeMajorId]);
   const courseIds = React.useMemo(
     () => new Set(courses.map((course) => course.id)),
     [courses],
@@ -108,10 +112,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
     return calculateGPA(courses, courseGrades, completedCourses, failedSet);
   }, [courses, courseGrades, completedCourses, failedSet]);
 
-  const cachedProfile = React.useMemo(
-    () => getCachedStudentProfile(),
-    [isExportModalOpen],
-  );
+  const cachedProfile = isExportModalOpen ? getCachedStudentProfile() : null;
 
   const standingInfo = React.useMemo(() => {
     return getAcademicStandingInfo(
@@ -120,25 +121,6 @@ const ExportModal: React.FC<ExportModalProps> = ({
       effectiveTotalCredits,
     );
   }, [gpa, completedCredits, effectiveTotalCredits]);
-
-  React.useEffect(() => {
-    if (!isExportModalOpen) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isExportLoading) onClose();
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = originalOverflow;
-    };
-  }, [isExportModalOpen, isExportLoading, onClose]);
-
-  if (!isExportModalOpen) return null;
 
   const exportToJson = () => {
     try {
@@ -628,321 +610,315 @@ const ExportModal: React.FC<ExportModalProps> = ({
   };
 
   return (
-    <div
-      className={cn(
-        "fixed inset-0 bg-gray-900/60 backdrop-blur-md z-[150] flex items-center justify-center p-2 sm:p-4 transition-all duration-300",
-        isExportModalOpen
-          ? "opacity-100 pointer-events-auto"
-          : "opacity-0 pointer-events-none",
-      )}
-      onClick={onClose}
+    <BaseModal
+      isOpen={isExportModalOpen}
+      onClose={() => {
+        if (!isExportLoading) onClose();
+      }}
+      ariaLabelledBy="export-modal-title"
+      maxWidth="max-w-6xl"
+      hideCloseButton
+      dir="rtl"
+      className="bg-white rounded-2xl h-full sm:h-[90vh]"
+      bodyClassName="flex flex-col flex-1 min-h-0 overflow-hidden"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="export-modal-title"
-        className="bg-white rounded-2xl p-0 w-full max-w-6xl max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] h-full sm:h-[90vh] shadow-xl shadow-black/5 border border-slate-200/80 animate-in zoom-in-95 duration-150 flex flex-col overflow-hidden"
-        dir="rtl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="p-3 sm:p-6 border-b border-gray-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 sm:gap-4 bg-gray-50/50">
-          <div>
-            <h2
-              id="export-modal-title"
-              className="text-xl sm:text-2xl font-black text-gray-800 flex items-center gap-3"
-            >
-              <Download size={28} className="text-emerald-600" />
-              تنزيل وتصدير الخطة
-            </h2>
-            <p className="text-gray-500 text-xs sm:text-sm font-medium">
-              معاينة الخطة وتحميلها بملف PDF أو صورة عالية الجودة مباشرة لجهازك
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={importFromJson}
-              accept=".json"
-              className="hidden"
-            />
-            <button
-              type="button"
-              aria-label="اختيار ملف نسخة احتياطية للاستيراد"
-              onClick={() => fileInputRef.current?.click()}
-              className="min-h-9 bg-slate-50 text-slate-700 border border-slate-200/90 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-100 transition-colors active:scale-[0.98] cursor-pointer"
-            >
-              <Download size={14} className="rotate-180" />
-              استيراد نسخة
-            </button>
-            <button
-              type="button"
-              onClick={exportToJson}
-              className="min-h-9 bg-slate-50 text-slate-700 border border-slate-200/90 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-100 transition-colors active:scale-[0.98] cursor-pointer"
-            >
-              <Download size={14} />
-              تصدير JSON
-            </button>
-            <button
-              type="button"
-              onClick={handleExportCSV}
-              className="min-h-9 bg-slate-50 text-slate-700 border border-slate-200/90 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-100 transition-colors active:scale-[0.98] cursor-pointer"
-              title="تصدير جدول المساقات كملف Excel (CSV) متوافق مع الحواسيب والهواتف"
-            >
-              <FileSpreadsheet size={14} className="text-emerald-600" />
-              تصدير Excel (CSV)
-            </button>
-            <button
-              type="button"
-              onClick={exportToIcal}
-              className="min-h-9 bg-slate-50 text-slate-700 border border-slate-200/90 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-100 transition-colors active:scale-[0.98] cursor-pointer"
-              title="تصدير جدول الخطة كملف تقويم (.ics) متوافق مع تقويم Google و Apple"
-            >
-              <Calendar size={14} className="text-sky-600" />
-              تقويم (.ics)
-            </button>
-            {importError && (
-              <p
-                role="alert"
-                className="basis-full text-sm font-bold text-red-600"
-              >
-                {importError}
-              </p>
-            )}
-            {exportError && (
-              <p
-                role="alert"
-                className="basis-full text-sm font-bold text-red-600"
-              >
-                {exportError}
-              </p>
-            )}
-            <div className="h-8 w-px bg-gray-200 mx-1 hidden md:block"></div>
-            <button
-              type="button"
-              onClick={exportToImage}
-              disabled={isExportLoading}
-              className="min-h-9 bg-slate-900 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-800 transition-colors shadow-none active:scale-[0.98] disabled:opacity-50 cursor-pointer"
-            >
-              {isExportLoading ? (
-                <Loader2 size={15} className="animate-spin" />
-              ) : (
-                <ImageIcon size={15} />
-              )}
-              حفظ كصورة (PNG)
-            </button>
-            <button
-              type="button"
-              onClick={exportToPdf}
-              disabled={isExportLoading}
-              className="min-h-9 bg-slate-100 text-slate-800 border border-slate-200/90 px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-200 transition-colors shadow-none active:scale-[0.98] disabled:opacity-50 cursor-pointer"
-            >
-              {isExportLoading ? (
-                <Loader2 size={15} className="animate-spin" />
-              ) : (
-                <Download size={15} />
-              )}
-              تحميل PDF
-            </button>
-            <div className="hidden sm:block h-5 w-px bg-slate-200 mx-1"></div>
-            <button
-              type="button"
-              aria-label="إغلاق نافذة التصدير"
-              onClick={onClose}
-              className="min-h-9 min-w-9 flex items-center justify-center p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors active:scale-[0.98] cursor-pointer"
-            >
-              <X size={18} />
-            </button>
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-3 sm:p-6 md:p-12 bg-gray-50 print:p-0 custom-scrollbar">
-          <div
-            id="study-plan-printable"
-            className="max-w-5xl mx-auto border-2 border-gray-900 p-8 rounded-[2rem] relative bg-white shadow-2xl print:shadow-none"
+      <div className="p-3 sm:p-6 border-b border-gray-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 sm:gap-4 bg-gray-50/50 shrink-0">
+        <div>
+          <h2
+            id="export-modal-title"
+            className="text-xl sm:text-2xl font-black text-gray-800 flex items-center gap-3"
           >
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8 border-b-2 border-gray-900 pb-6">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-black uppercase tracking-widest px-2.5 py-0.5 bg-emerald-700 text-white rounded-md">
-                    جامعة فلسطين التقنية - خضوري
-                  </span>
-                  <span className="text-xs text-gray-500 font-bold">
-                    عمادة القبول والتسجيل
-                  </span>
-                </div>
-                <h1 className="text-2xl sm:text-3xl font-black text-gray-900 mt-1">
-                  خارطة طريق التخرج وكشف المساقات
-                </h1>
-                <p className="text-sm font-bold text-gray-700">
-                  <span className="privacy-sensitive">
-                    {cachedProfile?.studentName
-                      ? `${cachedProfile.studentName} • `
-                      : ""}
-                    الرقم الجامعي:{" "}
-                    <span dir="ltr">{cachedProfile?.studentId || "—"}</span>
-                  </span>
-                  {" • "}
-                  <span>
-                    {cachedProfile?.majorName || "الخطة الدراسية الجامعية"}
-                  </span>
-                </p>
-                <div className="flex items-center gap-2 text-xs font-bold text-gray-600 mt-1">
-                  <span>الحالة الأكاديمية: {standingInfo.standingText}</span>
-                  {standingInfo.isHonor && (
-                    <span className="px-2 py-0.5 bg-amber-100 text-amber-800 rounded">
-                      شرف أكاديمي ⭐
-                    </span>
-                  )}
-                  <span>
-                    • تاريخ التقرير: {new Date().toLocaleDateString("ar-EG")}
-                  </span>
-                </div>
-              </div>
+            <Download size={28} className="text-emerald-600" />
+            تنزيل وتصدير الخطة
+          </h2>
+          <p className="text-gray-500 text-xs sm:text-sm font-medium">
+            معاينة الخطة وتحميلها بملف PDF أو صورة عالية الجودة مباشرة لجهازك
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={importFromJson}
+            accept=".json"
+            className="hidden"
+          />
+          <button
+            type="button"
+            aria-label="اختيار ملف نسخة احتياطية للاستيراد"
+            onClick={() => fileInputRef.current?.click()}
+            className="min-h-9 bg-slate-50 text-slate-700 border border-slate-200/90 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-100 transition-colors active:scale-[0.98] cursor-pointer"
+          >
+            <Download size={14} className="rotate-180" />
+            استيراد نسخة
+          </button>
+          <button
+            type="button"
+            onClick={exportToJson}
+            className="min-h-9 bg-slate-50 text-slate-700 border border-slate-200/90 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-100 transition-colors active:scale-[0.98] cursor-pointer"
+          >
+            <Download size={14} />
+            تصدير JSON
+          </button>
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            className="min-h-9 bg-slate-50 text-slate-700 border border-slate-200/90 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-100 transition-colors active:scale-[0.98] cursor-pointer"
+            title="تصدير جدول المساقات كملف Excel (CSV) متوافق مع الحواسيب والهواتف"
+          >
+            <FileSpreadsheet size={14} className="text-emerald-600" />
+            تصدير Excel (CSV)
+          </button>
+          <button
+            type="button"
+            onClick={exportToIcal}
+            className="min-h-9 bg-slate-50 text-slate-700 border border-slate-200/90 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-100 transition-colors active:scale-[0.98] cursor-pointer"
+            title="تصدير جدول الخطة كملف تقويم (.ics) متوافق مع تقويم Google و Apple"
+          >
+            <Calendar size={14} className="text-sky-600" />
+            تقويم (.ics)
+          </button>
+          {importError && (
+            <p
+              role="alert"
+              className="basis-full text-sm font-bold text-red-600"
+            >
+              {importError}
+            </p>
+          )}
+          {exportError && (
+            <p
+              role="alert"
+              className="basis-full text-sm font-bold text-red-600"
+            >
+              {exportError}
+            </p>
+          )}
+          <div className="h-8 w-px bg-gray-200 mx-1 hidden md:block"></div>
+          <button
+            type="button"
+            onClick={exportToImage}
+            disabled={isExportLoading}
+            className="min-h-9 bg-slate-900 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-800 transition-colors shadow-none active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+          >
+            {isExportLoading ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : (
+              <ImageIcon size={15} />
+            )}
+            حفظ كصورة (PNG)
+          </button>
+          <button
+            type="button"
+            onClick={exportToPdf}
+            disabled={isExportLoading}
+            className="min-h-9 bg-slate-100 text-slate-800 border border-slate-200/90 px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-200 transition-colors shadow-none active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+          >
+            {isExportLoading ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : (
+              <Download size={15} />
+            )}
+            تحميل PDF
+          </button>
+          <div className="hidden sm:block h-5 w-px bg-slate-200 mx-1"></div>
+          <button
+            type="button"
+            aria-label="إغلاق نافذة التصدير"
+            onClick={onClose}
+            className="min-h-9 min-w-9 flex items-center justify-center p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors active:scale-[0.98] cursor-pointer"
+          >
+            <X size={18} />
+          </button>
+        </div>
+      </div>
 
-              <div className="flex items-center gap-3">
-                <div className="text-left py-2 px-4 bg-gray-900 text-white rounded-xl">
-                  <div className="text-[10px] opacity-75 uppercase tracking-widest font-black">
-                    عدد الساعات المنجزة
-                  </div>
-                  <div className="text-xl font-black privacy-sensitive">
-                    {completedCredits} / {effectiveTotalCredits}
-                  </div>
-                </div>
-                {gpa > 0 && (
-                  <div className="text-left py-2 px-4 bg-emerald-700 text-white rounded-xl">
-                    <div className="text-[10px] opacity-75 uppercase tracking-widest font-black">
-                      المعدل التراكمي
-                    </div>
-                    <div className="text-xl font-black privacy-sensitive">
-                      %{gpa.toFixed(2)}
-                    </div>
-                  </div>
+      <div className="flex-1 overflow-y-auto p-3 sm:p-6 md:p-12 bg-gray-50 print:p-0 custom-scrollbar">
+        <div
+          id="study-plan-printable"
+          className="max-w-5xl mx-auto border-2 border-gray-900 p-8 rounded-[2rem] relative bg-white shadow-2xl print:shadow-none"
+        >
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8 border-b-2 border-gray-900 pb-6">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black uppercase tracking-widest px-2.5 py-0.5 bg-emerald-700 text-white rounded-md">
+                  جامعة فلسطين التقنية - خضوري
+                </span>
+                <span className="text-xs text-gray-500 font-bold">
+                  عمادة القبول والتسجيل
+                </span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-black text-gray-900 mt-1">
+                خارطة طريق التخرج وكشف المساقات
+              </h1>
+              <p className="text-sm font-bold text-gray-700">
+                <span className="privacy-sensitive">
+                  {cachedProfile?.studentName
+                    ? `${cachedProfile.studentName} • `
+                    : ""}
+                  الرقم الجامعي:{" "}
+                  <span dir="ltr">{cachedProfile?.studentId || "—"}</span>
+                </span>
+                {" • "}
+                <span>
+                  {cachedProfile?.majorName || "الخطة الدراسية الجامعية"}
+                </span>
+              </p>
+              <div className="flex items-center gap-2 text-xs font-bold text-gray-600 mt-1">
+                <span>الحالة الأكاديمية: {standingInfo.standingText}</span>
+                {standingInfo.isHonor && (
+                  <span className="px-2 py-0.5 bg-amber-100 text-amber-800 rounded">
+                    شرف أكاديمي ⭐
+                  </span>
                 )}
+                <span>
+                  • تاريخ التقرير: {new Date().toLocaleDateString("ar-EG")}
+                </span>
               </div>
             </div>
 
-            <div className="space-y-10">
-              {/* Stats Summary */}
-              <div className="grid grid-cols-3 gap-6">
-                <div className="p-4 bg-blue-50 border-2 border-blue-200 rounded-2xl">
-                  <div className="text-[10px] font-black text-blue-600 uppercase mb-1">
-                    إجمالي الخطة
-                  </div>
-                  <div className="text-xl font-black text-blue-900">
-                    {validPlannedCourses.length} مساقاً
-                  </div>
+            <div className="flex items-center gap-3">
+              <div className="text-left py-2 px-4 bg-gray-900 text-white rounded-xl">
+                <div className="text-[10px] opacity-75 uppercase tracking-widest font-black">
+                  عدد الساعات المنجزة
                 </div>
-                <div className="p-4 bg-emerald-50 border-2 border-emerald-200 rounded-2xl">
-                  <div className="text-[10px] font-black text-emerald-600 uppercase mb-1">
-                    ساعات منجزة في الخطة
-                  </div>
-                  <div className="text-xl font-black text-emerald-900">
-                    {courses
-                      .filter(
-                        (c) =>
-                          plannedCourses[c.id] &&
-                          completedCourses.has(c.id) &&
-                          !isRemedialCourse(c.id),
-                      )
-                      .reduce((sum, c) => sum + c.credits, 0)}{" "}
-                    ساعة
-                  </div>
-                </div>
-                <div className="p-4 bg-orange-50 border-2 border-orange-200 rounded-2xl">
-                  <div className="text-[10px] font-black text-orange-600 uppercase mb-1">
-                    ساعات متبقية في الخطة
-                  </div>
-                  <div className="text-xl font-black text-orange-900">
-                    {courses
-                      .filter(
-                        (c) =>
-                          plannedCourses[c.id] &&
-                          !completedCourses.has(c.id) &&
-                          !isRemedialCourse(c.id),
-                      )
-                      .reduce((sum, c) => sum + c.credits, 0)}{" "}
-                    ساعة
-                  </div>
+                <div className="text-xl font-black privacy-sensitive">
+                  {completedCredits} / {effectiveTotalCredits}
                 </div>
               </div>
+              {gpa > 0 && (
+                <div className="text-left py-2 px-4 bg-emerald-700 text-white rounded-xl">
+                  <div className="text-[10px] opacity-75 uppercase tracking-widest font-black">
+                    المعدل التراكمي
+                  </div>
+                  <div className="text-xl font-black privacy-sensitive">
+                    %{gpa.toFixed(2)}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
 
-              <div className="space-y-8">
-                {SEMESTERS.map((semester) => {
-                  const semCourses = validPlannedCourses.flatMap(
-                    ([courseId, plannedSemester]) => {
-                      if (plannedSemester !== semester) return [];
-                      const course = coursesById.get(courseId);
-                      return course ? [course] : [];
-                    },
-                  );
-                  if (semCourses.length === 0) return null;
+          <div className="space-y-10">
+            {/* Stats Summary */}
+            <div className="grid grid-cols-3 gap-6">
+              <div className="p-4 bg-blue-50 border-2 border-blue-200 rounded-2xl">
+                <div className="text-[10px] font-black text-blue-600 uppercase mb-1">
+                  إجمالي الخطة
+                </div>
+                <div className="text-xl font-black text-blue-900">
+                  {validPlannedCourses.length} مساقاً
+                </div>
+              </div>
+              <div className="p-4 bg-emerald-50 border-2 border-emerald-200 rounded-2xl">
+                <div className="text-[10px] font-black text-emerald-700 uppercase mb-1">
+                  ساعات منجزة في الخطة
+                </div>
+                <div className="text-xl font-black text-emerald-900">
+                  {courses
+                    .filter(
+                      (c) =>
+                        plannedCourses[c.id] &&
+                        completedCourses.has(c.id) &&
+                        !isRemedialCourse(c.id),
+                    )
+                    .reduce((sum, c) => sum + c.credits, 0)}{" "}
+                  ساعة
+                </div>
+              </div>
+              <div className="p-4 bg-orange-50 border-2 border-orange-200 rounded-2xl">
+                <div className="text-[10px] font-black text-orange-700 uppercase mb-1">
+                  ساعات متبقية في الخطة
+                </div>
+                <div className="text-xl font-black text-orange-900">
+                  {courses
+                    .filter(
+                      (c) =>
+                        plannedCourses[c.id] &&
+                        !completedCourses.has(c.id) &&
+                        !isRemedialCourse(c.id),
+                    )
+                    .reduce((sum, c) => sum + c.credits, 0)}{" "}
+                  ساعة
+                </div>
+              </div>
+            </div>
 
-                  return (
-                    <div
-                      key={semester}
-                      className="break-inside-avoid border-b-2 border-gray-300 pb-8 last:border-b-0"
-                    >
-                      <div className="flex items-center gap-4 mb-4">
-                        <h3 className="text-lg font-black text-white bg-gray-900 px-6 py-2 rounded-xl shadow-lg">
-                          {semester}
-                        </h3>
-                        <div className="h-0.5 flex-1 bg-gray-100"></div>
-                        <div className="text-sm font-bold text-gray-400">
-                          {semCourses.reduce((sum, c) => sum + c.credits, 0)}{" "}
-                          ساعة معتمدة
-                        </div>
-                      </div>
+            <div className="space-y-8">
+              {SEMESTERS.map((semester) => {
+                const semCourses = validPlannedCourses.flatMap(
+                  ([courseId, plannedSemester]) => {
+                    if (plannedSemester !== semester) return [];
+                    const course = coursesById.get(courseId);
+                    return course ? [course] : [];
+                  },
+                );
+                if (semCourses.length === 0) return null;
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                        {semCourses.map((course) => (
-                          <div
-                            key={course.id}
-                            className="group p-4 bg-white border border-gray-100 rounded-2xl flex flex-col justify-between hover:border-gray-900 transition-all duration-300 pointer-events-auto cursor-pointer"
-                          >
-                            <div>
-                              <div className="text-[10px] font-black text-gray-400 uppercase tracking-tighter mb-1">
-                                {course.id}
-                              </div>
-                              <div className="text-sm font-bold text-gray-800 leading-tight group-hover:text-blue-600 transition-colors">
-                                {course.name}
-                              </div>
-                            </div>
-                            <div className="mt-4 pt-3 border-t border-gray-50 flex justify-between items-center">
-                              <span className="text-[10px] font-bold text-gray-500 bg-gray-50 px-2 py-1 rounded-lg">
-                                {course.credits} ساعة
-                              </span>
-                              <div
-                                className={cn(
-                                  "flex items-center gap-1.5 text-[10px] font-black",
-                                  completedCourses.has(course.id)
-                                    ? "text-emerald-600"
-                                    : "text-orange-500",
-                                )}
-                              >
-                                {completedCourses.has(course.id) ? (
-                                  <>
-                                    <CircleCheckBig size={10} /> منجز
-                                  </>
-                                ) : (
-                                  <>
-                                    <Sparkles size={10} /> مخطط
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        ))}
+                return (
+                  <div
+                    key={semester}
+                    className="break-inside-avoid border-b-2 border-gray-300 pb-8 last:border-b-0"
+                  >
+                    <div className="flex items-center gap-4 mb-4">
+                      <h3 className="text-lg font-black text-white bg-gray-900 px-6 py-2 rounded-xl shadow-lg">
+                        {semester}
+                      </h3>
+                      <div className="h-0.5 flex-1 bg-gray-100"></div>
+                      <div className="text-sm font-bold text-gray-600">
+                        {semCourses.reduce((sum, c) => sum + c.credits, 0)} ساعة
+                        معتمدة
                       </div>
                     </div>
-                  );
-                })}
-              </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                      {semCourses.map((course) => (
+                        <div
+                          key={course.id}
+                          className="group p-4 bg-white border border-gray-100 rounded-2xl flex flex-col justify-between hover:border-gray-900 transition-all duration-300 pointer-events-auto cursor-pointer"
+                        >
+                          <div>
+                            <div className="text-[10px] font-black text-gray-600 uppercase tracking-tighter mb-1">
+                              {course.id}
+                            </div>
+                            <div className="text-sm font-bold text-gray-800 leading-tight group-hover:text-blue-600 transition-colors">
+                              {course.name}
+                            </div>
+                          </div>
+                          <div className="mt-4 pt-3 border-t border-gray-50 flex justify-between items-center">
+                            <span className="text-[10px] font-bold text-gray-500 bg-gray-50 px-2 py-1 rounded-lg">
+                              {course.credits} ساعة
+                            </span>
+                            <div
+                              className={cn(
+                                "flex items-center gap-1.5 text-[10px] font-black",
+                                completedCourses.has(course.id)
+                                  ? "text-emerald-700"
+                                  : "text-orange-700",
+                              )}
+                            >
+                              {completedCourses.has(course.id) ? (
+                                <>
+                                  <CircleCheckBig size={10} /> منجز
+                                </>
+                              ) : (
+                                <>
+                                  <Sparkles size={10} /> مخطط
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </BaseModal>
   );
 };
 

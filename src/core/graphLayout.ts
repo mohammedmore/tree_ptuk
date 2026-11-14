@@ -122,15 +122,20 @@ export function computeCriticalPath(
     name?: string;
     isGraduationProject?: boolean;
     minCredits?: number;
-  }) =>
-    Boolean(
+  }) => {
+    const name = (c.name || "").toLowerCase();
+    return Boolean(
       c.isGraduationProject ||
-      c.name?.includes("مشروع تخرج") ||
-      c.name?.includes("مشروع التخرج") ||
-      (c.minCredits && c.minCredits >= 100) ||
+      name.includes("مشروع تخرج") ||
+      name.includes("مشروع التخرج") ||
+      name.includes("بحث تخرج") ||
+      name.includes("بحث التخرج") ||
+      name.includes("حلقة بحث") ||
+      (c.minCredits && c.minCredits >= 90) ||
       c.id === "12140524" ||
       c.id === "19041492",
     );
+  };
 
   const capstoneCourses = courses.filter(isCapstone);
   let maxCapstoneLen = 0;
@@ -194,7 +199,8 @@ export function computeCriticalPath(
         );
       });
 
-      const maxPDist = distFromRootMemo.get(sortedPrereqs[0]) || 0;
+      const firstPrereq = sortedPrereqs[0];
+      const maxPDist = firstPrereq ? distFromRootMemo.get(firstPrereq) || 0 : 0;
       for (const p of sortedPrereqs) {
         const pDist = distFromRootMemo.get(p) || 0;
         if (pDist >= maxPDist - 1) {
@@ -280,24 +286,24 @@ export function computeCriticalPath(
   });
 
   // Fallback: if no chains reached threshold, pick the single longest path
-  if (filteredPaths.length === 0 && candidateTargets.length > 0) {
-    const target = candidateTargets[0];
-    const rawChains = extractChainsForTarget(target.id, 1);
-    const chain = rawChains[0] || [target.id];
-    const targetCourse = courseMap.get(target.id);
+  const fallbackTarget = candidateTargets[0];
+  if (filteredPaths.length === 0 && fallbackTarget) {
+    const rawChains = extractChainsForTarget(fallbackTarget.id, 1);
+    const chain = rawChains[0] || [fallbackTarget.id];
+    const targetCourse = courseMap.get(fallbackTarget.id);
     const edgeIds: string[] = [];
     for (let i = 0; i < chain.length - 1; i++) {
       edgeIds.push(`e-${chain[i]}-${chain[i + 1]}`);
     }
     filteredPaths.push({
       id: "crit-path-1",
-      name: `سلسلة ${targetCourse?.name || target.id}`,
+      name: `سلسلة ${targetCourse?.name || fallbackTarget.id}`,
       length: chain.length,
       courseIds: chain,
       edgeIds,
-      terminalCourseId: target.id,
-      terminalCourseName: targetCourse?.name || target.id,
-      isGraduationCapstone: isCapstone(targetCourse || target),
+      terminalCourseId: fallbackTarget.id,
+      terminalCourseName: targetCourse?.name || fallbackTarget.id,
+      isGraduationCapstone: isCapstone(targetCourse || fallbackTarget),
     });
   }
 
@@ -370,14 +376,40 @@ export function computeGraphLayout(options: LayoutOptions): LayoutResult {
     return { nodes: [], edges: [], totalColumns: 0, columnHeaders: [] };
   }
 
-  // Fast cache key computation
-  const cacheKey = `${nodes.length}_${edges.length}_${layoutMode}_${Object.keys(courseSemesterMap).length}`;
+  // Deterministic cache key covering nodes, edges (incl. coreq), layoutMode, and exact courseSemesterMap values
+  const semesterMapSig = Object.entries(courseSemesterMap)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}:${v}`)
+    .join(",");
+  const edgeSig = edges
+    .map(
+      (e) =>
+        `${e.source}->${e.target}:${Boolean((e.data as Record<string, unknown> | undefined)?.isCoRequisite)}`,
+    )
+    .join(";");
+  const cacheKey = `${nodes.map((n) => n.id).join(",")}|${edgeSig}|${layoutMode}|${semesterMapSig}`;
   const cached = layoutCache.get(cacheKey);
   if (
     cached &&
+    nodes.length === cached.nodes.length &&
     nodes.every((n, i) => cached.nodes[i] && cached.nodes[i].id === n.id)
   ) {
-    return cached;
+    const freshNodeMap = new Map(nodes.map((n) => [n.id, n]));
+    return {
+      ...cached,
+      nodes: cached.nodes.map((cn) => {
+        const fresh = freshNodeMap.get(cn.id);
+        return fresh
+          ? {
+              ...cn,
+              data: {
+                ...fresh.data,
+                column: cn.data?.column,
+              },
+            }
+          : cn;
+      }),
+    };
   }
 
   const nodeMap = new Map<string, Node>(nodes.map((n) => [n.id, n]));
@@ -413,11 +445,9 @@ export function computeGraphLayout(options: LayoutOptions): LayoutResult {
   }
 
   nodes.forEach((n) => {
-    if (
-      typeof courseSemesterMap[n.id] === "number" &&
-      courseSemesterMap[n.id] >= 0
-    ) {
-      nodeColumn.set(n.id, courseSemesterMap[n.id]);
+    const semCol = courseSemesterMap[n.id];
+    if (typeof semCol === "number" && semCol >= 0) {
+      nodeColumn.set(n.id, semCol);
     } else {
       nodeColumn.set(n.id, getChainDepth(n.id));
     }
@@ -448,7 +478,7 @@ export function computeGraphLayout(options: LayoutOptions): LayoutResult {
   const columns: string[][] = Array.from({ length: totalColumns }, () => []);
   nodes.forEach((n) => {
     const col = nodeColumn.get(n.id) ?? 0;
-    columns[col].push(n.id);
+    columns[col]?.push(n.id);
   });
 
   // Initial deterministic sort: Compulsory courses first (upper swimlane), Electives second (lower swimlane)
@@ -480,10 +510,10 @@ export function computeGraphLayout(options: LayoutOptions): LayoutResult {
       // Forward pass: columns 1 to totalColumns - 1
       for (let c = 1; c < totalColumns; c++) {
         const prevColOrder = new Map(
-          columns[c - 1].map((id, idx) => [id, idx]),
+          (columns[c - 1] ?? []).map((id, idx) => [id, idx]),
         );
 
-        columns[c].sort((a, b) => {
+        (columns[c] ?? []).sort((a, b) => {
           const inA = (reverseAdjacency.get(a) || []).filter((id) =>
             prevColOrder.has(id),
           );
@@ -516,10 +546,10 @@ export function computeGraphLayout(options: LayoutOptions): LayoutResult {
       // Backward pass: columns totalColumns - 2 down to 0
       for (let c = totalColumns - 2; c >= 0; c--) {
         const nextColOrder = new Map(
-          columns[c + 1].map((id, idx) => [id, idx]),
+          (columns[c + 1] ?? []).map((id, idx) => [id, idx]),
         );
 
-        columns[c].sort((a, b) => {
+        (columns[c] ?? []).sort((a, b) => {
           const outA = (adjacency.get(a) || []).filter((id) =>
             nextColOrder.has(id),
           );
@@ -561,7 +591,8 @@ export function computeGraphLayout(options: LayoutOptions): LayoutResult {
 
     let totalCreditsInCol = 0;
 
-    columns[c].forEach((nodeId, rowIdx) => {
+    const colNodes = columns[c] ?? [];
+    colNodes.forEach((nodeId, rowIdx) => {
       const originalNode = nodeMap.get(nodeId)!;
       const posY = HEADER_OFFSET_Y + rowIdx * (NODE_HEIGHT + VERTICAL_GAP);
       const credits = (originalNode.data?.credits as number) || 0;
@@ -581,13 +612,15 @@ export function computeGraphLayout(options: LayoutOptions): LayoutResult {
     });
 
     const title =
-      c < SEMESTER_LABELS.length ? SEMESTER_LABELS[c] : `المستوى ${c + 1}`;
+      layoutMode === "prerequisite"
+        ? `المستوى ${c + 1}`
+        : (SEMESTER_LABELS[c] ?? `المستوى ${c + 1}`);
 
     columnHeaders.push({
       column: c,
       title,
       totalCredits: totalCreditsInCol,
-      courseCount: columns[c].length,
+      courseCount: colNodes.length,
       x: colX,
       y: 0,
       width: NODE_WIDTH,

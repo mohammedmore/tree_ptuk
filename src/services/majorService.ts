@@ -5,6 +5,7 @@ import {
   aiCourses as defaultAiCourses,
   aiCategoryRequirements as defaultAiCategoryRequirements,
 } from "../data";
+import { apiClient } from "./apiClient";
 import { STORAGE_STUDENT_KEY, StudentSyncProfile } from "./studentService";
 import { extractCohortYear } from "../utils/semesterUtils";
 
@@ -30,35 +31,41 @@ const STORAGE_ACTIVE_MAJOR_KEY = "ptuk_active_major_id";
 const STORAGE_MAJORS_CACHE_KEY = "ptuk_majors_list_cache";
 const STORAGE_MAJOR_PLAN_PREFIX = "ptuk_major_plan_";
 
-function getBaseApiUrl(): string {
-  const envBase =
-    typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE_URL
-      ? import.meta.env.VITE_API_BASE_URL
-      : "";
-
-  if (typeof window !== "undefined") {
-    if (
-      envBase &&
-      !envBase.includes("localhost:3001") &&
-      !envBase.includes("127.0.0.1:3001")
-    ) {
-      return envBase.replace(/\/+$/, "");
-    }
-    return "";
-  }
-
-  if (envBase) {
-    return envBase.replace(/\/+$/, "");
-  }
-  return "http://localhost:3001";
-}
-
-export const FALLBACK_MAJORS: MajorSummary[] = [];
+export const FALLBACK_MAJORS: MajorSummary[] = [
+  {
+    id: "cse-2023",
+    code: "CSE-2023",
+    name: "هندسة أنظمة الحاسوب",
+    cohortYear: "2023",
+    displayName: "هندسة أنظمة الحاسوب - دفعة 2023",
+    college: "كلية الهندسة والتكنولوجيا",
+    degree: "بكالوريوس هندسة",
+    totalCredits: 164,
+    categoryRequirements: defaultCategoryRequirements,
+    description: "الخطة الدراسية المعتمدة لتخصص هندسة أنظمة الحاسوب",
+    coursesCount: defaultCseCourses.length,
+  },
+  {
+    id: "ai-2024",
+    code: "AI-2024",
+    name: "الذكاء الاصطناعي",
+    cohortYear: "2024",
+    displayName: "الذكاء الاصطناعي - دفعة 2024",
+    college: "كلية تكنولوجيا المعلومات والذكاء الاصطناعي",
+    degree: "بكالوريوس",
+    totalCredits: 132,
+    categoryRequirements: defaultAiCategoryRequirements,
+    description: "الخطة الدراسية المعتمدة لتخصص الذكاء الاصطناعي",
+    coursesCount: defaultAiCourses.length,
+  },
+];
 
 const isValidMajor = (m: any): boolean =>
   Boolean(
     m &&
-    (m.cohortYear || m.name) &&
+    m.name &&
+    m.cohortYear &&
+    m.cohortYear !== "m.m." &&
     !["cse", "swe", "cs", "ee"].includes(m.id?.toLowerCase?.() || ""),
   );
 
@@ -136,28 +143,26 @@ function mergeStudentMajor(list: MajorSummary[]): MajorSummary[] {
           }
         }
       }
-    } catch {}
+    } catch {
+      // Ignore invalid cached student profile
+    }
   }
   return list;
 }
 
 export async function fetchMajors(): Promise<MajorSummary[]> {
-  const url = `${getBaseApiUrl()}/api/majors`;
-
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4000);
-    const response = await fetch(url, {
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
+    const list = await apiClient.get<MajorSummary[]>("/api/majors", {
+      timeoutMs: 4000,
+      skipAuth: true,
     });
-    clearTimeout(timeout);
-
-    if (!response.ok) throw new Error("HTTP " + response.status);
-
-    const list: MajorSummary[] = await response.json();
     if (Array.isArray(list)) {
       const validList = mergeStudentMajor(list.filter(isValidMajor));
+      for (const fb of FALLBACK_MAJORS) {
+        if (!validList.some((m) => m.id === fb.id || m.name === fb.name)) {
+          validList.push(fb);
+        }
+      }
       if (typeof window !== "undefined" && window.localStorage) {
         try {
           window.localStorage.setItem(
@@ -173,7 +178,6 @@ export async function fetchMajors(): Promise<MajorSummary[]> {
         : mergeStudentMajor(FALLBACK_MAJORS);
     }
   } catch {
-    // Fallback to cache if available
     if (typeof window !== "undefined" && window.localStorage) {
       try {
         const cached = window.localStorage.getItem(STORAGE_MAJORS_CACHE_KEY);
@@ -237,44 +241,38 @@ export async function fetchMajorPlan(majorId: string): Promise<MajorDetail> {
           return detail;
         }
       }
-    } catch {}
+    } catch {
+      // ignore storage errors
+    }
   }
 
   // 2. Fetch from backend API
-  const url = `${getBaseApiUrl()}/api/majors/${encodeURIComponent(normId)}`;
-
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
-    const response = await fetch(url, {
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-
-    if (response.ok) {
-      const detail: MajorDetail = await response.json();
-      if (
-        detail &&
-        Array.isArray(detail.courses) &&
-        detail.courses.length > 0
-      ) {
-        // Validation: verify that non-CSE major didn't inherit corrupted CSE circuit courses
-        const isCse =
-          normId.includes("cse") || detail.name?.includes("أنظمة الحاسوب");
-        const hasCircuits = detail.courses.some((c) => c.id === "12110236");
-        if (isCse || !hasCircuits) {
-          if (typeof window !== "undefined" && window.localStorage) {
+    const detail = await apiClient.get<MajorDetail>(
+      `/api/majors/${encodeURIComponent(normId)}`,
+      { timeoutMs: 5000, skipAuth: true },
+    );
+    if (detail && Array.isArray(detail.courses) && detail.courses.length > 0) {
+      const isCse =
+        normId.includes("cse") || detail.name?.includes("أنظمة الحاسوب");
+      const hasCircuits = detail.courses.some((c) => c.id === "12110236");
+      if (isCse || !hasCircuits) {
+        if (typeof window !== "undefined" && window.localStorage) {
+          try {
             window.localStorage.setItem(
               `${STORAGE_MAJOR_PLAN_PREFIX}${normId}`,
               JSON.stringify(detail),
             );
+          } catch {
+            // ignore quota errors
           }
-          return detail;
         }
+        return detail;
       }
     }
-  } catch {}
+  } catch {
+    // Fall back to local cache / built-in curriculum
+  }
 
   // 3. Check cached plan in localStorage
   if (typeof window !== "undefined" && window.localStorage) {
@@ -287,7 +285,9 @@ export async function fetchMajorPlan(majorId: string): Promise<MajorDetail> {
         if (Array.isArray(parsed?.courses) && parsed.courses.length > 0) {
           return parsed;
         }
-      } catch {}
+      } catch {
+        // ignore parse errors
+      }
     }
 
     // 4. Re-check student profile
@@ -318,7 +318,9 @@ export async function fetchMajorPlan(majorId: string): Promise<MajorDetail> {
           };
         }
       }
-    } catch {}
+    } catch {
+      // ignore parse errors
+    }
   }
 
   // Built-in fallback: look up in FALLBACK_MAJORS or clean major
@@ -328,8 +330,8 @@ export async function fetchMajorPlan(majorId: string): Promise<MajorDetail> {
     (m) => m.id?.toLowerCase().trim() === normId,
   );
   return {
-    id: normId || fallback?.id || (isAi ? "ai" : "default"),
-    code: fallback?.code || normId || (isAi ? "AI-132" : "DEFAULT"),
+    id: normId || fallback?.id || (isAi ? "ai-2024" : "default"),
+    code: fallback?.code || normId || (isAi ? "AI-2024" : "DEFAULT"),
     name:
       fallback?.name ||
       (isCse
@@ -340,9 +342,9 @@ export async function fetchMajorPlan(majorId: string): Promise<MajorDetail> {
     college:
       fallback?.college ||
       (isAi
-        ? "كلية تكنولوجيا المعلومات والاتصالات"
+        ? "كلية تكنولوجيا المعلومات والذكاء الاصطناعي"
         : "جامعة فلسطين التقنية - خضوري"),
-    degree: "بكالوريوس",
+    degree: fallback?.degree || "بكالوريوس",
     totalCredits: fallback?.totalCredits || (isCse ? 164 : 132),
     categoryRequirements:
       fallback?.categoryRequirements ||
@@ -358,14 +360,28 @@ export function getActiveMajorId(): string {
       if (studentRaw) {
         const student = JSON.parse(studentRaw) as StudentSyncProfile;
         if (student?.majorId) return student.majorId;
+        if (student?.majorName) {
+          if (
+            student.majorName.includes("ذكاء") ||
+            student.majorName.toLowerCase().includes("ai")
+          )
+            return "ai-2024";
+          if (student.majorName.includes("برمجيات")) return "swe";
+          if (student.majorName.includes("علم الحاسوب")) return "cs";
+          if (student.majorName.includes("دبلوم")) return "diploma";
+          if (!student.majorName.includes("أنظمة الحاسوب"))
+            return "custom-major";
+        }
       }
-    } catch {}
+    } catch {
+      // ignore
+    }
     const saved = window.localStorage.getItem(STORAGE_ACTIVE_MAJOR_KEY);
     if (saved && !["cse", "swe", "cs", "ee"].includes(saved.toLowerCase())) {
       return saved;
     }
   }
-  return "";
+  return "cse-2023";
 }
 
 export function getActiveMajorName(): string {
@@ -376,11 +392,13 @@ export function getActiveMajorName(): string {
         const student = JSON.parse(studentRaw) as StudentSyncProfile;
         if (student?.majorName) return student.majorName;
       }
-    } catch {}
+    } catch {
+      // ignore
+    }
     const saved = window.localStorage.getItem("ptuk_active_major_name");
     if (saved) return saved;
   }
-  return "";
+  return "الخطة الدراسية الجامعية";
 }
 
 export function setActiveMajorId(majorId: string, majorName?: string): void {

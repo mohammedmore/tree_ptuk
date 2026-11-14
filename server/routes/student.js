@@ -11,6 +11,7 @@ import {
   recordSuccessfulLogin,
   revokeSessionToken,
   sanitizeStudentRecordForClient,
+  maskStudentId,
 } from "../services/securityVault.js";
 import {
   validateBody,
@@ -20,6 +21,14 @@ import {
 } from "../validators.js";
 
 const router = express.Router();
+
+function extractBearerToken(headerValue) {
+  if (typeof headerValue !== "string") return null;
+  const match = headerValue.match(/^Bearer\s+(.+)$/i);
+  if (!match) return null;
+  const token = match[1].trim();
+  return token || null;
+}
 
 /**
  * POST /api/student/sync
@@ -35,6 +44,31 @@ router.post(
     try {
       const { studentId, password, demoMode, forceLive } = req.body;
       const trimmedId = studentId;
+      const cleanPassword = typeof password === "string" ? password.trim() : "";
+      const isExplicitDemoId =
+        trimmedId.toLowerCase() === "demo" ||
+        trimmedId.toLowerCase().startsWith("demo_");
+
+      // Require password for non-demo sync unless using an explicit demo account ID
+      if (!demoMode && !cleanPassword && !isExplicitDemoId) {
+        return res.status(400).json({
+          success: false,
+          error:
+            "كلمة المرور مطلوبة للمزامنة الحية، أو فعّل وضع المعاينة التجريبية (demoMode).",
+        });
+      }
+
+      // Prevent demoMode from overwriting an existing live-synced student record
+      if (demoMode) {
+        const existingRecord = getStudentRecord(trimmedId);
+        if (existingRecord && existingRecord.isLiveEdugate) {
+          return res.status(403).json({
+            success: false,
+            error:
+              "طلب مرفوض: لا يمكن استبدال سجل طالب موثق ببيانات معاينة تجريبية.",
+          });
+        }
+      }
 
       // ─── Account-Based Velocity Check (Brute-Force & Botnet Shield) ─
       const lockStatus = isAccountLocked(trimmedId);
@@ -48,7 +82,7 @@ router.post(
 
       const studentRecord = await authenticateAndSyncStudent(
         trimmedId,
-        password,
+        cleanPassword || undefined,
         {
           demoMode: Boolean(demoMode),
           forceLive: Boolean(forceLive),
@@ -58,6 +92,8 @@ router.post(
       // Reset failed counter on successful authentication
       recordSuccessfulLogin(trimmedId);
 
+      const isDemoSession = Boolean(studentRecord?.isDemo || demoMode);
+
       // Issue tamper-proof signed session token (7-day validity)
       const token = signSessionToken(
         {
@@ -65,6 +101,7 @@ router.post(
           actualStudentId: studentRecord.studentId || trimmedId,
           cohortYear: studentRecord.cohortYear,
           role: "student",
+          isDemo: isDemoSession,
         },
         7 * 24 * 3600,
       );
@@ -82,7 +119,7 @@ router.post(
       });
     } catch (err) {
       const rawStudentId = req.body?.studentId;
-      const msg = err.message || "";
+      const msg = typeof err?.message === "string" ? err.message : "";
       const isAuthError =
         msg.includes("بيانات الدخول") ||
         msg.includes("كلمة المرور") ||
@@ -93,16 +130,30 @@ router.post(
         recordFailedLogin(String(rawStudentId).trim());
       }
 
-      console.error("Student sync error:", msg || "Failed sync");
-      const status = isAuthError
-        ? 401
-        : msg.includes("Edugate") || msg.includes("بوابة")
-          ? 502
-          : 500;
+      console.error(
+        `Student sync error (${maskStudentId(rawStudentId)}):`,
+        err?.name || "SyncError",
+      );
+      const isForbidden =
+        err?.statusCode === 403 ||
+        msg.includes("طلب مرفوض") ||
+        msg.includes("لا يمكن استبدال سجل طالب موثق");
+      const status = isForbidden
+        ? 403
+        : isAuthError
+          ? 401
+          : msg.includes("Edugate") || msg.includes("بوابة")
+            ? 502
+            : 500;
+
+      const safeError =
+        status === 500 && process.env.NODE_ENV === "production"
+          ? "فشلت عملية مزامنة بيانات الطالب."
+          : msg || "فشلت عملية مزامنة بيانات الطالب.";
 
       return res.status(status).json({
         success: false,
-        error: msg || "فشلت عملية مزامنة بيانات الطالب.",
+        error: safeError,
       });
     }
   },
@@ -113,9 +164,15 @@ router.post(
  * Revokes the session token and invalidates it immediately across all servers.
  */
 router.post("/logout", (req, res) => {
-  const authHeader =
-    req.headers["authorization"] || req.headers["x-auth-token"] || "";
-  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  const rawAuthorization = req.headers?.["authorization"];
+  const rawXAuthToken = req.headers?.["x-auth-token"];
+  let token = null;
+
+  if (typeof rawAuthorization === "string") {
+    token = extractBearerToken(rawAuthorization);
+  } else if (typeof rawXAuthToken === "string") {
+    token = extractBearerToken(rawXAuthToken) || rawXAuthToken.trim();
+  }
 
   if (token) {
     revokeSessionToken(token);
@@ -132,9 +189,8 @@ router.post("/logout", (req, res) => {
  * Get cached student record.
  * Protected against IDOR:
  * Only allows access if:
- * 1) Request includes a valid student session token for this studentId.
- * 2) OR request includes a valid admin/secret key.
- * Unauthorized requests cannot view personal courses, grades, or transcripts.
+ * 1) Request includes a valid student session token for this studentId (and non-demo for live records).
+ * 2) OR request includes an admin session or valid ADMIN_API_KEY (aligned with requireAdminAuth).
  */
 router.get(
   "/:studentId",
@@ -145,22 +201,24 @@ router.get(
       const { studentId } = req.params;
       const normId = studentId;
 
-      // ─── Authorization Check (Checked Before DB Lookup to Prevent ID Enumeration) ─
-      const authHeader =
-        req.headers["authorization"] || req.headers["x-auth-token"] || "";
-      const rawProvidedKey = authHeader.replace(/^Bearer\s+/i, "").trim();
-
-      // Check if authorized via Admin Secret
-      const expectedSecret =
-        process.env.STUDENT_AUTH_SECRET || process.env.SYNC_API_KEY;
-      const isAdmin = Boolean(
-        expectedSecret &&
-        rawProvidedKey &&
-        timingSafeEqualStrings(rawProvidedKey, expectedSecret),
-      );
-
-      // Check if authorized via Student Session Token
       const session = req.studentSession;
+      const isAdminSession = Boolean(session && session.role === "admin");
+
+      const expectedAdminKey = process.env.ADMIN_API_KEY;
+      const apiKeyHeader =
+        typeof req.headers?.["x-api-key"] === "string"
+          ? req.headers["x-api-key"].trim()
+          : null;
+      const bearerKey = extractBearerToken(req.headers?.["authorization"]);
+      const rawProvidedKey = apiKeyHeader || bearerKey;
+
+      const isAdminKey = Boolean(
+        expectedAdminKey &&
+        rawProvidedKey &&
+        timingSafeEqualStrings(rawProvidedKey, expectedAdminKey),
+      );
+      const isAdmin = isAdminSession || isAdminKey;
+
       const isOwnerStudent = Boolean(
         session &&
         (session.studentId === normId || session.actualStudentId === normId),
@@ -180,12 +238,22 @@ router.get(
           .json({ error: "لم يتم العثور على سجل مسبق للطالب." });
       }
 
+      // Demo session tokens cannot read live-synced Edugate records
+      if (!isAdmin && session?.isDemo && record.isLiveEdugate) {
+        return res.status(403).json({
+          error: "غير مصرح: جلسة المعاينة لا يمكنها قراءة سجل طالب حي.",
+        });
+      }
+
       // Zero-Leak Sanitization: Never expose authHash or sensitive internals in student records
       const clientSafeRecord = sanitizeStudentRecordForClient(record);
 
       return res.json({ success: true, data: clientSafeRecord });
     } catch (err) {
-      console.error("Get student record error:", err.message || err);
+      console.error(
+        `Get student record error (${maskStudentId(req.params?.studentId)}):`,
+        err?.name || "ReadStudentError",
+      );
       return res.status(500).json({ error: "فشل في قراءة بيانات الطالب." });
     }
   },

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { BaseModal } from "../common/BaseModal";
 import {
   X,
   User,
@@ -6,10 +7,10 @@ import {
   Clock,
   MapPin,
   BookOpen,
-  Filter,
   Layers,
   List,
   LayoutGrid,
+  Sparkles,
 } from "lucide-react";
 import type { Course } from "../../data";
 import type {
@@ -95,7 +96,9 @@ function timeToMinutesFrom8(time: number | string | undefined): number {
   const clean = String(time).replace(/[٠-٩]/g, (d) =>
     String("٠١٢٣٤٥٦٧٨٩".indexOf(d)),
   );
-  let [h, m] = clean.split(":").map(Number);
+  const parts = clean.split(":").map(Number);
+  let h = parts[0] ?? NaN;
+  const m = parts[1] ?? 0;
   if (isNaN(h)) return 0;
   if (h >= 1 && h <= 6) {
     h += 12; // Convert 12-hour PM times (1 PM - 6 PM) to 24-hour (13:00 - 18:00)
@@ -239,355 +242,365 @@ export const DoctorScheduleModal: React.FC<DoctorScheduleModalProps> = ({
   const courseColorMap = useMemo(() => {
     const map = new Map<string, (typeof COURSE_COLOR_PALETTES)[0]>();
     uniqueCourses.forEach((c, idx) => {
-      map.set(c.id, COURSE_COLOR_PALETTES[idx % COURSE_COLOR_PALETTES.length]);
+      const palette = COURSE_COLOR_PALETTES[idx % COURSE_COLOR_PALETTES.length];
+      if (palette) {
+        map.set(c.id, palette);
+      }
     });
     return map;
   }, [uniqueCourses]);
 
-  if (!isOpen || !doctorName) return null;
-
   return (
-    <div
+    <BaseModal
+      isOpen={Boolean(isOpen && doctorName)}
+      onClose={onClose}
+      ariaLabel={doctorName ? `جدول الدكتور: ${doctorName}` : "جدول الدكتور"}
+      maxWidth="max-w-4xl"
+      hideCloseButton
       dir="rtl"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
-      onClick={onClose}
+      className="rounded-2xl"
+      bodyClassName="flex flex-col flex-1 min-h-0 overflow-hidden"
     >
-      <div
-        className="w-full max-w-4xl max-h-[92vh] bg-[var(--surface)] border border-[var(--line-control)] rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[var(--text)]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-[var(--line)] flex items-center justify-between bg-[var(--bg)] shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-              <User size={20} />
+      {/* Header */}
+      <div className="px-5 py-4 border-b border-[var(--line)] flex items-center justify-between bg-[var(--bg)] shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <User size={20} />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="text-base sm:text-lg font-bold text-[var(--text)] font-sans">
+                جدول الدكتور: {doctorName}
+              </h3>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold border border-indigo-500/20">
+                جامعة فلسطين التقنية - خضوري
+              </span>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-bold text-[var(--text)] font-sans">
-                  جدول الدكتور: {doctorName}
-                </h3>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold border border-indigo-500/20">
-                  جامعة فلسطين التقنية - خضوري
+            <p className="text-xs text-[var(--text-3)] mt-0.5">
+              مواعيد المحاضرات والقاعات وتوزيع الشعب على مدار الأسبوع
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-3)] hover:text-[var(--text)] hover:bg-[var(--sunken)] transition-colors cursor-pointer"
+          title="إغلاق"
+        >
+          <X size={18} />
+        </button>
+      </div>
+
+      {/* Stats Strip */}
+      <div className="px-5 py-3 border-b border-[var(--line)] bg-[var(--sunken)]/60 flex flex-wrap items-center justify-between gap-3 shrink-0 text-xs">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-1.5 font-semibold text-[var(--text-2)]">
+            <BookOpen size={14} className="text-indigo-500" />
+            <span>المساقات المسندة:</span>
+            <span className="font-bold text-[var(--text)]">
+              {uniqueCourses.length}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 font-semibold text-[var(--text-2)]">
+            <Layers size={14} className="text-emerald-500" />
+            <span>إجمالي الشعب:</span>
+            <span className="font-bold text-[var(--text)]">
+              {totalSections}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 font-semibold text-[var(--text-2)]">
+            <Clock size={14} className="text-amber-500" />
+            <span>عدد الجلسات الأسبوعية:</span>
+            <span className="font-bold text-[var(--text)]">
+              {doctorSessions.length}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {/* View Mode Switcher */}
+          <div className="flex items-center p-0.5 rounded-lg border border-[var(--line-control)] bg-[var(--surface)] text-xs">
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              className={cn(
+                "px-2.5 py-1 rounded-md font-semibold transition-all flex items-center gap-1 cursor-pointer",
+                viewMode === "grid"
+                  ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-2xs"
+                  : "text-[var(--text-2)] hover:text-[var(--text)]",
+              )}
+              title="عرض شبكة أسبوعية"
+            >
+              <LayoutGrid size={12} />
+              <span>الشبكة الأسبوعية</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={cn(
+                "px-2.5 py-1 rounded-md font-semibold transition-all flex items-center gap-1 cursor-pointer",
+                viewMode === "list"
+                  ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-2xs"
+                  : "text-[var(--text-2)] hover:text-[var(--text)]",
+              )}
+              title="عرض كقائمة شعب"
+            >
+              <List size={12} />
+              <span>قائمة الشعب</span>
+            </button>
+          </div>
+
+          {/* Quick Action: Prefer this doctor in Smart Solver */}
+          {onSelectDoctorFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                if (doctorName) onSelectDoctorFilter(doctorName);
+                onClose();
+              }}
+              className="px-2.5 py-1 rounded-lg border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer"
+              title="تفضيل هذا الدكتور في المولد الذكي"
+            >
+              <Sparkles size={12} />
+              <span>تفضيل هذا الدكتور في المولد الذكي</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Courses Legend */}
+      {uniqueCourses.length > 0 && (
+        <div className="px-5 py-2.5 bg-[var(--surface)] border-b border-[var(--line)] flex flex-wrap items-center gap-2 text-xs shrink-0">
+          <span className="text-[var(--text-3)] font-semibold">المقررات:</span>
+          {uniqueCourses.map((c) => {
+            const pal = courseColorMap.get(c.id) ||
+              COURSE_COLOR_PALETTES[0] || {
+                bg: "",
+                border: "",
+                text: "",
+                accent: "",
+              };
+            return (
+              <div
+                key={c.id}
+                className={cn(
+                  "px-2.5 py-1 rounded-lg border text-xs font-bold flex items-center gap-1.5",
+                  pal.bg,
+                  pal.border,
+                  pal.text,
+                )}
+              >
+                <span className={cn("w-2 h-2 rounded-full", pal.accent)} />
+                <span>{c.name}</span>
+                <span className="text-[10px] font-mono opacity-75">
+                  ({c.id})
                 </span>
               </div>
-              <p className="text-xs text-[var(--text-3)] mt-0.5">
-                مواعيد المحاضرات والقاعات وتوزيع الشعب على مدار الأسبوع
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-3)] hover:text-[var(--text)] hover:bg-[var(--sunken)] transition-colors cursor-pointer"
-            title="إغلاق"
-          >
-            <X size={18} />
-          </button>
+            );
+          })}
         </div>
+      )}
 
-        {/* Stats Strip */}
-        <div className="px-5 py-3 border-b border-[var(--line)] bg-[var(--sunken)]/60 flex flex-wrap items-center justify-between gap-3 shrink-0 text-xs">
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-1.5 font-semibold text-[var(--text-2)]">
-              <BookOpen size={14} className="text-indigo-500" />
-              <span>المساقات المسندة:</span>
-              <span className="font-bold text-[var(--text)]">
-                {uniqueCourses.length}
-              </span>
+      {/* Content Body */}
+      <div className="flex-1 overflow-auto p-4 sm:p-5 custom-scrollbar">
+        {doctorSessions.length === 0 ? (
+          <div className="py-16 text-center text-[var(--text-3)] space-y-2">
+            <Calendar
+              size={36}
+              className="mx-auto opacity-40 text-indigo-400"
+            />
+            <p className="text-sm font-bold text-[var(--text-2)]">
+              لم يتم العثور على شعب مطروحة مسندة لهذا الدكتور في الفصل الحالي
+            </p>
+            <p className="text-xs text-[var(--text-3)] max-w-sm mx-auto">
+              قد تكون الشعب غير مسندة بعد في بوابة التسجيل أو أن المساقات لم
+              تُطرح في هذا الفصل.
+            </p>
+          </div>
+        ) : viewMode === "grid" ? (
+          /* Weekly Grid View */
+          <div className="min-w-[700px] border border-[var(--line-control)] rounded-xl overflow-hidden bg-[var(--surface)]">
+            {/* Header row: Days */}
+            <div className="grid grid-cols-[3.5rem_repeat(6,minmax(0,1fr))] border-b border-[var(--line-control)] bg-[var(--sunken)] text-xs font-bold text-center">
+              <div className="py-2.5 px-1 border-l border-[var(--line-control)] text-[var(--text-3)]">
+                الوقت
+              </div>
+              {DAYS.map((d) => (
+                <div
+                  key={d.key}
+                  className="py-2.5 px-1 border-l border-[var(--line-control)] last:border-l-0 text-[var(--text)]"
+                >
+                  {d.name}
+                </div>
+              ))}
             </div>
-            <div className="flex items-center gap-1.5 font-semibold text-[var(--text-2)]">
-              <Layers size={14} className="text-emerald-500" />
-              <span>إجمالي الشعب:</span>
-              <span className="font-bold text-[var(--text)]">
-                {totalSections}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 font-semibold text-[var(--text-2)]">
-              <Clock size={14} className="text-amber-500" />
-              <span>عدد الجلسات الأسبوعية:</span>
-              <span className="font-bold text-[var(--text)]">
-                {doctorSessions.length}
-              </span>
+
+            {/* Grid Hours and Slots */}
+            <div className="relative grid grid-cols-[3.5rem_repeat(6,minmax(0,1fr))]">
+              {/* Time ruler */}
+              <div className="border-l border-[var(--line-control)] bg-[var(--sunken)]/40 divide-y divide-[var(--line-control)]">
+                {HOURS.map((h) => (
+                  <div
+                    key={h}
+                    className="h-16 flex items-start justify-center pt-1 text-[11px] font-mono text-[var(--text-3)]"
+                  >
+                    {`${String(h).padStart(2, "0")}:00`}
+                  </div>
+                ))}
+              </div>
+
+              {/* Day Columns */}
+              {DAYS.map((day) => {
+                const daySessions = doctorSessions.filter(
+                  (s) => s.dayKey === day.key,
+                );
+
+                return (
+                  <div
+                    key={day.key}
+                    className="relative h-[576px] border-l border-[var(--line-control)] last:border-l-0 divide-y divide-[var(--line-control)]/40 bg-[var(--surface)]"
+                  >
+                    {/* Hour background guide lines */}
+                    {HOURS.map((h) => (
+                      <div key={h} className="h-16 pointer-events-none" />
+                    ))}
+
+                    {/* Placed Session Blocks */}
+                    {daySessions.map((session) => {
+                      const topPx = (session.startMinutes / 60) * 64;
+                      const heightPx = Math.max(
+                        34,
+                        (session.durationMinutes / 60) * 64 - 2,
+                      );
+                      const pal = courseColorMap.get(session.courseId) ||
+                        COURSE_COLOR_PALETTES[0] || {
+                          bg: "",
+                          border: "",
+                          text: "",
+                          accent: "",
+                        };
+
+                      return (
+                        <div
+                          key={session.key}
+                          style={{
+                            position: "absolute",
+                            top: `${topPx}px`,
+                            height: `${heightPx}px`,
+                            right: "3px",
+                            left: "3px",
+                          }}
+                          className={cn(
+                            "rounded-lg border p-1.5 shadow-2xs overflow-hidden flex flex-col justify-between transition-all hover:z-20 hover:shadow-md cursor-default text-[11px]",
+                            pal.bg,
+                            pal.border,
+                            pal.text,
+                          )}
+                          title={`${session.courseName} - شعبة ${session.section} (${session.startTime} - ${session.endTime}) - قاعة: ${session.room}`}
+                        >
+                          <div className="leading-tight">
+                            <div className="font-bold truncate text-[11px]">
+                              {session.courseName}
+                            </div>
+                            <div className="text-[10px] opacity-80 flex items-center justify-between gap-1 mt-0.5 font-mono">
+                              <span>شعبة {session.section}</span>
+                              <span className="truncate">{session.room}</span>
+                            </div>
+                          </div>
+                          <div className="text-[9px] font-mono opacity-70 mt-auto pt-0.5 border-t border-current/15 flex items-center gap-1">
+                            <Clock size={9} />
+                            <span>
+                              {session.startTime} - {session.endTime}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
             </div>
           </div>
+        ) : (
+          /* List View */
+          <div className="space-y-3">
+            {doctorSessions.map((session) => {
+              const pal = courseColorMap.get(session.courseId) ||
+                COURSE_COLOR_PALETTES[0] || {
+                  bg: "",
+                  border: "",
+                  text: "",
+                  accent: "",
+                };
 
-          <div className="flex items-center gap-2">
-            {/* View Mode Switcher */}
-            <div className="flex items-center p-0.5 rounded-lg border border-[var(--line-control)] bg-[var(--surface)] text-xs">
-              <button
-                type="button"
-                onClick={() => setViewMode("grid")}
-                className={cn(
-                  "px-2.5 py-1 rounded-md font-semibold transition-all flex items-center gap-1 cursor-pointer",
-                  viewMode === "grid"
-                    ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-2xs"
-                    : "text-[var(--text-2)] hover:text-[var(--text)]",
-                )}
-                title="عرض شبكة أسبوعية"
-              >
-                <LayoutGrid size={12} />
-                <span>الشبكة الأسبوعية</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("list")}
-                className={cn(
-                  "px-2.5 py-1 rounded-md font-semibold transition-all flex items-center gap-1 cursor-pointer",
-                  viewMode === "list"
-                    ? "bg-[var(--accent)] text-[var(--text-on-accent)] shadow-2xs"
-                    : "text-[var(--text-2)] hover:text-[var(--text)]",
-                )}
-                title="عرض كقائمة شعب"
-              >
-                <List size={12} />
-                <span>قائمة الشعب</span>
-              </button>
-            </div>
-
-            {/* Quick Action: Filter this doctor in Courses Page */}
-            {onSelectDoctorFilter && (
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectDoctorFilter(doctorName);
-                  onClose();
-                }}
-                className="px-2.5 py-1 rounded-lg border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer"
-                title="تصفية مواد هذا الدكتور في دليل المواد"
-              >
-                <Filter size={12} />
-                <span>تصفية مواده في الدليل</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Courses Legend */}
-        {uniqueCourses.length > 0 && (
-          <div className="px-5 py-2.5 bg-[var(--surface)] border-b border-[var(--line)] flex flex-wrap items-center gap-2 text-xs shrink-0">
-            <span className="text-[var(--text-3)] font-semibold">
-              المقررات:
-            </span>
-            {uniqueCourses.map((c) => {
-              const pal = courseColorMap.get(c.id) || COURSE_COLOR_PALETTES[0];
               return (
                 <div
-                  key={c.id}
+                  key={session.key}
                   className={cn(
-                    "px-2.5 py-1 rounded-lg border text-xs font-bold flex items-center gap-1.5",
+                    "p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-all",
                     pal.bg,
                     pal.border,
-                    pal.text,
                   )}
                 >
-                  <span className={cn("w-2 h-2 rounded-full", pal.accent)} />
-                  <span>{c.name}</span>
-                  <span className="text-[10px] font-mono opacity-75">
-                    ({c.id})
-                  </span>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className={cn("font-bold text-sm", pal.text)}>
+                        {session.courseName}
+                      </span>
+                      <span className="text-xs font-mono text-[var(--text-3)]">
+                        ({session.courseId})
+                      </span>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[var(--surface)] text-[var(--text)] border border-[var(--line-control)]">
+                        شعبة {session.section}
+                      </span>
+                      {session.activity && (
+                        <span className="text-[10px] text-[var(--text-3)] font-medium">
+                          • {session.activity}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-[var(--text-2)] flex flex-wrap items-center gap-3">
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar size={13} className="text-[var(--text-3)]" />
+                        <span>
+                          يوم: <strong>{session.dayName}</strong>
+                        </span>
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock size={13} className="text-[var(--text-3)]" />
+                        <span className="font-mono">
+                          {session.startTime} - {session.endTime}
+                        </span>
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin size={13} className="text-[var(--text-3)]" />
+                        <span>
+                          القاعة: <strong>{session.room}</strong>
+                        </span>
+                      </span>
+                    </div>
+                  </div>
                 </div>
               );
             })}
           </div>
         )}
-
-        {/* Content Body */}
-        <div className="flex-1 overflow-auto p-4 sm:p-5 custom-scrollbar">
-          {doctorSessions.length === 0 ? (
-            <div className="py-16 text-center text-[var(--text-3)] space-y-2">
-              <Calendar
-                size={36}
-                className="mx-auto opacity-40 text-indigo-400"
-              />
-              <p className="text-sm font-bold text-[var(--text-2)]">
-                لم يتم العثور على شعب مطروحة مسندة لهذا الدكتور في الفصل الحالي
-              </p>
-              <p className="text-xs text-[var(--text-3)] max-w-sm mx-auto">
-                قد تكون الشعب غير مسندة بعد في بوابة التسجيل أو أن المساقات لم
-                تُطرح في هذا الفصل.
-              </p>
-            </div>
-          ) : viewMode === "grid" ? (
-            /* Weekly Grid View */
-            <div className="min-w-[700px] border border-[var(--line-control)] rounded-xl overflow-hidden bg-[var(--surface)]">
-              {/* Header row: Days */}
-              <div className="grid grid-cols-[3.5rem_repeat(6,minmax(0,1fr))] border-b border-[var(--line-control)] bg-[var(--sunken)] text-xs font-bold text-center">
-                <div className="py-2.5 px-1 border-l border-[var(--line-control)] text-[var(--text-3)]">
-                  الوقت
-                </div>
-                {DAYS.map((d) => (
-                  <div
-                    key={d.key}
-                    className="py-2.5 px-1 border-l border-[var(--line-control)] last:border-l-0 text-[var(--text)]"
-                  >
-                    {d.name}
-                  </div>
-                ))}
-              </div>
-
-              {/* Grid Hours and Slots */}
-              <div className="relative grid grid-cols-[3.5rem_repeat(6,minmax(0,1fr))]">
-                {/* Time ruler */}
-                <div className="border-l border-[var(--line-control)] bg-[var(--sunken)]/40 divide-y divide-[var(--line-control)]">
-                  {HOURS.map((h) => (
-                    <div
-                      key={h}
-                      className="h-16 flex items-start justify-center pt-1 text-[11px] font-mono text-[var(--text-3)]"
-                    >
-                      {`${String(h).padStart(2, "0")}:00`}
-                    </div>
-                  ))}
-                </div>
-
-                {/* Day Columns */}
-                {DAYS.map((day) => {
-                  const daySessions = doctorSessions.filter(
-                    (s) => s.dayKey === day.key,
-                  );
-
-                  return (
-                    <div
-                      key={day.key}
-                      className="relative h-[576px] border-l border-[var(--line-control)] last:border-l-0 divide-y divide-[var(--line-control)]/40 bg-[var(--surface)]"
-                    >
-                      {/* Hour background guide lines */}
-                      {HOURS.map((h) => (
-                        <div key={h} className="h-16 pointer-events-none" />
-                      ))}
-
-                      {/* Placed Session Blocks */}
-                      {daySessions.map((session) => {
-                        const topPx = (session.startMinutes / 60) * 64;
-                        const heightPx = Math.max(
-                          34,
-                          (session.durationMinutes / 60) * 64 - 2,
-                        );
-                        const pal =
-                          courseColorMap.get(session.courseId) ||
-                          COURSE_COLOR_PALETTES[0];
-
-                        return (
-                          <div
-                            key={session.key}
-                            style={{
-                              position: "absolute",
-                              top: `${topPx}px`,
-                              height: `${heightPx}px`,
-                              right: "3px",
-                              left: "3px",
-                            }}
-                            className={cn(
-                              "rounded-lg border p-1.5 shadow-2xs overflow-hidden flex flex-col justify-between transition-all hover:z-20 hover:shadow-md cursor-default text-[11px]",
-                              pal.bg,
-                              pal.border,
-                              pal.text,
-                            )}
-                            title={`${session.courseName} - شعبة ${session.section} (${session.startTime} - ${session.endTime}) - قاعة: ${session.room}`}
-                          >
-                            <div className="leading-tight">
-                              <div className="font-bold truncate text-[11px]">
-                                {session.courseName}
-                              </div>
-                              <div className="text-[10px] opacity-80 flex items-center justify-between gap-1 mt-0.5 font-mono">
-                                <span>شعبة {session.section}</span>
-                                <span className="truncate">{session.room}</span>
-                              </div>
-                            </div>
-                            <div className="text-[9px] font-mono opacity-70 mt-auto pt-0.5 border-t border-current/15 flex items-center gap-1">
-                              <Clock size={9} />
-                              <span>
-                                {session.startTime} - {session.endTime}
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            /* List View */
-            <div className="space-y-3">
-              {doctorSessions.map((session) => {
-                const pal =
-                  courseColorMap.get(session.courseId) ||
-                  COURSE_COLOR_PALETTES[0];
-
-                return (
-                  <div
-                    key={session.key}
-                    className={cn(
-                      "p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-all",
-                      pal.bg,
-                      pal.border,
-                    )}
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className={cn("font-bold text-sm", pal.text)}>
-                          {session.courseName}
-                        </span>
-                        <span className="text-xs font-mono text-[var(--text-3)]">
-                          ({session.courseId})
-                        </span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[var(--surface)] text-[var(--text)] border border-[var(--line-control)]">
-                          شعبة {session.section}
-                        </span>
-                        {session.activity && (
-                          <span className="text-[10px] text-[var(--text-3)] font-medium">
-                            • {session.activity}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-[var(--text-2)] flex flex-wrap items-center gap-3">
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar
-                            size={13}
-                            className="text-[var(--text-3)]"
-                          />
-                          <span>
-                            يوم: <strong>{session.dayName}</strong>
-                          </span>
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Clock size={13} className="text-[var(--text-3)]" />
-                          <span className="font-mono">
-                            {session.startTime} - {session.endTime}
-                          </span>
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin size={13} className="text-[var(--text-3)]" />
-                          <span>
-                            القاعة: <strong>{session.room}</strong>
-                          </span>
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="px-5 py-3 border-t border-[var(--line)] bg-[var(--bg)] flex items-center justify-between shrink-0 text-xs">
-          <span className="text-[var(--text-3)]">
-            ملاحظة: البيانات مستخرجة مباشرة من شعب الجامعة المعتمدة لهذا الفصل.
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-[var(--sunken)] border border-[var(--line-control)] hover:bg-[var(--line-control)] font-bold text-xs cursor-pointer transition-colors"
-          >
-            إغلاق
-          </button>
-        </div>
       </div>
-    </div>
+
+      {/* Footer */}
+      <div className="px-5 py-3 border-t border-[var(--line)] bg-[var(--bg)] flex items-center justify-between shrink-0 text-xs">
+        <span className="text-[var(--text-3)]">
+          ملاحظة: البيانات مستخرجة مباشرة من شعب الجامعة المعتمدة لهذا الفصل.
+        </span>
+        <button
+          type="button"
+          onClick={onClose}
+          className="px-4 py-2 rounded-xl bg-[var(--sunken)] border border-[var(--line-control)] hover:bg-[var(--line-control)] font-bold text-xs cursor-pointer transition-colors"
+        >
+          إغلاق
+        </button>
+      </div>
+    </BaseModal>
   );
 };

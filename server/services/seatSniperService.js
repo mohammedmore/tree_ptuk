@@ -1,6 +1,7 @@
 import { getCourses } from "../db.js";
 import { executeRegistrationBatch } from "./registrationEngine.js";
 import { edugateCircuitBreaker } from "../utils/circuitBreaker.js";
+import { getCurrentAcademicSemesterCode } from "../validators.js";
 import {
   sqliteSaveTrackedSeats,
   sqliteGetTrackedSeats,
@@ -14,14 +15,16 @@ function normalizeSec(sec) {
   if (!sec) return "1";
   const trimmed = String(sec).trim();
   const parsed = parseInt(trimmed, 10);
-  return isNaN(parsed) ? trimmed : String(parsed);
+  return Number.isNaN(parsed) ? trimmed : String(parsed);
 }
 
 /**
  * Checks authentic seat availability for specified target sections.
+ * Returns `null` for `capacity`, `registered`, and `available` when counts are unknown
+ * (never fabricates `40`).
  *
  * @param {Array<{ courseCode: string, sec: string, courseName?: string }>} targetSeats
- * @returns {Promise<Array<{ courseCode: string, sec: string, courseName: string, capacity: number, registered: number, available: number, isFull: boolean, instructor: string, time: string }>>}
+ * @returns {Promise<Array<{ courseCode: string, sec: string, courseName: string, capacity: number | null, registered: number | null, available: number | null, isFull: boolean, instructor: string, time: string, statusText: string }>>}
  */
 export async function checkTargetSeatsAvailability(targetSeats = []) {
   if (!Array.isArray(targetSeats) || targetSeats.length === 0) {
@@ -76,17 +79,36 @@ export async function checkTargetSeatsAvailability(targetSeats = []) {
       };
     }
 
-    const capacity = section.capacity || 40;
-    const registered = section.registered || 0;
-    const available = Math.max(0, capacity - registered);
+    const hasCapacity =
+      typeof section.capacity === "number" &&
+      Number.isFinite(section.capacity) &&
+      section.capacity >= 0;
+    const hasRegistered =
+      typeof section.registered === "number" &&
+      Number.isFinite(section.registered) &&
+      section.registered >= 0;
+
+    const capacity = hasCapacity ? section.capacity : null;
+    const registered = hasRegistered ? section.registered : null;
+    const available =
+      hasCapacity && hasRegistered ? Math.max(0, capacity - registered) : null;
+
     const statusLower = (section.status || "").toLowerCase();
     const isExplicitlyClosed =
       statusLower.includes("مغلق") ||
       statusLower.includes("ممتلئ") ||
+      statusLower.includes("مكتمل") ||
       statusLower.includes("closed") ||
       statusLower.includes("full");
 
-    const isFull = isExplicitlyClosed || available === 0;
+    const isFull =
+      isExplicitlyClosed || (available !== null && available === 0);
+
+    const statusText = isFull
+      ? "مغلقة / مكتملة"
+      : available !== null
+        ? `متاح (${available} مقعد شاغر)`
+        : "مفتوحة (عدد المقاعد غير معلن)";
 
     return {
       courseCode: target.courseCode,
@@ -98,9 +120,31 @@ export async function checkTargetSeatsAvailability(targetSeats = []) {
       isFull,
       instructor: section.instructor || "غير محدد",
       time: section.rawTime || "",
-      statusText: isFull ? "مغلقة / مكتملة" : `متاح (${available} مقعد شاغر)`,
+      statusText,
     };
   });
+}
+
+function normalizePlansInput(plan, firstOpened) {
+  if (!plan) {
+    return {
+      A: {
+        name: "خطة القناص الفورية",
+        items: [
+          {
+            courseId: firstOpened.courseCode,
+            courseName: firstOpened.courseName,
+            section: firstOpened.sec,
+            priority: 1,
+          },
+        ],
+      },
+    };
+  }
+  if (Array.isArray(plan.items) && !plan.A) {
+    return { A: plan };
+  }
+  return plan;
 }
 
 /**
@@ -113,13 +157,27 @@ export async function snipeAndRegister({
   targetSeats = [],
   autoExecute = false,
   plan,
-  semester = "20241",
+  semester = getCurrentAcademicSemesterCode(),
   demoMode = false,
 }) {
+  const isExplicitDemo = demoMode === true;
+  const cleanPassword = typeof password === "string" ? password.trim() : "";
+
+  if (autoExecute && !isExplicitDemo && !cleanPassword) {
+    const err = new Error(
+      "كلمة المرور مطلوبة للتنفيذ التلقائي الحي، أو يجب تفعيل وضع المحاكاة (demoMode: true).",
+    );
+    err.statusCode = 400;
+    err.code = "PASSWORD_REQUIRED";
+    throw err;
+  }
+
   const checkTimestamp = new Date().toISOString();
   const seatsStatus = await checkTargetSeatsAvailability(targetSeats);
 
-  const openedSeats = seatsStatus.filter((s) => !s.isFull && s.available > 0);
+  const openedSeats = seatsStatus.filter(
+    (s) => !s.isFull && (s.available === null || s.available > 0),
+  );
   let registrationResult = null;
 
   if (autoExecute && openedSeats.length > 0) {
@@ -139,31 +197,20 @@ export async function snipeAndRegister({
       };
     }
 
-    // Build plan with the opened section prioritized
     const firstOpened = openedSeats[0];
-    const targetPlan = plan || {
-      A: {
-        name: "خطة القناص الفورية",
-        items: [
-          {
-            courseId: firstOpened.courseCode,
-            courseName: firstOpened.courseName,
-            section: firstOpened.sec,
-            priority: 1,
-          },
-        ],
-      },
-    };
+    const targetPlans = normalizePlansInput(plan, firstOpened);
 
     registrationResult = await executeRegistrationBatch({
       studentId,
-      password,
-      plans: targetPlan,
-      primaryPlanKey: "A",
+      password: isExplicitDemo ? undefined : cleanPassword,
+      plans: targetPlans,
       semester,
-      demoMode,
-      autoFallbackOnFull: true,
-      concurrencyDelayMs: 250,
+      options: {
+        targetPlan: "A",
+        demoMode: isExplicitDemo,
+        autoFallbackOnFull: true,
+        semester,
+      },
     });
   }
 

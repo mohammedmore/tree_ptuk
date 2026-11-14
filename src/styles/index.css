@@ -1,5 +1,9 @@
 @import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
 @import "./tokens.css";
+@import "./themes.css";
 
 @theme inline {
   --color-*: initial;
@@ -17,14 +21,15 @@
   --color-danger: var(--danger);
   --shadow-*: initial;
   --shadow-menu: var(--shadow-pop);
+  --font-sans: var(--font-ui);
+  --font-serif: var(--font-title);
+  --font-mono: var(--font-mono);
 }
 
 :root {
   /* Compatibility bridge to tokens */
   --bg-canvas: var(--bg);
   --bg-app: var(--bg);
-  --bg-canvas-pattern: none;
-  --bg-pattern-size: 0;
   --surface-card: var(--surface);
   --surface-raised: var(--surface);
   --surface-glass: var(--surface);
@@ -168,15 +173,15 @@ input[type="number"] {
   background: var(--text-3);
 }
 
-/* Transitions: Basic, purposeful, respecting reduced motion */
+/* Transitions: Basic, purposeful, fast color change (120ms) */
 button,
 a,
 input,
 select {
   transition:
-    background-color var(--dur-2) var(--ease),
-    border-color var(--dur-2) var(--ease),
-    color var(--dur-2) var(--ease);
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
 }
 
 @media (prefers-reduced-motion: reduce) {

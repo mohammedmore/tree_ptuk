@@ -4,10 +4,16 @@ export type {
   PrewarmStatusCardProps,
 } from "./PrewarmStatusCard";
 
-export { TuitionSummaryWidget } from "./TuitionSummaryWidget";
+export {
+  TuitionSummaryWidget,
+  parseTuitionNumericInput,
+} from "./TuitionSummaryWidget";
 export type { TuitionSummaryWidgetProps } from "./TuitionSummaryWidget";
 
-export { SeatWatcherPanel } from "./SeatWatcherPanel";
+export {
+  SeatWatcherPanel,
+  formatSeatAvailabilityLabel,
+} from "./SeatWatcherPanel";
 export type { SeatWatcherPanelProps } from "./SeatWatcherPanel";
 
 export { PlanItemsTable } from "./PlanItemsTable";

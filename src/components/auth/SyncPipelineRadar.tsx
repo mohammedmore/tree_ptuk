@@ -8,10 +8,7 @@ import {
   CheckCircle2,
   Loader2,
   Clock,
-  Activity,
   AlertCircle,
-  ArrowLeft,
-  Sparkles,
 } from "lucide-react";
 
 export interface SyncStep {
@@ -72,8 +69,8 @@ export const SyncPipelineRadar: React.FC<SyncPipelineRadarProps> = ({
   statusMessage,
   isSuccess = false,
   onCancel,
-  onProceedToPlanner,
-  showActionBanner = true,
+  onProceedToPlanner: _onProceedToPlanner,
+  showActionBanner: _showActionBanner = true,
 }) => {
   const formatTime = (secs: number) => {
     const mins = Math.floor(secs / 60);

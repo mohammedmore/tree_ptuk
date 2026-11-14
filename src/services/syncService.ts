@@ -1,3 +1,5 @@
+import { apiClient } from "./apiClient";
+
 export interface SyncStatus {
   success?: boolean;
   lastSyncTime: string | null;
@@ -13,70 +15,49 @@ export interface SyncStatus {
 
 const STORAGE_SYNC_CACHE_KEY = "ptuk_sync_status_cache";
 
-function getBaseApiUrl(): string {
-  const envBase =
-    typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE_URL
-      ? import.meta.env.VITE_API_BASE_URL
-      : "";
-
-  if (typeof window !== "undefined") {
-    if (
-      envBase &&
-      !envBase.includes("localhost:3001") &&
-      !envBase.includes("127.0.0.1:3001")
-    ) {
-      return envBase.replace(/\/+$/, "");
-    }
-    return "";
-  }
-
-  if (envBase) {
-    return envBase.replace(/\/+$/, "");
-  }
-  return "http://localhost:3001";
-}
-
 export async function fetchSyncStatus(): Promise<SyncStatus> {
-  const url = `${getBaseApiUrl()}/api/sync/status`;
-
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4000);
-    const response = await fetch(url, {
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
+    const data = await apiClient.get<SyncStatus>("/api/sync/status", {
+      timeoutMs: 4000,
+      skipAuth: true,
     });
-    clearTimeout(timeout);
-
-    if (!response.ok) {
-      throw new Error(`تعذر جلب حالة المزامنة (HTTP ${response.status}).`);
-    }
-
-    const data: SyncStatus = await response.json();
     if (typeof window !== "undefined" && window.localStorage) {
-      window.localStorage.setItem(STORAGE_SYNC_CACHE_KEY, JSON.stringify(data));
+      try {
+        window.localStorage.setItem(
+          STORAGE_SYNC_CACHE_KEY,
+          JSON.stringify(data),
+        );
+      } catch {
+        // Ignore storage quota error
+      }
     }
     return data;
-  } catch (err) {
-    // Return cached if available
+  } catch (err: unknown) {
+    // Return cached status if available
     if (typeof window !== "undefined" && window.localStorage) {
       const cached = window.localStorage.getItem(STORAGE_SYNC_CACHE_KEY);
       if (cached) {
         try {
-          return JSON.parse(cached);
+          return JSON.parse(cached) as SyncStatus;
         } catch {
-          // ignore
+          // ignore corrupted cache
         }
       }
     }
 
+    const lastErrorMessage =
+      err instanceof Error && err.message
+        ? err.message
+        : "تعذر الاتصال بخادم المزامنة.";
+
     return {
-      lastSyncTime: new Date().toISOString(),
-      lastSyncStatus: "success",
-      totalCourses: 123,
-      totalSections: 369,
-      totalBlocks: 738,
-      durationSeconds: 1.5,
+      success: false,
+      lastSyncTime: null,
+      lastSyncStatus: "error",
+      totalCourses: 0,
+      totalSections: 0,
+      totalBlocks: 0,
+      lastErrorMessage,
     };
   }
 }
@@ -85,17 +66,11 @@ export async function triggerManualSync(): Promise<{
   success: boolean;
   message?: string;
 }> {
-  const url = `${getBaseApiUrl()}/api/sync/trigger`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-  });
-
-  if (!response.ok) {
-    throw new Error(`فشل طلب التحديث (HTTP ${response.status}).`);
-  }
-
-  return response.json();
+  return apiClient.post<{ success: boolean; message?: string }>(
+    "/api/sync/trigger",
+    undefined,
+    { timeoutMs: 15000 },
+  );
 }
 
 /**
@@ -127,7 +102,6 @@ export function formatArabicSyncTime(
   if (diffDays === 1) return "أمس";
   if (diffDays === 2) return "منذ يومين";
 
-  // Format as date: YYYY-MM-DD HH:MM
   const hours = date.getHours();
   const minutes = String(date.getMinutes()).padStart(2, "0");
   const period = hours >= 12 ? "م" : "ص";

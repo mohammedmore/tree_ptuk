@@ -4,11 +4,15 @@ import { useAcademicStore } from "../../stores/useAcademicStore";
 import { useScheduleStore } from "../../stores/useScheduleStore";
 import { lazyWithRetry } from "../../utils/lazyWithRetry";
 import { AppRoute } from "../../router";
-import { Course, ScheduleEntry } from "../../data";
+import { Course } from "../../data";
 import { SharedScheduleSnapshot } from "../../core/sharedSchedules";
-import { StudentSyncProfile } from "../../services/studentService";
+import {
+  getStudentCreditLimits,
+  hasStudentAcademicWarning,
+} from "../../core/academicPolicy";
+import { isCourseAvailable } from "../../core/courseProgress";
+import { SEMESTERS } from "../../constants";
 
-// Lazy-loaded Modal Components
 const ResetConfirmationModal = lazyWithRetry(() =>
   import("./ResetConfirmationModal").then((m) => ({
     default: m.ResetConfirmationModal,
@@ -51,6 +55,11 @@ const AcademicAdvisorModal = lazyWithRetry(() =>
     default: m.AcademicAdvisorModal,
   })),
 );
+const ThemeStudioModal = lazyWithRetry(() =>
+  import("./ThemeStudioModal").then((m) => ({
+    default: m.ThemeStudioModal,
+  })),
+);
 import {
   ShareScheduleModal,
   LoadScheduleModal,
@@ -65,73 +74,7 @@ export interface GlobalModalsContainerProps {
   isAdmin: boolean;
   isDarkMode: boolean;
   earnedCredits: number;
-  selectedElectives: Record<string, string>;
-  failedCourseIds: string[];
-  planStartSemester: string;
-  planEndSemester: string;
-  hidePastSemesters: boolean;
   degreeTotalCredits: number;
-
-  // Optional overrides / bridges for domain state
-  courses?: Course[];
-  completedCourses?: Set<string>;
-  plannedCourses?: Record<string, string>;
-  courseGrades?: Record<string, number>;
-  categoryRequirements?: Record<string, number>;
-  weeklySchedule?: Record<string, Record<string, ScheduleEntry>>;
-  setWeeklySchedule?: React.Dispatch<
-    React.SetStateAction<Record<string, Record<string, ScheduleEntry>>>
-  >;
-  currentStudent?: StudentSyncProfile | null;
-  activeMajorId?: string;
-  activeMajorName?: string;
-  onToggleComplete?: (courseId: string) => void;
-  onPlanCourse?: (courseId: string) => void;
-
-  // Schedule sharing props
-  shareCode: string | null;
-  isSharing: boolean;
-  shareError: string | null;
-  isLoadScheduleLoading: boolean;
-  loadScheduleError: string | null;
-
-  // Optional direct modal visibility props
-  showResetConfirm?: boolean;
-  setShowResetConfirm?: (open: boolean) => void;
-  showMajorSelector?: boolean;
-  setShowMajorSelector?: (open: boolean) => void;
-  showSupportModal?: boolean;
-  setShowSupportModal?: (open: boolean) => void;
-  isExportModalOpen?: boolean;
-  setIsExportModalOpen?: (open: boolean) => void;
-  isShareScheduleOpen?: boolean;
-  setIsShareScheduleOpen?: (open: boolean) => void;
-  isLoadScheduleOpen?: boolean;
-  setIsLoadScheduleOpen?: (open: boolean) => void;
-  loadedSchedule?: {
-    schedule: SharedScheduleSnapshot;
-    code: string;
-    viewCountWarning?: string;
-  } | null;
-  setLoadedSchedule?: (loaded: any) => void;
-  isWeeklyScheduleModalOpen?: boolean;
-  setIsWeeklyScheduleModalOpen?: (open: boolean) => void;
-  isAddCourseModalOpen?: boolean;
-  setIsAddCourseModalOpen?: (open: boolean) => void;
-  isRecordsModalOpen?: boolean;
-  setIsRecordsModalOpen?: (open: boolean) => void;
-  isCalendarModalOpen?: boolean;
-  setIsCalendarModalOpen?: (open: boolean) => void;
-  isSystemHealthModalOpen?: boolean;
-  setIsSystemHealthModalOpen?: (open: boolean) => void;
-  isAdvisorModalOpen?: boolean;
-  setIsAdvisorModalOpen?: (open: boolean) => void;
-  isCommandPaletteOpen?: boolean;
-  setIsCommandPaletteOpen?: (open: boolean) => void;
-  isComparisonOpen?: boolean;
-  setIsComparisonOpen?: (open: boolean) => void;
-
-  // Handlers
   onConfirmReset: () => void;
   onSelectMajor: (majorId: string) => void;
   onCreateSharedLink: () => Promise<void>;
@@ -142,7 +85,6 @@ export interface GlobalModalsContainerProps {
   ) => void;
   onAddCustomCourse: (course: Course) => void;
   onApplyExemption: (courseCode: string, shouldExempt: boolean) => void;
-  showAppToast: (message: string) => void;
 }
 
 export const GlobalModalsContainer: React.FC<GlobalModalsContainerProps> = ({
@@ -151,58 +93,7 @@ export const GlobalModalsContainer: React.FC<GlobalModalsContainerProps> = ({
   isAdmin,
   isDarkMode,
   earnedCredits,
-  selectedElectives,
-  failedCourseIds,
-  planStartSemester,
-  planEndSemester,
-  hidePastSemesters,
   degreeTotalCredits,
-  courses: propsCourses,
-  completedCourses: propsCompleted,
-  plannedCourses: propsPlanned,
-  courseGrades: propsGrades,
-  categoryRequirements: propsReqs,
-  weeklySchedule: propsWeekly,
-  setWeeklySchedule: propsSetWeekly,
-  currentStudent: propsStudent,
-  activeMajorId: propsMajorId,
-  onToggleComplete,
-  onPlanCourse,
-  shareCode,
-  isSharing,
-  shareError,
-  isLoadScheduleLoading,
-  loadScheduleError,
-  showResetConfirm: propsShowResetConfirm,
-  setShowResetConfirm: propsSetShowResetConfirm,
-  showMajorSelector: propsShowMajorSelector,
-  setShowMajorSelector: propsSetShowMajorSelector,
-  showSupportModal: propsShowSupportModal,
-  setShowSupportModal: propsSetShowSupportModal,
-  isExportModalOpen: propsIsExportModalOpen,
-  setIsExportModalOpen: propsSetIsExportModalOpen,
-  isShareScheduleOpen: propsIsShareScheduleOpen,
-  setIsShareScheduleOpen: propsSetIsShareScheduleOpen,
-  isLoadScheduleOpen: propsIsLoadScheduleOpen,
-  setIsLoadScheduleOpen: propsSetIsLoadScheduleOpen,
-  loadedSchedule: propsLoadedSchedule,
-  setLoadedSchedule: propsSetLoadedSchedule,
-  isWeeklyScheduleModalOpen: propsIsWeeklyScheduleModalOpen,
-  setIsWeeklyScheduleModalOpen: propsSetIsWeeklyScheduleModalOpen,
-  isAddCourseModalOpen: propsIsAddCourseModalOpen,
-  setIsAddCourseModalOpen: propsSetIsAddCourseModalOpen,
-  isRecordsModalOpen: propsIsRecordsModalOpen,
-  setIsRecordsModalOpen: propsSetIsRecordsModalOpen,
-  isCalendarModalOpen: propsIsCalendarModalOpen,
-  setIsCalendarModalOpen: propsSetIsCalendarModalOpen,
-  isSystemHealthModalOpen: propsIsSystemHealthModalOpen,
-  setIsSystemHealthModalOpen: propsSetIsSystemHealthModalOpen,
-  isAdvisorModalOpen: propsIsAdvisorModalOpen,
-  setIsAdvisorModalOpen: propsSetIsAdvisorModalOpen,
-  isCommandPaletteOpen: propsIsCommandPaletteOpen,
-  setIsCommandPaletteOpen: propsSetIsCommandPaletteOpen,
-  isComparisonOpen: propsIsComparisonOpen,
-  setIsComparisonOpen: propsSetIsComparisonOpen,
   onConfirmReset,
   onSelectMajor,
   onCreateSharedLink,
@@ -210,154 +101,108 @@ export const GlobalModalsContainer: React.FC<GlobalModalsContainerProps> = ({
   onApplySharedSchedule,
   onAddCustomCourse,
   onApplyExemption,
-  showAppToast,
 }) => {
   const ui = useUIStore();
   const academic = useAcademicStore();
   const schedule = useScheduleStore();
 
-  // Resolved domain state
-  const courses = propsCourses ?? academic.courses;
-  const completedCourses = propsCompleted ?? academic.completedCourses;
-  const plannedCourses = propsPlanned ?? academic.plannedCourses;
-  const courseGrades = propsGrades ?? academic.courseGrades;
-  const categoryRequirements = propsReqs ?? academic.categoryRequirements;
-  const weeklySchedule = propsWeekly ?? schedule.weeklySchedule;
-  const setWeeklySchedule = propsSetWeekly ?? schedule.setWeeklySchedule;
-  const currentStudent =
-    propsStudent !== undefined ? propsStudent : academic.currentStudent;
-  const activeMajorId = propsMajorId ?? academic.activeMajorId;
+  const {
+    courses,
+    completedCourses,
+    plannedCourses,
+    courseGrades,
+    categoryRequirements,
+    currentStudent,
+    activeMajorId,
+    selectedElectives,
+    failedCourseIds,
+    planStartSemester,
+    planEndSemester,
+    hidePastSemesters,
+    currentPlanningSemester,
+  } = academic;
 
-  // Resolved modal visibility and close handlers
-  const showReset = propsShowResetConfirm ?? ui.showResetConfirm;
-  const closeReset = () => {
-    propsSetShowResetConfirm?.(false);
-    ui.setShowResetConfirm(false);
-  };
+  const { weeklySchedule, setWeeklySchedule } = schedule;
 
-  const showMajor = propsShowMajorSelector ?? ui.showMajorSelector;
-  const closeMajor = () => {
-    propsSetShowMajorSelector?.(false);
-    ui.setShowMajorSelector(false);
-  };
-
-  const showSupport = propsShowSupportModal ?? ui.showSupportModal;
-  const closeSupport = () => {
-    propsSetShowSupportModal?.(false);
-    ui.setShowSupportModal(false);
-  };
-
-  const showExport = propsIsExportModalOpen ?? ui.isExportModalOpen;
-  const closeExport = () => {
-    propsSetIsExportModalOpen?.(false);
-    ui.setExportModalOpen(false);
-  };
-
-  const showShare = propsIsShareScheduleOpen ?? ui.isShareScheduleOpen;
-  const closeShare = () => {
-    propsSetIsShareScheduleOpen?.(false);
-    ui.setShareScheduleOpen(false);
-  };
-
-  const showLoad = propsIsLoadScheduleOpen ?? ui.isLoadScheduleOpen;
-  const closeLoad = () => {
-    propsSetIsLoadScheduleOpen?.(false);
-    ui.setLoadScheduleOpen(false);
-  };
-
-  const activeLoadedSchedule =
-    propsLoadedSchedule !== undefined ? propsLoadedSchedule : ui.loadedSchedule;
-  const closeLoadedSchedule = () => {
-    propsSetLoadedSchedule?.(null);
-    ui.setLoadedSchedule(null);
-  };
-
-  const showWeekly =
-    propsIsWeeklyScheduleModalOpen ?? ui.isWeeklyScheduleModalOpen;
-  const closeWeekly = () => {
-    propsSetIsWeeklyScheduleModalOpen?.(false);
-    ui.setWeeklyScheduleModalOpen(false);
-  };
-
-  const showAddCourse = propsIsAddCourseModalOpen ?? ui.isAddCourseModalOpen;
-  const closeAddCourse = () => {
-    propsSetIsAddCourseModalOpen?.(false);
-    ui.setAddCourseModalOpen(false);
-  };
-
-  const showRecords = propsIsRecordsModalOpen ?? ui.isRecordsModalOpen;
-  const closeRecords = () => {
-    propsSetIsRecordsModalOpen?.(false);
-    ui.setRecordsModalOpen(false);
-  };
-
-  const showCalendar =
-    (propsIsCalendarModalOpen ?? ui.isCalendarModalOpen) ||
-    currentRoute === "calendar";
+  const showCalendar = ui.isCalendarModalOpen || currentRoute === "calendar";
   const closeCalendar = () => {
-    propsSetIsCalendarModalOpen?.(false);
     ui.setCalendarModalOpen(false);
     if (currentRoute === "calendar") {
       navigateTo("plan");
     }
   };
 
-  const showHealth = propsIsSystemHealthModalOpen ?? ui.isSystemHealthModalOpen;
-  const closeHealth = () => {
-    propsSetIsSystemHealthModalOpen?.(false);
-    ui.setSystemHealthModalOpen(false);
-  };
+  const handleApplyRecommendedPlan = (recCourses: Course[]) => {
+    const targetSemester = currentPlanningSemester || SEMESTERS[0] || "";
+    const coursesById = new Map(courses.map((c) => [c.id, c]));
+    let currentSemCredits = Object.entries(plannedCourses)
+      .filter(([, sem]) => sem === targetSemester)
+      .reduce(
+        (sum, [courseId]) => sum + (coursesById.get(courseId)?.credits ?? 3),
+        0,
+      );
 
-  const showAdvisor = propsIsAdvisorModalOpen ?? ui.isAdvisorModalOpen;
-  const closeAdvisor = () => {
-    propsSetIsAdvisorModalOpen?.(false);
-    ui.setAdvisorModalOpen(false);
-  };
+    const { maxCredits } = getStudentCreditLimits({
+      student: currentStudent,
+      semesterName: targetSemester,
+    });
 
-  const showCommandPalette =
-    propsIsCommandPaletteOpen ?? ui.isCommandPaletteOpen;
-  const closeCommandPalette = () => {
-    propsSetIsCommandPaletteOpen?.(false);
-    ui.setCommandPaletteOpen(false);
-  };
+    const nextPlanned = { ...plannedCourses };
+    let addedCount = 0;
 
-  const showComparison = propsIsComparisonOpen ?? ui.isComparisonOpen;
-  const closeComparison = () => {
-    propsSetIsComparisonOpen?.(false);
-    ui.setComparisonOpen(false);
+    for (const course of recCourses) {
+      if (completedCourses.has(course.id)) continue;
+      if (nextPlanned[course.id] === targetSemester) continue;
+      if (!isCourseAvailable(course, completedCourses, courses)) continue;
+      const credits = course.credits ?? 3;
+      if (currentSemCredits + credits > maxCredits) continue;
+      nextPlanned[course.id] = targetSemester;
+      currentSemCredits += credits;
+      addedCount += 1;
+    }
+
+    if (addedCount > 0) {
+      academic.setPlannedCourses(nextPlanned);
+      ui.showToast(
+        `تمت إضافة ${addedCount} مساقات مقترحة إلى خطة ${targetSemester} بنجاح.`,
+      );
+    } else {
+      ui.showToast(
+        `لم تتم إضافة مساقات جديدة؛ إما أنها مخططة/مكتملة مسبقاً أو تجاوزت حد الساعات (${maxCredits} س) في ${targetSemester}.`,
+      );
+    }
   };
 
   return (
     <Suspense fallback={null}>
-      {/* Reset Confirmation Modal */}
-      {showReset && (
+      {ui.showResetConfirm && (
         <ResetConfirmationModal
-          showResetConfirm={showReset}
-          onClose={closeReset}
+          showResetConfirm={ui.showResetConfirm}
+          onClose={() => ui.setShowResetConfirm(false)}
           onConfirm={onConfirmReset}
         />
       )}
 
-      {/* Major Selector Modal */}
-      {showMajor && (
+      {ui.showMajorSelector && (
         <MajorSelectorModal
-          isOpen={showMajor}
-          onClose={closeMajor}
+          isOpen={ui.showMajorSelector}
+          onClose={() => ui.setShowMajorSelector(false)}
           onSelectMajor={onSelectMajor}
           currentMajorId={activeMajorId}
         />
       )}
 
-      {/* Support / Feedback Modal */}
-      {showSupport && (
-        <SupportModal isSupportModalOpen={showSupport} onClose={closeSupport} />
+      {ui.showSupportModal && (
+        <SupportModal
+          isSupportModalOpen={ui.showSupportModal}
+          onClose={() => ui.setShowSupportModal(false)}
+        />
       )}
 
-      {/* Export Plan Modal */}
-      {showExport && (
+      {ui.isExportModalOpen && (
         <ExportModal
-          isExportModalOpen={showExport}
-          onClose={closeExport}
+          isExportModalOpen={ui.isExportModalOpen}
+          onClose={() => ui.setExportModalOpen(false)}
           completedCredits={earnedCredits}
           plannedCourses={plannedCourses}
           completedCourses={completedCourses}
@@ -372,81 +217,78 @@ export const GlobalModalsContainer: React.FC<GlobalModalsContainerProps> = ({
           darkMode={isDarkMode}
           categoryRequirements={categoryRequirements}
           totalDegreeCredits={degreeTotalCredits}
+          activeMajorId={activeMajorId}
         />
       )}
 
-      {/* Share Schedule Modal */}
-      {showShare && (
+      {ui.isShareScheduleOpen && (
         <ShareScheduleModal
-          isOpen={showShare}
-          onClose={closeShare}
-          code={shareCode}
-          loading={isSharing}
-          error={shareError}
+          isOpen={ui.isShareScheduleOpen}
+          onClose={() => ui.setShareScheduleOpen(false)}
+          code={ui.shareCode}
+          loading={ui.isSharing}
+          error={ui.shareError}
           onCreate={onCreateSharedLink}
         />
       )}
 
-      {/* Retrieve / Load Schedule Modal */}
-      {showLoad && (
+      {ui.isLoadScheduleOpen && (
         <LoadScheduleModal
-          isOpen={showLoad}
-          onClose={closeLoad}
-          loading={isLoadScheduleLoading}
-          error={loadScheduleError}
+          isOpen={ui.isLoadScheduleOpen}
+          onClose={() => ui.setLoadScheduleOpen(false)}
+          loading={ui.isLoadScheduleLoading}
+          error={ui.loadScheduleError}
           onLoad={onLoadSharedSchedule}
         />
       )}
 
-      {/* Shared Schedule Preview Modal */}
-      {activeLoadedSchedule && (
+      {ui.loadedSchedule && (
         <SharedSchedulePreviewModal
-          schedule={activeLoadedSchedule.schedule}
-          code={activeLoadedSchedule.code}
-          warning={(activeLoadedSchedule as any).viewCountWarning}
-          onClose={closeLoadedSchedule}
+          schedule={ui.loadedSchedule.schedule}
+          code={ui.loadedSchedule.code}
+          warning={ui.loadedSchedule.viewCountWarning}
+          onClose={() => ui.setLoadedSchedule(null)}
           onApply={() => {
-            if (activeLoadedSchedule) {
+            if (ui.loadedSchedule) {
               onApplySharedSchedule(
-                activeLoadedSchedule.schedule,
-                activeLoadedSchedule.code,
+                ui.loadedSchedule.schedule,
+                ui.loadedSchedule.code,
               );
-              closeLoadedSchedule();
+              ui.setLoadedSchedule(null);
             }
           }}
         />
       )}
 
-      {/* Smart Schedule Solver Modal */}
-      {showWeekly && (
+      {ui.isWeeklyScheduleModalOpen && (
         <WeeklyScheduleModal
-          isOpen={showWeekly}
-          onClose={closeWeekly}
+          isOpen={ui.isWeeklyScheduleModalOpen}
+          onClose={() => ui.setWeeklyScheduleModalOpen(false)}
           plannedCourses={plannedCourses}
           courses={courses}
           weeklySchedule={weeklySchedule}
           setWeeklySchedule={setWeeklySchedule}
           completedCourses={completedCourses}
+          activeMajorId={activeMajorId}
+          totalDegreeCredits={degreeTotalCredits}
         />
       )}
 
-      {/* Add Custom Course Modal */}
-      {showAddCourse && (
+      {ui.isAddCourseModalOpen && (
         <AddCourseModal
-          isOpen={showAddCourse}
-          onClose={closeAddCourse}
+          isOpen={ui.isAddCourseModalOpen}
+          onClose={() => ui.setAddCourseModalOpen(false)}
           onAddCourse={onAddCustomCourse}
         />
       )}
 
-      {/* Student Official Records Modal (Financial & Transcript) */}
-      {showRecords && (
+      {ui.isRecordsModalOpen && (
         <StudentRecordsModal
-          isOpen={showRecords}
-          onClose={closeRecords}
+          isOpen={ui.isRecordsModalOpen}
+          onClose={() => ui.setRecordsModalOpen(false)}
           profile={currentStudent}
           onOpenSyncModal={() => {
-            closeRecords();
+            ui.setRecordsModalOpen(false);
             navigateTo("login");
           }}
           completedCourseIds={completedCourses}
@@ -454,107 +296,101 @@ export const GlobalModalsContainer: React.FC<GlobalModalsContainerProps> = ({
         />
       )}
 
-      {/* PTUK Official Academic Calendar Modal */}
       {showCalendar && (
         <AcademicCalendarModal isOpen={true} onClose={closeCalendar} />
       )}
 
-      {/* System Health & Live Observability Modal */}
-      {showHealth && <SystemHealthModal isOpen={true} onClose={closeHealth} />}
+      {ui.isSystemHealthModalOpen && (
+        <SystemHealthModal
+          isOpen={true}
+          onClose={() => ui.setSystemHealthModalOpen(false)}
+        />
+      )}
 
-      {/* AI Academic Advisor & Critical Path Modal */}
-      {showAdvisor && (
+      {ui.isAdvisorModalOpen && (
         <AcademicAdvisorModal
           isOpen={true}
-          onClose={closeAdvisor}
+          onClose={() => ui.setAdvisorModalOpen(false)}
           courses={courses}
           completedCourses={completedCourses}
           studentGpa={
             typeof currentStudent?.gpa === "number" ? currentStudent.gpa : 75
           }
-          hasAcademicWarning={Boolean(currentStudent?.academicWarning)}
+          hasAcademicWarning={hasStudentAcademicWarning(currentStudent)}
           completedHours={earnedCredits}
-          onApplyRecommendedPlan={(recCourses) => {
-            showAppToast(
-              `تمت مواءمة الخطة الأكاديمية بنجاح (${recCourses.length} مساقات مقترحة).`,
-            );
-          }}
+          onApplyRecommendedPlan={handleApplyRecommendedPlan}
         />
       )}
 
-      {/* Command Palette Modal (Ctrl+K) */}
       <CommandPaletteModal
-        isOpen={showCommandPalette}
-        onClose={closeCommandPalette}
+        isOpen={ui.isCommandPaletteOpen}
+        onClose={() => ui.setCommandPaletteOpen(false)}
         courses={courses}
         completedCourses={completedCourses}
         onNavigate={(route) => {
           navigateTo(route);
-          closeCommandPalette();
+          ui.setCommandPaletteOpen(false);
         }}
         onOpenExport={() => {
-          closeCommandPalette();
-          if (propsSetIsExportModalOpen) propsSetIsExportModalOpen(true);
+          ui.setCommandPaletteOpen(false);
           ui.setExportModalOpen(true);
         }}
         onOpenMajorSelector={() => {
-          closeCommandPalette();
-          if (propsSetShowMajorSelector) propsSetShowMajorSelector(true);
+          ui.setCommandPaletteOpen(false);
           ui.setShowMajorSelector(true);
         }}
         onSelectMajor={(majorId) => {
           onSelectMajor(majorId);
-          closeCommandPalette();
+          ui.setCommandPaletteOpen(false);
         }}
         onOpenComparison={() => {
-          closeCommandPalette();
-          if (propsSetIsComparisonOpen) propsSetIsComparisonOpen(true);
+          ui.setCommandPaletteOpen(false);
           ui.setComparisonOpen(true);
         }}
         onOpenCalendar={() => {
-          closeCommandPalette();
-          if (propsSetIsCalendarModalOpen) propsSetIsCalendarModalOpen(true);
+          ui.setCommandPaletteOpen(false);
           ui.setCalendarModalOpen(true);
         }}
         onOpenSystemHealth={
           isAdmin
             ? () => {
-                closeCommandPalette();
-                if (propsSetIsSystemHealthModalOpen)
-                  propsSetIsSystemHealthModalOpen(true);
+                ui.setCommandPaletteOpen(false);
                 ui.setSystemHealthModalOpen(true);
               }
             : undefined
         }
         onOpenAdvisor={() => {
-          closeCommandPalette();
-          if (propsSetIsAdvisorModalOpen) propsSetIsAdvisorModalOpen(true);
+          ui.setCommandPaletteOpen(false);
           ui.setAdvisorModalOpen(true);
         }}
         onPrintTranscript={() => {
-          closeCommandPalette();
+          ui.setCommandPaletteOpen(false);
           window.print();
         }}
         activeMajorId={activeMajorId}
       />
 
-      {/* Side-by-Side Course Comparison Drawer */}
       <CourseComparisonDrawer
-        isOpen={showComparison}
-        onClose={closeComparison}
+        isOpen={ui.isComparisonOpen}
+        onClose={() => ui.setComparisonOpen(false)}
         courses={courses}
         completedCourses={completedCourses}
         plannedCourses={plannedCourses}
-        onToggleComplete={onToggleComplete ?? academic.toggleCompleteCourse}
-        onPlanCourse={
-          onPlanCourse ?? ((courseId: string) => academic.planCourse(courseId))
-        }
+        onToggleComplete={academic.toggleCompleteCourse}
+        onPlanCourse={(courseId: string) => academic.planCourse(courseId)}
         initialCourseA={
           ui.comparisonCourseId
             ? courses.find((c) => c.id === ui.comparisonCourseId) || null
             : null
         }
       />
+
+      {ui.isThemeStudioOpen && (
+        <ThemeStudioModal
+          isOpen={ui.isThemeStudioOpen}
+          onClose={() => ui.setThemeStudioOpen(false)}
+        />
+      )}
     </Suspense>
   );
 };

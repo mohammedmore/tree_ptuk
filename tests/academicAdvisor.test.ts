@@ -100,7 +100,7 @@ test("academicAdvisor: simulateCourseDelayImpact correctly evaluates academic ri
   assert.equal(impactProg1.isCriticalPath, true);
   assert.equal(impactProg1.academicRiskLevel, "CRITICAL");
   assert.ok(impactProg1.estimatedSemesterDelay >= 1);
-  assert.equal(impactProg1.directlyBlockedCourses[0].id, "15200102");
+  assert.equal(impactProg1.directlyBlockedCourses[0]?.id, "15200102");
   assert.equal(impactProg1.totalDownstreamBlockedCount, 4);
 
   // 2. Leaf elective course with no dependents
@@ -127,7 +127,7 @@ test("academicAdvisor: recommendOptimalUpcomingSemester adheres to PTUK credit l
   assert.equal(normalRec.creditLimit, 19);
   assert.ok(normalRec.totalCredits <= 19);
   // Programming 1 should be prioritized because it unblocks the entire curriculum
-  assert.equal(normalRec.recommendedCourses[0].id, "15200101");
+  assert.equal(normalRec.recommendedCourses[0]?.id, "15200101");
 
   // Academic Warning student: capped at 14 credits
   const warningRec = recommendOptimalUpcomingSemester({
@@ -171,6 +171,19 @@ test("academicAdvisor: simulateGpaForecast accurately forecasts GPA and warning 
   // (61*20 + 3*50 + 3*45) / 26 = (1220 + 150 + 135) / 26 = 1505 / 26 = 57.88
   assert.equal(forecastBad.projectedGpa, 57.88);
   assert.equal(forecastBad.hasAcademicWarning, true);
+
+  // 3. Transfer courses (grade: -1) must NOT contribute quality points or dilute GPA
+  const forecastTransfer = simulateGpaForecast({
+    currentGpa: 74,
+    completedHours: 48,
+    completedCourses: [
+      { credits: 15, grade: 74 },
+      { credits: 33, grade: -1 },
+    ],
+    upcomingCourses: [{ credits: 15, expectedGrade: 80 }],
+  });
+  // (74*15 + 15*80) / (15 + 15) = (1110 + 1200) / 30 = 2310 / 30 = 77.00%
+  assert.equal(forecastTransfer.projectedGpa, 77.0);
 });
 
 test("academicAdvisor: generateGraduationRoadmap generates valid multi-semester plan without prerequisite violations", () => {
@@ -212,6 +225,7 @@ test("academicAdvisor: generateGraduationRoadmap generates valid multi-semester 
 
   // Check first semester priority
   const firstSem = result.semesters[0];
+  assert.ok(firstSem);
   assert.equal(firstSem.semesterLabel, "السنة 1 - الفصل الأول");
   assert.ok(
     firstSem.courses.some((c) => c.id === "15200101"),
@@ -277,4 +291,19 @@ test("academicAdvisor: generateGraduationRoadmapICS generates valid RFC 5545 iCa
   for (const sem of result.semesters) {
     assert.ok(icsData.includes(sem.semesterLabel));
   }
+});
+
+test("academicAdvisor: simulateGpaForecast preserves explicit 0-credit upcoming courses (2.6b)", () => {
+  const forecast = simulateGpaForecast({
+    currentGpa: 80,
+    completedHours: 30,
+    gradedHours: 30,
+    upcomingCourses: [
+      { courseId: "REM", credits: 0, expectedGrade: 50 },
+      { courseId: "C1", credits: 3, expectedGrade: 80 },
+    ],
+  });
+
+  assert.equal(forecast.totalNewHours, 3);
+  assert.equal(forecast.projectedGpa, 80);
 });

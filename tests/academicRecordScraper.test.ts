@@ -12,10 +12,7 @@ test("academicRecordScraper normalizeDigitsAndText standardizes Arabic and Persi
   assert.equal(normalizeDigitsAndText("٢٠٢١١٠١٢٣"), "202110123");
   assert.equal(normalizeDigitsAndText("علامة: ٨٥.٥ %"), "علامة: 85.5 %");
   assert.equal(normalizeDigitsAndText("ساعات: ۳"), "ساعات: 3");
-  assert.equal(
-    normalizeDigitsAndText("السِّجِلّ الأكاديمي"),
-    "السجل الأكاديمي",
-  );
+  assert.equal(normalizeDigitsAndText("السِّجِلّ الأكاديمي"), "السجل الأكاديمي");
 });
 
 test("academicRecordScraper parseSemesterWeight provides strict chronological ordering", () => {
@@ -287,4 +284,127 @@ test("parseExemptionExamRows correctly identifies Arabic and English 1 text in c
     true,
     "Must infer Remedial English when English 1 is exempted",
   );
+});
+
+test("DOM-TRANSCRIPT-1: TranscriptParser overwrites prior failing grade (including 0) with -1 on ungraded passing retake while preserving prior passing grades", async () => {
+  const { TranscriptParser } =
+    await import("../server/services/studentPortalService.js");
+  const parser = new TranscriptParser();
+
+  // 1. Failed numeric grade (35) followed by ungraded passing retake -> -1 and gpa 0
+  const retaken = parser.parseTranscriptTables({
+    semesterTables: [
+      {
+        semesterTitle: "الفصل الأول 2023/2024",
+        rows: [
+          {
+            code: "12140101",
+            name: "برمجة",
+            credits: 3,
+            grade: 35,
+            statusText: "راسب",
+          },
+        ],
+      },
+      {
+        semesterTitle: "الفصل الثاني 2023/2024",
+        rows: [
+          {
+            code: "12140101",
+            name: "برمجة",
+            credits: 3,
+            grade: null,
+            statusText: "ناجح",
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(retaken.courseGrades["12140101"], -1);
+  assert.equal(retaken.passedCourseIds.has("12140101"), true);
+  assert.equal(retaken.failedCourseIds.has("12140101"), false);
+  assert.equal(retaken.gpa, 0);
+
+  // 2. Explicit grade 0 is stored accurately (not dropped as falsy) and overwritten to -1 on ungraded passing retake
+  const zeroOnly = parser.parseTranscriptTables({
+    semesterTables: [
+      {
+        semesterTitle: "الفصل الأول 2023/2024",
+        rows: [
+          {
+            code: "12140102",
+            name: "برمجة 2",
+            credits: 3,
+            grade: 0,
+            statusText: "راسب",
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(zeroOnly.courseGrades["12140102"], 0);
+  assert.equal(zeroOnly.failedCourseIds.has("12140102"), true);
+
+  const zeroRetaken = parser.parseTranscriptTables({
+    semesterTables: [
+      {
+        semesterTitle: "الفصل الأول 2023/2024",
+        rows: [
+          {
+            code: "12140102",
+            name: "برمجة 2",
+            credits: 3,
+            grade: 0,
+            statusText: "راسب",
+          },
+        ],
+      },
+      {
+        semesterTitle: "الفصل الثاني 2023/2024",
+        rows: [
+          {
+            code: "12140102",
+            name: "برمجة 2",
+            credits: 3,
+            grade: null,
+            statusText: "ناجح",
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(zeroRetaken.courseGrades["12140102"], -1);
+  assert.equal(zeroRetaken.passedCourseIds.has("12140102"), true);
+
+  // 3. Prior passing numeric grade (82) is preserved even if later ungraded row appears
+  const preservePass = parser.parseTranscriptTables({
+    semesterTables: [
+      {
+        semesterTitle: "الفصل الأول 2023/2024",
+        rows: [
+          {
+            code: "12140203",
+            name: "تركيب بيانات",
+            credits: 3,
+            grade: 82,
+            statusText: "ناجح",
+          },
+        ],
+      },
+      {
+        semesterTitle: "الفصل الثاني 2023/2024",
+        rows: [
+          {
+            code: "12140203",
+            name: "تركيب بيانات",
+            credits: 3,
+            grade: null,
+            statusText: "محتسب",
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(preservePass.courseGrades["12140203"], 82);
+  assert.equal(preservePass.gpa, 82);
 });

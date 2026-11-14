@@ -102,9 +102,9 @@ test("validatePlanCollisions accurately detects overlapping sections on same day
 
   const diags = validatePlanCollisions(items);
   assert.equal(diags.length, 1);
-  assert.equal(diags[0].code, "TIME_CONFLICT");
-  assert.ok(diags[0].detail.includes("برمجة 1"));
-  assert.ok(diags[0].detail.includes("تفاضل وتكامل 1"));
+  assert.equal(diags[0]?.code, "TIME_CONFLICT");
+  assert.ok(diags[0]?.detail.includes("برمجة 1"));
+  assert.ok(diags[0]?.detail.includes("تفاضل وتكامل 1"));
 });
 
 test("checkPlanPrerequisites catches unfulfilled prerequisites with course names", () => {
@@ -147,8 +147,8 @@ test("checkPlanPrerequisites catches unfulfilled prerequisites with course names
   const diags = checkPlanPrerequisites(items, passed, catalog);
 
   assert.equal(diags.length, 1);
-  assert.equal(diags[0].code, "PREREQ_MISSING");
-  assert.ok(diags[0].detail.includes("برمجة 2"));
+  assert.equal(diags[0]?.code, "PREREQ_MISSING");
+  assert.ok(diags[0]?.detail.includes("برمجة 2"));
 });
 
 test("checkPlanFinancialBalance calculates balance and warns on deficit", () => {
@@ -268,11 +268,11 @@ test("sortRegistrationItemsByPriority orders sensitive bottleneck sections first
 
   const sorted = sortRegistrationItemsByPriority(items);
   // High priority lab should be 1st
-  assert.equal(sorted[0].courseId, "12140102");
+  assert.equal(sorted[0]?.courseId, "12140102");
   // Major course 2nd
-  assert.equal(sorted[1].courseId, "12140101");
+  assert.equal(sorted[1]?.courseId, "12140101");
   // Elective last
-  assert.equal(sorted[2].courseId, "13020001");
+  assert.equal(sorted[2]?.courseId, "13020001");
 });
 
 test("saveRegistrationPlans and loadRegistrationPlans roundtrip accurately", () => {
@@ -290,7 +290,7 @@ test("saveRegistrationPlans and loadRegistrationPlans roundtrip accurately", () 
   const loaded = loadRegistrationPlans(sem);
 
   assert.equal(loaded.A.items.length, 1);
-  assert.equal(loaded.A.items[0].courseId, "12140101");
+  assert.equal(loaded.A.items[0]?.courseId, "12140101");
   assert.equal(loaded.A.totalCredits, 3);
   assert.equal(loaded.A.estimatedTuition, 75);
 });
@@ -358,7 +358,7 @@ test("exportPlansToShareCode and importPlansFromShareCode roundtrip accurately",
   const imported = importPlansFromShareCode(code);
   assert.ok(imported);
   assert.equal(imported.A.items.length, 1);
-  assert.equal(imported.A.items[0].courseId, "12140101");
+  assert.equal(imported.A.items[0]?.courseId, "12140101");
 });
 
 test("movePlanItemPriority swaps item order and sequentially updates priorities", async () => {
@@ -391,15 +391,15 @@ test("movePlanItemPriority swaps item order and sequentially updates priorities"
 
   // Move 102 up
   const movedUp = movePlanItemPriority(items, "102", "up");
-  assert.equal(movedUp[0].courseId, "102");
-  assert.equal(movedUp[0].priority, 1);
-  assert.equal(movedUp[1].courseId, "101");
-  assert.equal(movedUp[1].priority, 2);
+  assert.equal(movedUp[0]?.courseId, "102");
+  assert.equal(movedUp[0]?.priority, 1);
+  assert.equal(movedUp[1]?.courseId, "101");
+  assert.equal(movedUp[1]?.priority, 2);
 
   // Move 102 down
   const movedDown = movePlanItemPriority(movedUp, "102", "down");
-  assert.equal(movedDown[0].courseId, "101");
-  assert.equal(movedDown[1].courseId, "102");
+  assert.equal(movedDown[0]?.courseId, "101");
+  assert.equal(movedDown[1]?.courseId, "102");
 });
 
 test("calculateDetailedTuition accurately computes JOD and ILS totals", async () => {
@@ -476,11 +476,11 @@ test("filterSectionsByMeetingPattern filters 2-day and 3-day schedules accuratel
 
   const twoDays = filterSectionsByMeetingPattern(sections, "2days");
   assert.equal(twoDays.length, 1);
-  assert.equal(twoDays[0].sec, 1);
+  assert.equal(twoDays[0]?.sec, 1);
 
   const threeDays = filterSectionsByMeetingPattern(sections, "3days");
   assert.equal(threeDays.length, 1);
-  assert.equal(threeDays[0].sec, 2);
+  assert.equal(threeDays[0]?.sec, 2);
 });
 
 test("generateRegistrationCalendarICS generates valid RFC 5545 iCalendar data with 15-minute alarms", async () => {
@@ -593,14 +593,14 @@ test("checkPlanCreditLimits enforces PTUK semester credit regulations accurately
   // Normal semester: below minimum 12 credits
   const lowDiags = checkPlanCreditLimits(9, "السنة الثانية - الفصل الأول");
   assert.equal(lowDiags.length, 1);
-  assert.equal(lowDiags[0].type, "warning");
-  assert.ok(lowDiags[0].detail.includes("أقل من الحد الأدنى"));
+  assert.equal(lowDiags[0]?.type, "warning");
+  assert.ok(lowDiags[0]?.detail.includes("أقل من الحد الأدنى"));
 
   // Normal semester: exceeding max 19 credits
   const highDiags = checkPlanCreditLimits(21, "السنة الثانية - الفصل الأول");
   assert.equal(highDiags.length, 1);
-  assert.equal(highDiags[0].type, "error");
-  assert.ok(highDiags[0].detail.includes("يتجاوز الحد الأقصى"));
+  assert.equal(highDiags[0]?.type, "error");
+  assert.ok(highDiags[0]?.detail.includes("يتجاوز الحد الأقصى"));
 
   // Academic warning: capped at 14 credits
   const warningDiags = checkPlanCreditLimits(
@@ -609,14 +609,14 @@ test("checkPlanCreditLimits enforces PTUK semester credit regulations accurately
     { hasAcademicWarning: true },
   );
   assert.equal(warningDiags.length, 1);
-  assert.equal(warningDiags[0].type, "error");
-  assert.ok(warningDiags[0].detail.includes("14"));
+  assert.equal(warningDiags[0]?.type, "error");
+  assert.ok(warningDiags[0]?.detail.includes("14"));
 
   // Summer semester: capped at 10 credits
   const summerDiags = checkPlanCreditLimits(12, "السنة الثانية - الصيفي");
   assert.equal(summerDiags.length, 1);
-  assert.equal(summerDiags[0].type, "error");
-  assert.ok(summerDiags[0].detail.includes("10"));
+  assert.equal(summerDiags[0]?.type, "error");
+  assert.ok(summerDiags[0]?.detail.includes("10"));
 
   // Summer semester: allowed 9 credits
   const summerOk = checkPlanCreditLimits(9, "السنة الثانية - الصيفي");

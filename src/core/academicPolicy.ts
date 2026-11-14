@@ -1,10 +1,11 @@
 import type { StudentSyncProfile } from "../services/studentService";
-import { getOfficialTuitionRate } from "../services/tuitionFeesService";
 import {
-  calculateDetailedTuition,
-  TuitionConfig,
-  TuitionCalculationResult,
-} from "./semesterRegistration";
+  defaultTuitionCalculator,
+  OFFICIAL_FIXED_FEES,
+  TuitionCalculator,
+  type DetailedTuitionCalculationResult,
+  type DetailedTuitionConfig,
+} from "./tuitionCalculator";
 import { extractCohortYear } from "../utils/semesterUtils";
 import { TOTAL_CREDITS } from "../constants";
 import { normalizeArabicText } from "../utils";
@@ -23,6 +24,10 @@ export interface AcademicPolicy {
   canRegisterCapstone(earnedCredits: number): boolean;
 }
 
+function resolveCapstoneForCredits(totalCredits: number): number {
+  return totalCredits <= 80 ? 45 : totalCredits <= 140 ? 90 : 120;
+}
+
 export class DefaultAcademicPolicy implements AcademicPolicy {
   majorId: string;
   totalCredits: number;
@@ -31,26 +36,21 @@ export class DefaultAcademicPolicy implements AcademicPolicy {
   maxSemesterCredits: number;
 
   constructor(config: Partial<AcademicPolicy> = {}) {
-    this.majorId = config.majorId || "cse";
-    this.totalCredits = config.totalCredits || 164;
+    this.majorId = config.majorId ?? "cse";
+    this.totalCredits = config.totalCredits ?? 164;
     this.remedialCourseIds =
-      config.remedialCourseIds || new Set(["15200099", "13010006", "15200098"]);
-    const autoCapstone =
-      this.totalCredits <= 80 ? 45 : this.totalCredits <= 136 ? 90 : 120;
+      config.remedialCourseIds ?? new Set(["15200099", "15200098"]);
+    const autoCapstone = resolveCapstoneForCredits(this.totalCredits);
     this.capstoneCreditThreshold =
-      config.capstoneCreditThreshold || autoCapstone;
-    this.maxSemesterCredits = config.maxSemesterCredits || 19;
+      config.capstoneCreditThreshold ?? autoCapstone;
+    this.maxSemesterCredits = config.maxSemesterCredits ?? 19;
   }
 
   isRemedialCourse(courseId: string, courseName = "", category = ""): boolean {
     const id = String(courseId || "").trim();
     if (this.remedialCourseIds.has(id)) return true;
-    if (category.includes("استدراكي")) return true;
-    if (
-      courseName.includes("استدراكي") ||
-      courseName.includes("مهارات الحاسوب")
-    )
-      return true;
+    if (normalizeArabicText(category).includes("استدراكي")) return true;
+    if (normalizeArabicText(courseName).includes("استدراكي")) return true;
     return false;
   }
 
@@ -63,10 +63,6 @@ export const defaultPolicy = new DefaultAcademicPolicy();
 
 /**
  * Checks if a student is under official academic warning (ملاحظة أكاديمية / إنذار).
- * Evaluates:
- * 1. Official academicWarning status from Edugate portal.
- * 2. Academic standing status text containing "إنذار" or "ملاحظة".
- * 3. Cumulative GPA < 60% (official PTUK warning threshold).
  */
 export function hasStudentAcademicWarning(
   student?: StudentSyncProfile | null,
@@ -78,9 +74,12 @@ export function hasStudentAcademicWarning(
 
     const explicitlyNoWarning = [
       "لا يوجد",
+      "لايوجد",
       "لا توجد",
       "بدون",
       "غير موجود",
+      "غير متوفر",
+      "لا ينطبق",
       "ليس هناك",
       "none",
       "no warning",
@@ -176,7 +175,7 @@ export function getOfficialDegreeTotalCredits(
   const reqs = categoryRequirements || student?.categoryRequirements;
   if (reqs && Object.keys(reqs).length > 0) {
     const sum = Object.entries(reqs).reduce((acc, [cat, val]) => {
-      if (cat.includes("استدراكي")) return acc;
+      if (normalizeArabicText(cat).includes("استدراكي")) return acc;
       return acc + (Number(val) || 0);
     }, 0);
     if (sum >= 60 && sum <= 260) {
@@ -184,52 +183,62 @@ export function getOfficialDegreeTotalCredits(
     }
   }
 
-  const majorName = student?.majorName || "";
-  const degree = (student?.degree || "").toLowerCase();
+  const majorName = normalizeArabicText(student?.majorName || "");
+  const degree = normalizeArabicText(student?.degree || "");
   if (degree.includes("دبلوم") || majorName.includes("دبلوم")) {
     return 72;
   }
-  if (majorName.includes("هندسة") && !majorName.includes("برمجيات")) {
+  if (
+    majorName.includes("هندسه") &&
+    !majorName.includes("برمجيات") &&
+    !majorName.includes("ذكاء") &&
+    !majorName.includes("زراع")
+  ) {
     return 164;
+  }
+  if (degree.includes("بكالوريوس") || majorName.length > 0) {
+    return 132;
   }
 
   return fallbackTotal;
 }
 
 /**
- * Calculates official tuition fees using student's actual major rate + official PTUK fixed registration fee (25 JOD).
+ * Calculates official tuition fees using unified TuitionCalculator (major rate + 26 JOD fixed fees, 5.15 ILS).
  */
 export function calculateOfficialTuition(
   credits: number,
   student?: StudentSyncProfile | null,
-  configOverride?: Partial<TuitionConfig>,
-): TuitionCalculationResult {
-  let rate = 25;
+  configOverride?: Partial<DetailedTuitionConfig>,
+): DetailedTuitionCalculationResult {
+  let rate = defaultTuitionCalculator.getOfficialRate(
+    student?.majorName || "",
+  ).hourlyRateJOD;
+
   try {
     const saved =
       typeof window !== "undefined" && window.localStorage
         ? window.localStorage.getItem("ptuk_hourly_rate")
         : null;
-    if (saved) {
-      rate = Number(saved);
-    } else if (student?.majorName) {
-      rate = getOfficialTuitionRate(student.majorName).hourlyRateJOD;
+    if (saved !== null && saved.trim() !== "") {
+      const parsed = Number(saved);
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        rate = parsed;
+      }
     }
   } catch {
-    if (student?.majorName) {
-      rate = getOfficialTuitionRate(student.majorName).hourlyRateJOD;
-    }
+    // Use major rate fallback
   }
 
-  const finalConfig: Partial<TuitionConfig> = {
+  const finalConfig: Partial<DetailedTuitionConfig> = {
     hourlyRate: rate,
-    fixedFees: 25, // Official PTUK registration fee
+    fixedFees: TuitionCalculator.OFFICIAL_FIXED_TOTAL_JOD,
     currency: "JOD",
-    exchangeRate: 5.2,
+    exchangeRate: OFFICIAL_FIXED_FEES.defaultExchangeRateILS,
     ...configOverride,
   };
 
-  return calculateDetailedTuition(credits, finalConfig);
+  return defaultTuitionCalculator.calculateDetailed(credits, finalConfig);
 }
 
 /**
@@ -238,7 +247,7 @@ export function calculateOfficialTuition(
 export function getCurrentAcademicSemesterCode(): string {
   const now = new Date();
   const calYear = now.getFullYear();
-  const month = now.getMonth() + 1; // 1-12
+  const month = now.getMonth() + 1;
   const termDigit =
     month >= 2 && month <= 5 ? "2" : month >= 6 && month <= 8 ? "3" : "1";
   const academicYear =
@@ -265,23 +274,21 @@ export function getCurrentAcademicYearString(): string {
 export function isSectionOnline(sectionOrItem: any): boolean {
   if (!sectionOrItem) return false;
   if (sectionOrItem.isOnline === true) return true;
-  const timeText = String(
-    sectionOrItem.timeText || sectionOrItem.rawTime || "",
-  ).toLowerCase();
+  const timeText = normalizeArabicText(
+    String(sectionOrItem.timeText || sectionOrItem.rawTime || ""),
+  );
   if (
     timeText.includes("online") ||
     timeText.includes("الكتروني") ||
-    timeText.includes("إلكتروني") ||
     timeText.includes("عن بعد") ||
     timeText.includes("moodle")
   ) {
     return true;
   }
-  const room = String(sectionOrItem.room || "").toLowerCase();
+  const room = normalizeArabicText(String(sectionOrItem.room || ""));
   if (
     room.includes("online") ||
     room.includes("الكتروني") ||
-    room.includes("إلكتروني") ||
     room.includes("5000") ||
     room.includes("10000") ||
     room.includes("moodle")
@@ -289,14 +296,12 @@ export function isSectionOnline(sectionOrItem: any): boolean {
     return true;
   }
   if (Array.isArray(sectionOrItem.blocks) && sectionOrItem.blocks.length > 0) {
-    const allZero = sectionOrItem.blocks.every(
-      (b: any) => (b.start === 0 && b.end === 0) || !b.start,
+    const allZeroAndNoDays = sectionOrItem.blocks.every(
+      (b: any) =>
+        (!b.days || b.days.length === 0) &&
+        ((b.start === 0 && b.end === 0) || !b.start),
     );
-    if (
-      allZero &&
-      (!sectionOrItem.blocks[0]?.days ||
-        sectionOrItem.blocks[0]?.days.length === 0)
-    ) {
+    if (allZeroAndNoDays) {
       return true;
     }
   }

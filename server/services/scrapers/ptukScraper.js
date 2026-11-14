@@ -268,6 +268,7 @@ export function parseDays(value) {
 function parseScheduleBlocks(value) {
   const normalized = value
     .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
     .replace(/[٫：]/g, (separator) => (separator === "٫" ? "." : ":"))
     .replace(/\u00a0/g, " ");
   const lines = normalized
@@ -357,7 +358,7 @@ function addTableRows(rows, coursesByCode) {
       status = "",
       instructor = "",
       building = "",
-      info = "",
+      _info = "",
     ] = values;
     if (!code || !name || !sectionNumber) continue;
 
@@ -394,7 +395,9 @@ function addTableRows(rows, coursesByCode) {
       section.room = room || section.room;
       section.status = status || section.status;
       section.instructor = instructor || section.instructor;
-      section.building = cleanBuilding || section.building;
+      if (cleanBuilding !== "غير محدد" || !section.building) {
+        section.building = cleanBuilding;
+      }
       section.gender = gender || section.gender;
     }
 

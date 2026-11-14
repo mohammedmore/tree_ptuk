@@ -2,6 +2,9 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import dotenv from "dotenv";
+import { existsSync } from "node:fs";
+import { dirname, extname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import coursesRouter from "./routes/courses.js";
 import majorsRouter from "./routes/majors.js";
 import studentRouter from "./routes/student.js";
@@ -9,7 +12,7 @@ import syncRouter from "./routes/sync.js";
 import registrationRouter from "./routes/registration.js";
 import calendarRouter from "./routes/calendar.js";
 import { startScheduler } from "./services/scheduler.js";
-import { getSyncStatus } from "./db.js";
+import * as db from "./db.js";
 import { getSqliteDb, getSqliteMetrics } from "./sqliteDb.js";
 import { edugateCircuitBreaker } from "./utils/circuitBreaker.js";
 import { openApiSpec, renderOpenApiHtml } from "./openapi.js";
@@ -71,7 +74,10 @@ app.use(
         baseUri: ["'self'"],
         formAction: ["'self'"],
         upgradeInsecureRequests:
-          process.env.NODE_ENV === "production" ? [] : null,
+          process.env.NODE_ENV === "production" &&
+          process.env.FORCE_HTTPS === "true"
+            ? []
+            : null,
       },
     },
     crossOriginEmbedderPolicy: false,
@@ -153,6 +159,7 @@ app.use(
       "X-API-Key",
       "X-Idempotency-Key",
       "X-Auth-Token",
+      "X-Requested-With",
     ],
     credentials: true,
   }),
@@ -166,7 +173,6 @@ app.use(responseCompression);
 
 // ─── Body Parsing (strictly capped to 1 MB to prevent memory overflow DoS) ─
 app.use(express.json({ limit: "1mb" }));
-app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 
 // ─── Request Sanitization & Identity Extraction Middleware ───────────────
 app.use(sanitizeQuery);
@@ -220,7 +226,7 @@ app.get("/api/health", (req, res) => {
   if (!isProduction) {
     response.uptimeSeconds = Math.round(process.uptime());
     response.memory = process.memoryUsage();
-    response.sync = getSyncStatus();
+    response.sync = db.getSyncStatus();
   }
 
   return res.json(response);
@@ -302,9 +308,35 @@ app.post("/api/sync-ptuk", (req, res, next) => {
   return syncRouter(req, res, next);
 });
 
+// ─── API 404 Handler (always JSON, never SPA HTML) ────────────────────────
+app.use("/api", (req, res) => {
+  return res.status(404).json({
+    error: "نقطة النهاية المطلوبة غير موجودة.",
+  });
+});
+
+// ─── Conditional Production Static Serving & SPA Fallback ─────────────────
+const __appDir = dirname(fileURLToPath(import.meta.url));
+const distDir = join(__appDir, "..", "dist");
+const distIndexPath = join(distDir, "index.html");
+
+if (existsSync(distIndexPath)) {
+  app.use(express.static(distDir, { index: "index.html" }));
+  app.get("*", (req, res, next) => {
+    if (
+      req.path.startsWith("/api") ||
+      req.path === "/metrics" ||
+      extname(req.path) !== ""
+    ) {
+      return next();
+    }
+    return res.sendFile(distIndexPath);
+  });
+}
+
 // ─── Centralized Error Handler ────────────────────────────────────────────
 // Never leak internal error details or stack traces in production
-app.use((err, req, res, next) => {
+app.use((err, req, res, _next) => {
   console.error("❌ Unhandled server error:", err.message || err);
   const isProduction = process.env.NODE_ENV === "production";
   const status = err.status || 500;
@@ -345,13 +377,17 @@ export function validateProductionSecurityEnvironment({
   return errors.length === 0;
 }
 
-export function startServer(port = process.env.PORT || 3001) {
+export async function startServer(port = process.env.PORT || 3001) {
   const isSecure = validateProductionSecurityEnvironment();
   if (process.env.NODE_ENV === "production" && !isSecure) {
     console.error(
       "🛑 Server start aborted due to production security violations.",
     );
     process.exit(1);
+  }
+
+  if (typeof db.initDatabaseStore === "function") {
+    await db.initDatabaseStore();
   }
 
   const server = app.listen(port, () => {

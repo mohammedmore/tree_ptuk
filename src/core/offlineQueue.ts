@@ -13,12 +13,27 @@ export interface QueuedMutation {
 }
 
 const QUEUE_STORAGE_KEY = "ptuk_offline_mutation_queue_v1";
+let activeDrainPromise: Promise<number> | null = null;
+
+function isValidQueuedMutation(item: unknown): item is QueuedMutation {
+  return (
+    typeof item === "object" &&
+    item !== null &&
+    !Array.isArray(item) &&
+    typeof (item as QueuedMutation).id === "string" &&
+    typeof (item as QueuedMutation).type === "string" &&
+    typeof (item as QueuedMutation).retryCount === "number"
+  );
+}
 
 export function getOfflineQueue(): QueuedMutation[] {
   if (typeof window === "undefined" || !window.localStorage) return [];
   try {
     const raw = window.localStorage.getItem(QUEUE_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(isValidQueuedMutation);
   } catch {
     return [];
   }
@@ -49,30 +64,52 @@ export function enqueueMutation(
   saveOfflineQueue(queue);
 }
 
-export async function drainOfflineQueue(
+async function runDrain(
   handler: (item: QueuedMutation) => Promise<boolean>,
 ): Promise<number> {
-  const queue = getOfflineQueue();
-  if (queue.length === 0) return 0;
+  const snapshot = getOfflineQueue();
+  if (snapshot.length === 0) return 0;
 
+  const snapshotIds = new Set(snapshot.map((i) => i.id));
   const remaining: QueuedMutation[] = [];
   let successful = 0;
 
-  for (const item of queue) {
+  for (const item of snapshot) {
     try {
       const ok = await handler(item);
       if (ok) {
         successful++;
       } else {
-        item.retryCount++;
-        if (item.retryCount < 5) remaining.push(item);
+        const nextRetry = item.retryCount + 1;
+        if (nextRetry < 5) {
+          remaining.push({ ...item, retryCount: nextRetry });
+        }
       }
     } catch {
-      item.retryCount++;
-      if (item.retryCount < 5) remaining.push(item);
+      const nextRetry = item.retryCount + 1;
+      if (nextRetry < 5) {
+        remaining.push({ ...item, retryCount: nextRetry });
+      }
     }
   }
 
-  saveOfflineQueue(remaining);
+  // Merge any concurrent mutations enqueued while handler awaited
+  const latestQueue = getOfflineQueue();
+  const concurrentAdditions = latestQueue.filter(
+    (item) => !snapshotIds.has(item.id),
+  );
+  saveOfflineQueue([...remaining, ...concurrentAdditions]);
   return successful;
+}
+
+export async function drainOfflineQueue(
+  handler: (item: QueuedMutation) => Promise<boolean>,
+): Promise<number> {
+  if (activeDrainPromise) {
+    return activeDrainPromise;
+  }
+  activeDrainPromise = runDrain(handler).finally(() => {
+    activeDrainPromise = null;
+  });
+  return activeDrainPromise;
 }

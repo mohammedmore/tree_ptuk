@@ -15,6 +15,7 @@ const CATEGORIES = [
   "متطلب كلية إجباري",
   "متطلب تخصص إجباري",
   "متطلب تخصص اختياري",
+  "متطلب تخصص فرعي",
   "متطلب استدراكي إجباري",
 ] as const;
 
@@ -52,9 +53,7 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
       return;
     }
     if (id.length > 32 || name.length > 120) {
-      setValidationError(
-        "رقم المادة يجب ألا يتجاوز 32 حرفاً واسمها 120 حرفاً.",
-      );
+      setValidationError("رقم المادة يجب ألا يتجاوز 32 حرفاً واسمها 120 حرفاً.");
       return;
     }
     if (!Number.isInteger(credits) || credits < 0 || credits > 10) {
@@ -80,8 +79,13 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
   };
 
   return (
-    <BaseModal isOpen={isOpen} onClose={onClose} title="إضافة مادة جديدة مخصصة">
-      <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+    <BaseModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="إضافة مادة جديدة مخصصة"
+      dir="rtl"
+    >
+      <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-6" noValidate>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* ID */}
           <div className="space-y-2">
@@ -165,7 +169,7 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
                 type="number"
                 id="custom-course-credits"
                 required
-                min={1}
+                min={0}
                 max={10}
                 value={courseData.credits}
                 onChange={(e) => {

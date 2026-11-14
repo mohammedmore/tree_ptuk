@@ -11,7 +11,7 @@ export type AppRoute =
   | "login";
 
 function parseHash(hash: string): AppRoute {
-  const clean = hash.replace(/^#\/?/, "").split("?")[0].trim();
+  const clean = (hash.replace(/^#\/?/, "").split("?")[0] ?? "").trim();
   switch (clean) {
     case "courses":
       return "courses";

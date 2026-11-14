@@ -43,11 +43,25 @@ export const PRESET_SCENARIOS: PlanScenario[] = [
   },
 ];
 
+function cloneScenario(s: PlanScenario): PlanScenario {
+  return {
+    ...s,
+    plannedCourses: { ...s.plannedCourses },
+    selectedElectives: s.selectedElectives
+      ? { ...s.selectedElectives }
+      : undefined,
+  };
+}
+
+function clonePresetScenarios(): PlanScenario[] {
+  return PRESET_SCENARIOS.map(cloneScenario);
+}
+
 /**
  * Validates and migrates raw scenarios to ensure data integrity
  */
 export function sanitizeScenarios(scenarios: unknown[]): PlanScenario[] {
-  if (!Array.isArray(scenarios)) return PRESET_SCENARIOS;
+  if (!Array.isArray(scenarios)) return clonePresetScenarios();
 
   const valid: PlanScenario[] = [];
   const now = new Date().toISOString();
@@ -101,12 +115,12 @@ export function sanitizeScenarios(scenarios: unknown[]): PlanScenario[] {
     });
   }
 
-  return valid.length > 0 ? valid : PRESET_SCENARIOS;
+  return valid.length > 0 ? valid : clonePresetScenarios();
 }
 
 export function getStoredScenarios(): PlanScenario[] {
   if (typeof window === "undefined" || !window.localStorage) {
-    return PRESET_SCENARIOS;
+    return clonePresetScenarios();
   }
 
   try {
@@ -131,7 +145,7 @@ export function getStoredScenarios(): PlanScenario[] {
     // fallback
   }
 
-  return PRESET_SCENARIOS;
+  return clonePresetScenarios();
 }
 
 function safeSetItem(key: string, value: string): boolean {
@@ -168,7 +182,7 @@ export function saveScenario(
   }
 
   const name = nameOrScenario as string;
-  const id = `scenario-${Date.now()}`;
+  const id = `scenario-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const now = new Date().toISOString();
 
   const newScenario: PlanScenario = {
@@ -193,8 +207,10 @@ export function saveScenario(
       (a, b) =>
         new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime(),
     );
-    const toRemoveId = customScenarios[0].id;
-    next = next.filter((s) => s.id !== toRemoveId);
+    const oldest = customScenarios[0];
+    if (oldest) {
+      next = next.filter((s) => s.id !== oldest.id);
+    }
   }
 
   safeSetItem(STORAGE_SCENARIOS_KEY, JSON.stringify(next));
@@ -210,16 +226,17 @@ export function updateScenario(
 ): void {
   const current = getStoredScenarios();
   const index = current.findIndex((s) => s.id === id);
-  if (index === -1) return;
+  const existing = current[index];
+  if (index === -1 || !existing) return;
 
   current[index] = {
-    ...current[index],
+    ...existing,
     version: 2,
     updatedAt: new Date().toISOString(),
     plannedCourses: { ...plannedCourses },
     selectedElectives: selectedElectives
       ? { ...selectedElectives }
-      : current[index].selectedElectives,
+      : existing.selectedElectives,
   };
 
   safeSetItem(STORAGE_SCENARIOS_KEY, JSON.stringify(current));
@@ -253,27 +270,27 @@ export function renameScenario(id: string, newName: string): boolean {
 export function deleteScenario(id: string): PlanScenario[] {
   const current = getStoredScenarios();
   const next = current.filter((s) => s.id !== id);
-  const finalScenarios = next.length > 0 ? next : PRESET_SCENARIOS;
+  const finalScenarios = next.length > 0 ? next : clonePresetScenarios();
 
   safeSetItem(STORAGE_SCENARIOS_KEY, JSON.stringify(finalScenarios));
   const activeId = getActiveScenarioId();
-  if (activeId === id) {
+  if (activeId === id && finalScenarios[0]) {
     safeSetItem(STORAGE_ACTIVE_SCENARIO_KEY, finalScenarios[0].id);
   }
   return finalScenarios;
 }
 
 export function getActiveScenarioId(): string {
+  const defaultId = PRESET_SCENARIOS[0]?.id ?? "";
   if (typeof window === "undefined" || !window.localStorage) {
-    return PRESET_SCENARIOS[0].id;
+    return defaultId;
   }
   try {
     return (
-      window.localStorage.getItem(STORAGE_ACTIVE_SCENARIO_KEY) ||
-      PRESET_SCENARIOS[0].id
+      window.localStorage.getItem(STORAGE_ACTIVE_SCENARIO_KEY) || defaultId
     );
   } catch {
-    return PRESET_SCENARIOS[0].id;
+    return defaultId;
   }
 }
 
@@ -327,16 +344,55 @@ export function importScenarioFromShareCode(code: string): PlanScenario | null {
       }
     }
     const data = JSON.parse(decodedJson);
-    if (!data || !data.p || typeof data.p !== "object") return null;
+    if (
+      !data ||
+      !data.p ||
+      typeof data.p !== "object" ||
+      Array.isArray(data.p)
+    ) {
+      return null;
+    }
+
+    const sanitizedPlanned: Record<string, string> = {};
+    for (const [k, v] of Object.entries(data.p)) {
+      if (
+        typeof k === "string" &&
+        typeof v === "string" &&
+        k.trim() &&
+        v.trim()
+      ) {
+        sanitizedPlanned[k.trim()] = v.trim();
+      }
+    }
+
+    const sanitizedElectives: Record<string, string> = {};
+    if (data.e && typeof data.e === "object" && !Array.isArray(data.e)) {
+      for (const [k, v] of Object.entries(data.e)) {
+        if (
+          typeof k === "string" &&
+          typeof v === "string" &&
+          k.trim() &&
+          v.trim()
+        ) {
+          sanitizedElectives[k.trim()] = v.trim();
+        }
+      }
+    }
 
     return {
-      id: `imported-${Date.now()}`,
-      name: data.n ? `${data.n} (مستورد)` : "خطة مستوردة",
+      id: `imported-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name:
+        typeof data.n === "string" && data.n.trim()
+          ? `${data.n.trim()} (مستورد)`
+          : "خطة مستوردة",
       version: 2,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      plannedCourses: data.p || {},
-      selectedElectives: data.e || undefined,
+      plannedCourses: sanitizedPlanned,
+      selectedElectives:
+        Object.keys(sanitizedElectives).length > 0
+          ? sanitizedElectives
+          : undefined,
     };
   } catch {
     return null;

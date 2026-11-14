@@ -1,5 +1,6 @@
 import type { Course } from "../data";
 import { getStudentCreditLimits } from "./academicPolicy";
+import { isPrerequisiteSatisfied } from "./courseProgress";
 
 export interface CourseBottleneckAnalysis {
   courseId: string;
@@ -57,6 +58,14 @@ export interface SemesterRecommendationResult {
 export interface GpaForecastOptions {
   currentGpa: number;
   completedHours: number;
+  gradedHours?: number;
+  completedCourses?: Array<{
+    courseId?: string;
+    courseName?: string;
+    credits: number;
+    grade?: number;
+    [key: string]: any;
+  }>;
   upcomingCourses: Array<{
     courseId?: string;
     courseName?: string;
@@ -91,10 +100,15 @@ export function calculateCurriculumCriticalPath(
   courses.forEach((c) => dependentMap.set(c.id, []));
 
   courses.forEach((c) => {
-    (c.prerequisites || []).forEach((prereqId) => {
-      const cleanPrereq = String(prereqId).trim();
-      if (dependentMap.has(cleanPrereq)) {
-        dependentMap.get(cleanPrereq)!.push(c.id);
+    (c.prerequisites || []).forEach((prereqRule) => {
+      const prereqIds = String(prereqRule)
+        .split(/[/|]|\s+OR\s+/i)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      for (const cleanPrereq of prereqIds) {
+        if (dependentMap.has(cleanPrereq)) {
+          dependentMap.get(cleanPrereq)!.push(c.id);
+        }
       }
     });
   });
@@ -154,9 +168,9 @@ export function calculateCurriculumCriticalPath(
     const allDownstream = getAllDownstream(c.id);
     const chainDepth = getChainDepth(c.id);
 
-    // Unmet prerequisites check
+    // Unmet prerequisites check (supports OR prerequisites)
     const unmet = (c.prerequisites || []).filter(
-      (p) => !completedCourses.has(String(p).trim()),
+      (p) => !isPrerequisiteSatisfied(String(p), completedCourses),
     );
     const isEligible = unmet.length === 0;
 
@@ -295,7 +309,7 @@ export function simulateCourseDelayImpact(
 export function recommendOptimalUpcomingSemester({
   courses,
   completedCourses,
-  plannedCourses = {},
+  plannedCourses: _plannedCourses = {},
   currentGpa = 75,
   academicWarning = false,
   isGraduatingSemester = false,
@@ -337,7 +351,11 @@ export function recommendOptimalUpcomingSemester({
     });
 
   for (const candidate of eligibleCandidates) {
-    const credits = candidate.credits || 3;
+    const credits =
+      typeof candidate.credits === "number" &&
+      Number.isFinite(candidate.credits)
+        ? Math.max(0, candidate.credits)
+        : 3;
     if (accumulatedCredits + credits <= maxAllowed) {
       selected.push(candidate);
       accumulatedCredits += credits;
@@ -352,8 +370,7 @@ export function recommendOptimalUpcomingSemester({
         candidate.category.includes("إجباري") ||
         candidate.category.includes("تخصص")
       ) {
-        reasons[candidate.id] =
-          `متطلب تخصص إجباري مستوفٍ لجميع الشروط المسبقة.`;
+        reasons[candidate.id] = `متطلب تخصص إجباري مستوفٍ لجميع الشروط المسبقة.`;
       } else {
         reasons[candidate.id] =
           `متطلب كلية / جامعة لإكمال نصاب الساعات المسموح به.`;
@@ -387,25 +404,59 @@ export function recommendOptimalUpcomingSemester({
 export function simulateGpaForecast({
   currentGpa,
   completedHours,
+  gradedHours,
+  completedCourses,
   upcomingCourses,
 }: GpaForecastOptions): GpaForecastResult {
-  const safeHours = Math.max(0, completedHours);
-  const currentTotalPoints = currentGpa * safeHours;
+  let effectiveGradedHours: number;
+
+  if (
+    typeof gradedHours === "number" &&
+    !isNaN(gradedHours) &&
+    gradedHours >= 0
+  ) {
+    effectiveGradedHours = gradedHours;
+  } else if (Array.isArray(completedCourses)) {
+    // Quality points and graded credit hours are calculated strictly from courses where grade > 0.
+    // Accredited transfer credits (grade: -1) must NOT contribute quality points or dilute GPA sensitivity.
+    const gradedList = completedCourses.filter(
+      (c) => typeof c.grade === "number" && c.grade > 0,
+    );
+    effectiveGradedHours = gradedList.reduce(
+      (sum, c) => sum + Math.max(0, c.credits || 0),
+      0,
+    );
+  } else {
+    effectiveGradedHours = Math.max(0, completedHours);
+  }
+
+  // Safe fallback: if 0 local graded credits exist (e.g. transfer student with no local grades yet),
+  // currentTotalPoints is 0, avoiding NaN or dilution.
+  const currentTotalPoints =
+    effectiveGradedHours > 0 ? currentGpa * effectiveGradedHours : 0;
 
   let newHours = 0;
   let newPoints = 0;
 
   for (const course of upcomingCourses) {
-    const cred = Math.max(1, course.credits || 3);
+    const cred =
+      typeof course.credits === "number" &&
+      Number.isFinite(course.credits) &&
+      course.credits >= 0
+        ? course.credits
+        : 3;
+    if (cred <= 0) continue;
     const grade = Math.min(100, Math.max(0, course.expectedGrade));
     newHours += cred;
     newPoints += cred * grade;
   }
 
-  const totalHours = safeHours + newHours;
+  const totalGradedHours = effectiveGradedHours + newHours;
   const projectedGpa =
-    totalHours > 0
-      ? Math.round(((currentTotalPoints + newPoints) / totalHours) * 100) / 100
+    totalGradedHours > 0
+      ? Math.round(
+          ((currentTotalPoints + newPoints) / totalGradedHours) * 100,
+        ) / 100
       : currentGpa;
 
   const gpaDifference = Math.round((projectedGpa - currentGpa) * 100) / 100;
@@ -483,17 +534,21 @@ export function generateGraduationRoadmap({
   const courseMap = new Map<string, Course>();
   courses.forEach((c) => courseMap.set(c.id, c));
 
+  const safeCourseCredits = (c: Course): number =>
+    typeof c.credits === "number" && Number.isFinite(c.credits)
+      ? Math.max(0, c.credits)
+      : 3;
+
   const totalCurriculumCredits = courses.reduce(
-    (sum, c) => sum + Math.max(1, c.credits || 3),
+    (sum, c) => sum + safeCourseCredits(c),
     0,
   );
 
   let accumulatedCredits = courses
     .filter((c) => completedSet.has(c.id))
-    .reduce((sum, c) => sum + Math.max(1, c.credits || 3), 0);
+    .reduce((sum, c) => sum + safeCourseCredits(c), 0);
 
   const scheduledSet = new Set<string>(completedSet);
-  const remainingCourses = courses.filter((c) => !completedSet.has(c.id));
   const remainingCredits = totalCurriculumCredits - accumulatedCredits;
 
   const criticalPathReport = calculateCurriculumCriticalPath(
@@ -511,7 +566,10 @@ export function generateGraduationRoadmap({
 
   let semesterIndex = 0;
 
-  while (scheduledSet.size < courses.length && semesterIndex < maxSemesters) {
+  while (
+    courses.some((c) => !scheduledSet.has(c.id)) &&
+    semesterIndex < maxSemesters
+  ) {
     const yearNumber = Math.floor(semesterIndex / termsPerYear) + 1;
     const termIndexInYear = semesterIndex % termsPerYear;
 
@@ -536,7 +594,7 @@ export function generateGraduationRoadmap({
     const isSummerTerm = termType === "summer";
     const remainingUnscheduledCredits = courses
       .filter((c) => !scheduledSet.has(c.id))
-      .reduce((sum, c) => sum + Math.max(1, c.credits || 3), 0);
+      .reduce((sum, c) => sum + safeCourseCredits(c), 0);
 
     // Determine max credits based on official PTUK regulations
     let semMaxCredits = 18;
@@ -554,10 +612,10 @@ export function generateGraduationRoadmap({
     const eligibleCandidates = courses.filter((c) => {
       if (scheduledSet.has(c.id)) return false;
 
-      // Prerequisites check
+      // Prerequisites check (supports OR prerequisites)
       const prereqs = c.prerequisites || [];
       const prereqsFulfilled = prereqs.every((pId) =>
-        scheduledSet.has(String(pId).trim()),
+        isPrerequisiteSatisfied(String(pId), scheduledSet),
       );
       if (!prereqsFulfilled) return false;
 
@@ -589,14 +647,14 @@ export function generateGraduationRoadmap({
       const isMajorB = (b.category || "").includes("إجباري تخصص") ? 1 : 0;
       if (isMajorA !== isMajorB) return isMajorB - isMajorA;
 
-      return (b.credits || 3) - (a.credits || 3);
+      return safeCourseCredits(b) - safeCourseCredits(a);
     });
 
     const chosenCourses: Course[] = [];
     let termCredits = 0;
 
     for (const candidate of eligibleCandidates) {
-      const cCredits = Math.max(1, candidate.credits || 3);
+      const cCredits = safeCourseCredits(candidate);
       if (termCredits + cCredits <= semMaxCredits) {
         chosenCourses.push(candidate);
         termCredits += cCredits;
@@ -611,7 +669,7 @@ export function generateGraduationRoadmap({
     // Register chosen courses into scheduledSet and update accumulated credits for NEXT semester
     chosenCourses.forEach((c) => {
       scheduledSet.add(c.id);
-      accumulatedCredits += Math.max(1, c.credits || 3);
+      accumulatedCredits += safeCourseCredits(c);
     });
 
     semesters.push({
@@ -634,7 +692,7 @@ export function generateGraduationRoadmap({
     totalCurriculumCredits,
     completedCredits: courses
       .filter((c) => completedSet.has(c.id))
-      .reduce((sum, c) => sum + Math.max(1, c.credits || 3), 0),
+      .reduce((sum, c) => sum + safeCourseCredits(c), 0),
     remainingCredits,
     estimatedGraduationSemesters: semesters.length,
     semesters,
@@ -726,8 +784,8 @@ export function generateGraduationRoadmapICS(
   });
 
   // Final Graduation Ceremony Milestone Event
-  if (roadmap.semesters.length > 0 && roadmap.isFullyResolved) {
-    const lastSem = roadmap.semesters[roadmap.semesters.length - 1];
+  const lastSem = roadmap.semesters[roadmap.semesters.length - 1];
+  if (lastSem && roadmap.isFullyResolved) {
     let gradYear = baseYear + (lastSem.yearNumber - 1);
     let gradMonth = 6;
     let gradDay = 25;

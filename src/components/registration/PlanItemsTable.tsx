@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import {
   BookOpen,
   Plus,
@@ -7,7 +7,6 @@ import {
   ArrowDown,
   CheckCheck,
   Radio,
-  ArrowLeftRight,
   Trash2,
 } from "lucide-react";
 import type { Course, ScheduleEntry } from "../../data";
@@ -38,7 +37,28 @@ export interface PlanItemsTableProps {
   onOpenAddModal: () => void;
   onImportWeeklySchedule: () => void;
   onAddWatchedSection: (courseId: string, section: string) => void;
-  onOpenSafeSwap: (courseId: string) => void;
+  onOpenSafeSwap?: (courseId: string) => void;
+}
+
+function formatSectionOptionAvailability(sec: {
+  registered?: number | null;
+  capacity?: number | null;
+}): string {
+  const isFull = isSectionClosed(
+    sec.registered ?? undefined,
+    sec.capacity ?? undefined,
+  );
+  if (isFull) return "مغلقة (ممتلئة)";
+  if (
+    typeof sec.capacity === "number" &&
+    Number.isFinite(sec.capacity) &&
+    typeof sec.registered === "number" &&
+    Number.isFinite(sec.registered)
+  ) {
+    const avail = Math.max(0, sec.capacity - sec.registered);
+    return `${avail} مقعد شاغر`;
+  }
+  return "متاحة";
 }
 
 export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
@@ -46,7 +66,6 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
   activeTab,
   courseMap,
   enrolledCoursesMap,
-  seatWatchList,
   currentWeeklySchedule,
   onMovePriority,
   onUpdateSection,
@@ -55,43 +74,45 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
   onOpenAddModal,
   onImportWeeklySchedule,
   onAddWatchedSection,
-  onOpenSafeSwap,
 }) => {
+  const tableInstanceId = useId();
+
   if (items.length === 0) {
     return (
       <div className="py-16 text-center space-y-4 px-4 border-2 border-dashed border-[var(--line-control)] rounded-3xl bg-[var(--surface)]/50">
-        <div className="w-14 h-14 rounded-3xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center mx-auto">
-          <BookOpen size={28} />
+        <div className="w-14 h-14 rounded-3xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 flex items-center justify-center mx-auto">
+          <BookOpen size={28} aria-hidden="true" />
         </div>
         <div className="space-y-1.5 max-w-md mx-auto">
           <h3 className="font-bold text-base text-[var(--text)]">
             هذه الخطة فارغة حالياً
           </h3>
-          <p className="text-xs text-[var(--text-3)] leading-relaxed">
+          <p className="text-xs text-[var(--text-2)] leading-relaxed">
             يمكنك استيراد مواد جدولك الأسبوعي بضغطة زر، أو إضافة مساقات وشعب
             مخصصة يدوياً لتجهيزها للإرسال الفوري عند فتح التسجيل.
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-          <button
-            type="button"
-            onClick={onOpenAddModal}
-            className="px-4 py-2 rounded-2xl text-xs font-bold bg-[var(--accent)] text-white shadow-sm hover:opacity-90 transition-all cursor-pointer flex items-center gap-1.5"
-          >
-            <Plus size={14} />
-            <span>إضافة مادة</span>
-          </button>
           {activeTab === "A" &&
-            Object.keys(currentWeeklySchedule).length > 0 && (
-              <button
-                type="button"
-                onClick={onImportWeeklySchedule}
-                className="px-4 py-2 rounded-2xl text-xs font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/20 transition-all cursor-pointer flex items-center gap-1.5"
-              >
-                <Calendar size={14} />
-                <span>استيراد جدولك الأسبوعي الحالي</span>
-              </button>
-            )}
+          Object.keys(currentWeeklySchedule).length > 0 ? (
+            <button
+              type="button"
+              onClick={onImportWeeklySchedule}
+              className="px-4 py-2.5 rounded-2xl text-xs font-bold bg-[var(--accent)] text-[var(--text-on-accent)] hover:opacity-90 transition-all cursor-pointer flex items-center gap-1.5"
+            >
+              <Calendar size={14} aria-hidden="true" />
+              <span>استيراد جدول الفصل الحالي</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenAddModal}
+              className="px-4 py-2.5 rounded-2xl text-xs font-bold bg-[var(--accent)] text-[var(--text-on-accent)] hover:opacity-90 transition-all cursor-pointer flex items-center gap-1.5"
+            >
+              <Plus size={14} aria-hidden="true" />
+              <span>إضافة مساق إلى الخطة</span>
+            </button>
+          )}
         </div>
       </div>
     );
@@ -99,24 +120,31 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between text-xs text-[var(--text-3)] px-1">
+      <div className="flex items-center justify-between text-xs text-[var(--text-2)] px-1">
         <span>المساقات المجهزة في هذه الخطة ({items.length})</span>
         <span>الأولوية تُحسب تلقائياً (المختبرات والشعب الحرجة أولاً)</span>
       </div>
 
-      <div className="divide-y divide-[var(--line)] border border-[var(--line)] rounded-3xl overflow-hidden bg-[var(--surface)] shadow-2xs">
+      <div className="divide-y divide-[var(--line)] border border-[var(--line)] rounded-3xl overflow-hidden bg-[var(--surface)]">
         {sortRegistrationItemsByPriority(items).map((item, idx) => {
           const catalogCourse = courseMap.get(item.courseId);
           const availableSections = catalogCourse?.sections || [];
           const secObj = availableSections.find(
             (s) => String(s.sec).trim() === String(item.section).trim(),
           );
-          const secSat = calculateSectionSaturation(
-            secObj?.registered,
-            secObj?.capacity,
-          );
+          const hasKnownCapacity =
+            typeof secObj?.capacity === "number" &&
+            Number.isFinite(secObj.capacity) &&
+            typeof secObj?.registered === "number" &&
+            Number.isFinite(secObj.registered);
+          const secSat = hasKnownCapacity
+            ? calculateSectionSaturation(secObj.registered, secObj.capacity)
+            : null;
           const isEnrolledInPortal = enrolledCoursesMap.has(item.courseId);
           const enrolledSec = enrolledCoursesMap.get(item.courseId)?.sec;
+
+          const primarySectionInputId = `${tableInstanceId}-sec-${item.courseId}`;
+          const reserveSectionInputId = `${tableInstanceId}-res-${item.courseId}`;
 
           return (
             <div
@@ -130,19 +158,21 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
                     type="button"
                     disabled={idx === 0}
                     onClick={() => onMovePriority(item.courseId, "up")}
+                    aria-label={`تقديم أولوية ${item.courseName}`}
                     title="تقديم أولوية الإرسال"
-                    className="p-1 rounded-md text-[var(--text-3)] hover:text-[var(--text)] hover:bg-[var(--sunken)] disabled:opacity-20 disabled:cursor-not-allowed cursor-pointer"
+                    className="p-1 rounded-md text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)] disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
                   >
-                    <ArrowUp size={13} />
+                    <ArrowUp size={13} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     disabled={idx === items.length - 1}
                     onClick={() => onMovePriority(item.courseId, "down")}
+                    aria-label={`تأخير أولوية ${item.courseName}`}
                     title="تأخير أولوية الإرسال"
-                    className="p-1 rounded-md text-[var(--text-3)] hover:text-[var(--text)] hover:bg-[var(--sunken)] disabled:opacity-20 disabled:cursor-not-allowed cursor-pointer"
+                    className="p-1 rounded-md text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)] disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
                   >
-                    <ArrowDown size={13} />
+                    <ArrowDown size={13} aria-hidden="true" />
                   </button>
                 </div>
 
@@ -151,7 +181,7 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
                     <span className="font-bold text-sm sm:text-base text-[var(--text)]">
                       {item.courseName}
                     </span>
-                    <span className="font-mono text-xs text-[var(--text-3)]">
+                    <span className="font-mono text-xs text-[var(--text-2)]">
                       ({item.courseId})
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">
@@ -162,16 +192,15 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
                         أولوية أولى (إرسال فوري)
                       </span>
                     )}
-                    {/* Enrolled in Portal Badge */}
                     {isEnrolledInPortal && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-                        <CheckCheck size={12} />
+                        <CheckCheck size={12} aria-hidden="true" />
                         <span>مسجل فعلياً بالبوابة (شعبة {enrolledSec})</span>
                       </span>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-3)]">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-2)]">
                     <span>المدرس: {item.instructor || "غير محدد"}</span>
                     <span>•</span>
                     <span>الموعد: {item.timeText || "حسب جدول الشعبة"}</span>
@@ -184,7 +213,9 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
                   </div>
 
                   {/* Section Saturation Indicator */}
-                  {secObj && (
+                  {secSat &&
+                  Number.isFinite(secSat.registered) &&
+                  Number.isFinite(secSat.capacity) ? (
                     <div className="flex items-center gap-2 pt-0.5">
                       <span
                         className={cn(
@@ -192,7 +223,7 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
                           secSat.status === "full"
                             ? "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25"
                             : secSat.status === "critical"
-                              ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
+                              ? "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25"
                               : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
                         )}
                       >
@@ -204,45 +235,42 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
                           className={cn(
                             "h-full rounded-full transition-all",
                             secSat.status === "full"
-                              ? "bg-rose-500"
+                              ? "bg-rose-600"
                               : secSat.status === "critical"
-                                ? "bg-amber-500"
-                                : "bg-emerald-500",
+                                ? "bg-amber-600"
+                                : "bg-emerald-600",
                           )}
                           style={{ width: `${secSat.percent}%` }}
                         />
                       </div>
-                      {secSat.status === "full" &&
-                        !seatWatchList.some(
-                          (w) =>
-                            w.courseId === item.courseId &&
-                            String(w.section) === String(item.section),
-                        ) && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onAddWatchedSection(item.courseId, item.section)
-                            }
-                            className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500 hover:text-white transition-all cursor-pointer flex items-center gap-1"
-                            title="الشعبة مغلقة - اضغط لمراقبتها وتنبيهك عند شغر مقعد فوراً"
-                          >
-                            <Radio size={10} />
-                            <span>مراقبة المقعد</span>
-                          </button>
-                        )}
                     </div>
-                  )}
+                  ) : secObj ? (
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line)]">
+                        {isSectionClosed(
+                          secObj.registered ?? undefined,
+                          secObj.capacity ?? undefined,
+                        )
+                          ? "مغلقة (غير محدد)"
+                          : "مفتوحة (غير محدد)"}
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-3 self-end sm:self-auto shrink-0">
                 {/* Primary Section Selector */}
                 <div className="flex items-center gap-1.5 text-xs">
-                  <label className="text-[var(--text-3)] font-semibold">
+                  <label
+                    htmlFor={primarySectionInputId}
+                    className="text-[var(--text-2)] font-semibold"
+                  >
                     الشعبة:
                   </label>
                   {availableSections.length > 0 ? (
                     <select
+                      id={primarySectionInputId}
                       value={item.section}
                       onChange={(e) =>
                         onUpdateSection(item.courseId, e.target.value)
@@ -250,29 +278,20 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
                       className={cn(
                         "h-8 px-2 text-xs rounded-xl bg-[var(--sunken)] border text-[var(--text)] focus:outline-none focus:border-[var(--accent)] font-bold",
                         isSectionClosed(secSat?.registered, secSat?.capacity)
-                          ? "border-rose-500/50 text-rose-600 dark:text-rose-400"
+                          ? "border-rose-500/50 text-rose-700 dark:text-rose-300"
                           : "border-[var(--line-control)]",
                       )}
                     >
-                      {availableSections.map((s) => {
-                        const isFull = isSectionClosed(
-                          s.registered,
-                          s.capacity,
-                        );
-                        const avail = Math.max(
-                          0,
-                          (s.capacity || 40) - (s.registered || 0),
-                        );
-                        return (
-                          <option key={s.sec} value={s.sec}>
-                            شعبة {s.sec} - {s.instructor || "مدرس"} (
-                            {isFull ? "مغلقة (ممتلئة)" : `${avail} مقعد شاغر`})
-                          </option>
-                        );
-                      })}
+                      {availableSections.map((s) => (
+                        <option key={s.sec} value={s.sec}>
+                          شعبة {s.sec} - {s.instructor || "مدرس"} (
+                          {formatSectionOptionAvailability(s)})
+                        </option>
+                      ))}
                     </select>
                   ) : (
                     <input
+                      id={primarySectionInputId}
                       type="text"
                       value={item.section}
                       onChange={(e) =>
@@ -287,12 +306,14 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
                 {availableSections.length > 1 && (
                   <div className="flex items-center gap-1.5 text-xs">
                     <label
-                      className="text-[var(--text-3)] font-semibold"
+                      htmlFor={reserveSectionInputId}
+                      className="text-[var(--text-2)] font-semibold"
                       title="شعبة بديلة للتسجيل فوراً في حال امتلاء الشعبة الأساسية"
                     >
                       الاحتياطية:
                     </label>
                     <select
+                      id={reserveSectionInputId}
                       value={item.reserveSection || ""}
                       onChange={(e) =>
                         onSetReserveSection(item.courseId, e.target.value)
@@ -300,8 +321,8 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
                       className={cn(
                         "h-8 px-2 text-xs rounded-xl bg-[var(--sunken)] border transition-colors focus:outline-none font-semibold",
                         item.reserveSection
-                          ? "border-amber-500/50 text-amber-700 dark:text-amber-300 font-bold"
-                          : "border-[var(--line-control)] text-[var(--text-3)]",
+                          ? "border-amber-500/50 text-amber-800 dark:text-amber-300 font-bold"
+                          : "border-[var(--line-control)] text-[var(--text-2)]",
                       )}
                       title="شعبة احتياطية للتسجيل فوراً في جزء من الثانية إذا أغلقت الشعبة الأساسية"
                     >
@@ -312,38 +333,14 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
                             String(s.sec).trim() !==
                             String(item.section).trim(),
                         )
-                        .map((s) => {
-                          const isFull = isSectionClosed(
-                            s.registered,
-                            s.capacity,
-                          );
-                          const avail = Math.max(
-                            0,
-                            (s.capacity || 40) - (s.registered || 0),
-                          );
-                          return (
-                            <option key={s.sec} value={s.sec}>
-                              شعبة {s.sec} - {s.instructor || "مدرس"} (
-                              {isFull ? "مغلقة (ممتلئة)" : `${avail} مقعد شاغر`}
-                              )
-                            </option>
-                          );
-                        })}
+                        .map((s) => (
+                          <option key={s.sec} value={s.sec}>
+                            شعبة {s.sec} - {s.instructor || "مدرس"} (
+                            {formatSectionOptionAvailability(s)})
+                          </option>
+                        ))}
                     </select>
                   </div>
-                )}
-
-                {/* Safe Swap Action */}
-                {availableSections.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenSafeSwap(item.courseId)}
-                    className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[var(--surface)] hover:bg-[var(--sunken)] text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line-control)] transition-all cursor-pointer flex items-center gap-1"
-                    title="التبديل الآمن إلى شعبة بديلة أخرى دون تعارض"
-                  >
-                    <ArrowLeftRight size={13} className="text-indigo-500" />
-                    <span>تبديل</span>
-                  </button>
                 )}
 
                 {/* Add to Seat Watcher */}
@@ -352,20 +349,22 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
                   onClick={() =>
                     onAddWatchedSection(item.courseId, item.section)
                   }
-                  className="p-1.5 rounded-xl text-[var(--text-3)] hover:text-amber-500 hover:bg-amber-500/10 transition-colors cursor-pointer"
+                  aria-label={`مراقبة مقاعد ${item.courseName} شعبة ${item.section}`}
+                  className="p-1.5 rounded-xl text-[var(--text-2)] hover:text-amber-700 dark:hover:text-amber-300 hover:bg-amber-500/10 transition-colors cursor-pointer"
                   title="مراقبة المقاعد الشاغرة لهذه الشعبة"
                 >
-                  <Radio size={15} />
+                  <Radio size={15} aria-hidden="true" />
                 </button>
 
                 {/* Delete Item */}
                 <button
                   type="button"
                   onClick={() => onRemoveItem(item.courseId)}
-                  className="p-1.5 text-rose-500 hover:bg-rose-500/10 rounded-xl transition-colors cursor-pointer"
+                  aria-label={`إزالة ${item.courseName} من الخطة`}
+                  className="p-1.5 text-rose-700 dark:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-colors cursor-pointer"
                   title="إزالة المساق من هذه الخطة"
                 >
-                  <Trash2 size={16} />
+                  <Trash2 size={16} aria-hidden="true" />
                 </button>
               </div>
             </div>

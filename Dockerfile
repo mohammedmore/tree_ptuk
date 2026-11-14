@@ -11,6 +11,7 @@ FROM node:22-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3001
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 # Install required shared libraries for headless Chromium
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -34,12 +35,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY package*.json ./
-RUN npm ci --omit=dev && npx playwright install chromium
+RUN npm ci --omit=dev && npx playwright install chromium && chmod -R 755 /ms-playwright
 
-# Copy server code and pre-compiled frontend bundle
+# Copy server code, runtime data sources, and pre-compiled frontend bundle
 COPY server/ ./server/
 COPY Server.js ./
 COPY scripts/ ./scripts/
+COPY src/data.ts ./src/data.ts
+COPY src/constants.ts ./src/constants.ts
 COPY --from=builder /app/dist ./dist
 
 # Create dedicated non-root execution user for security hardening and persist data directory

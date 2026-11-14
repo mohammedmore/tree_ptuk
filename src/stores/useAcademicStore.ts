@@ -9,6 +9,73 @@ import { getCachedStudentProfile } from "../services/studentService";
 import { getActiveMajorId, getActiveMajorName } from "../services/majorService";
 import { triggerHaptic } from "../utils/haptics";
 import { SEMESTERS } from "../constants";
+import { readAppStorageValue, writeAppStorageValue } from "../appStorage";
+import { determineUpcomingSemester } from "../utils/semesterUtils";
+
+const DEFAULT_SELECTED_ELECTIVES: Record<string, string> = {
+  univ_1: "13020001",
+  univ_2: "13020009",
+  univ_3: "13020026",
+  spec_1: "12140416",
+  spec_2: "12140549",
+  spec_3: "12140505",
+  spec_4: "12140510",
+  spec_5: "12140526",
+};
+
+const DEFAULT_PLANNING_SEMESTER = SEMESTERS[0] || "السنة الأولى - الفصل الأول";
+const DEFAULT_END_SEMESTER = "السنة الخامسة - الفصل الثاني";
+
+function hasLocalStorage(): boolean {
+  try {
+    return typeof window !== "undefined" && Boolean(window.localStorage);
+  } catch {
+    return false;
+  }
+}
+
+function safeReadAppStorage<T>(key: string, fallback: T): T {
+  if (!hasLocalStorage()) return fallback;
+  return readAppStorageValue<T>(key, fallback, () => {});
+}
+
+function safeWriteAppStorage(key: string, value: unknown): void {
+  if (!hasLocalStorage()) return;
+  writeAppStorageValue(key, value);
+}
+
+export function sanitizeCategoryRequirements(
+  reqs?: Record<string, number> | null,
+  majorName = "",
+): Record<string, number> {
+  const isFiveYear =
+    !majorName.includes("الذكاء") && !majorName.includes("علم الحاسوب");
+  if (!reqs || Object.keys(reqs).length === 0) {
+    return defaultCategoryRequirements;
+  }
+
+  const clean: Record<string, number> = { ...reqs };
+  if (clean["متطلب تخصص اختياري"] && clean["متطلب تخصص اختياري"] > 21) {
+    clean["متطلب تخصص اختياري"] = isFiveYear ? 15 : 9;
+  }
+  if (clean["متطلب جامعة اختياري"] && clean["متطلب جامعة اختياري"] > 12) {
+    clean["متطلب جامعة اختياري"] = isFiveYear ? 6 : 9;
+  }
+  if (clean["متطلب كلية اختياري"] && clean["متطلب كلية اختياري"] > 9) {
+    clean["متطلب كلية اختياري"] = 3;
+  }
+
+  const sum = Object.entries(clean).reduce((acc, [cat, cr]) => {
+    if (cat.includes("استدراكي")) return acc;
+    return acc + (typeof cr === "number" ? cr : 0);
+  }, 0);
+
+  if (sum < 120 || sum > 175) {
+    return defaultCategoryRequirements;
+  }
+
+  return clean;
+}
 
 export interface AcademicState {
   courses: Course[];
@@ -22,6 +89,12 @@ export interface AcademicState {
   registeredCourses: Set<string>;
   courseGrades: Record<string, number>;
   courseMarks: Record<string, number>;
+  failedCourseIds: string[];
+  selectedElectives: Record<string, string>;
+  lockedSemesters: Set<string>;
+  planStartSemester: string;
+  planEndSemester: string;
+  hidePastSemesters: boolean;
   currentStudent: StudentSyncProfile | null;
 
   // Actions
@@ -55,53 +128,161 @@ export interface AcademicState {
       | Record<string, number>
       | ((prev: Record<string, number>) => Record<string, number>),
   ) => void;
+  setFailedCourseIds: (ids: string[] | ((prev: string[]) => string[])) => void;
+  setSelectedElectives: (
+    electives:
+      | Record<string, string>
+      | ((prev: Record<string, string>) => Record<string, string>),
+  ) => void;
+  setLockedSemesters: (
+    locked: Set<string> | ((prev: Set<string>) => Set<string>),
+  ) => void;
+  toggleLockSemester: (semester: string) => void;
+  setPlanStartSemester: (semester: string) => void;
+  setPlanEndSemester: (semester: string) => void;
+  setHidePastSemesters: (hide: boolean) => void;
+  setExemptedCourses: (
+    exempted: Set<string> | ((prev: Set<string>) => Set<string>),
+  ) => void;
   setStudentProfile: (profile: StudentSyncProfile | null) => void;
+  syncFromStudentProfile: (profile: StudentSyncProfile) => void;
+  hydrateFromStorage: () => void;
   resetAcademicProgress: () => void;
+  resetForLogout: () => void;
 }
 
-const initialStudent = getCachedStudentProfile();
+function buildInitialAcademicSnapshot() {
+  const initialStudent = getCachedStudentProfile();
+  const savedMajorId = getActiveMajorId();
 
-export const useAcademicStore = create<AcademicState>((set) => ({
-  courses: initialStudent?.planCourses?.length
-    ? initialStudent.planCourses
-    : defaultCourses,
-  activeMajorId:
+  let initialCourses = defaultCourses;
+  if (initialStudent?.planCourses?.length) {
+    initialCourses = initialStudent.planCourses;
+  } else if (hasLocalStorage() && savedMajorId) {
+    try {
+      const cachedPlan = window.localStorage.getItem(
+        `ptuk_major_plan_${savedMajorId.toLowerCase().trim()}`,
+      );
+      if (cachedPlan) {
+        const parsed = JSON.parse(cachedPlan);
+        if (Array.isArray(parsed?.courses) && parsed.courses.length > 0) {
+          initialCourses = parsed.courses;
+        }
+      }
+    } catch {
+      // Ignore cached major plan parse failure
+    }
+  }
+
+  const storedCompleted = safeReadAppStorage<Set<string>>(
+    "completed_courses",
+    new Set<string>(),
+  );
+  const completedCourses =
+    storedCompleted.size > 0
+      ? storedCompleted
+      : new Set<string>(initialStudent?.passedCourseIds || []);
+
+  const storedFailed = safeReadAppStorage<string[]>("failed_course_ids", []);
+  const failedCourseIds =
+    storedFailed.length > 0
+      ? storedFailed
+      : [...(initialStudent?.failedCourseIds || [])];
+
+  const storedGrades = safeReadAppStorage<Record<string, number>>(
+    "course_grades",
+    {},
+  );
+  const courseGrades =
+    Object.keys(storedGrades).length > 0
+      ? storedGrades
+      : { ...(initialStudent?.courseGrades || {}) };
+
+  const activeMajorId =
     initialStudent?.majorId ||
     (initialStudent?.majorName
       ? initialStudent.majorName.trim().replace(/\s+/g, "-")
-      : getActiveMajorId() || ""),
-  activeMajorName: initialStudent?.majorName || getActiveMajorName() || "",
-  categoryRequirements:
-    initialStudent?.categoryRequirements &&
-    Object.keys(initialStudent.categoryRequirements).length > 0
-      ? initialStudent.categoryRequirements
-      : defaultCategoryRequirements,
-  completedCourses: new Set<string>(initialStudent?.passedCourseIds || []),
-  plannedCourses: {},
-  currentPlanningSemester: SEMESTERS[0] || "السنة الأولى - الفصل الأول",
-  exemptedCourses: new Set<string>(),
-  registeredCourses: new Set<string>(initialStudent?.registeredCourseIds || []),
-  courseGrades: initialStudent?.courseGrades || {},
-  courseMarks: {},
-  currentStudent: initialStudent,
+      : savedMajorId || "cse-2023");
+
+  return {
+    courses: initialCourses,
+    activeMajorId,
+    activeMajorName:
+      initialStudent?.majorName ||
+      getActiveMajorName() ||
+      "الخطة الدراسية الجامعية",
+    categoryRequirements:
+      initialStudent?.categoryRequirements &&
+      Object.keys(initialStudent.categoryRequirements).length > 0
+        ? sanitizeCategoryRequirements(
+            initialStudent.categoryRequirements,
+            initialStudent.majorName || "",
+          )
+        : defaultCategoryRequirements,
+    completedCourses,
+    plannedCourses: safeReadAppStorage<Record<string, string>>(
+      "planned_courses",
+      {},
+    ),
+    currentPlanningSemester: safeReadAppStorage<string>(
+      "selected_planning_semester",
+      DEFAULT_PLANNING_SEMESTER,
+    ),
+    exemptedCourses: new Set<string>(),
+    registeredCourses: new Set<string>(
+      initialStudent?.registeredCourseIds || [],
+    ),
+    courseGrades,
+    courseMarks: safeReadAppStorage<Record<string, number>>("course_marks", {}),
+    failedCourseIds,
+    selectedElectives: safeReadAppStorage<Record<string, string>>(
+      "selected_electives_map",
+      DEFAULT_SELECTED_ELECTIVES,
+    ),
+    lockedSemesters: safeReadAppStorage<Set<string>>(
+      "ptuk_locked_semesters",
+      new Set<string>(),
+    ),
+    planStartSemester: safeReadAppStorage<string>(
+      "plan_start_semester",
+      DEFAULT_PLANNING_SEMESTER,
+    ),
+    planEndSemester: safeReadAppStorage<string>(
+      "plan_end_semester",
+      DEFAULT_END_SEMESTER,
+    ),
+    hidePastSemesters: safeReadAppStorage<boolean>(
+      "hide_past_semesters",
+      false,
+    ),
+    currentStudent: initialStudent,
+  };
+}
+
+export const useAcademicStore = create<AcademicState>((set, get) => ({
+  ...buildInitialAcademicSnapshot(),
 
   setCourses: (courses) => set({ courses }),
+
   setActiveMajor: (id, name, requirements) =>
     set((state) => ({
       activeMajorId: id,
       activeMajorName: name ?? state.activeMajorName,
       categoryRequirements: requirements ?? state.categoryRequirements,
     })),
+
   setCategoryRequirements: (categoryRequirements) =>
     set({ categoryRequirements }),
 
   setCompletedCourses: (completed) =>
-    set((state) => ({
-      completedCourses:
+    set((state) => {
+      const next =
         typeof completed === "function"
           ? completed(state.completedCourses)
-          : completed,
-    })),
+          : completed;
+      safeWriteAppStorage("completed_courses", next);
+      return { completedCourses: next };
+    }),
 
   toggleCompleteCourse: (courseId) =>
     set((state) => {
@@ -119,6 +300,8 @@ export const useAcademicStore = create<AcademicState>((set) => ({
         }
       }
 
+      safeWriteAppStorage("completed_courses", nextCompleted);
+      safeWriteAppStorage("planned_courses", nextPlanned);
       return {
         completedCourses: nextCompleted,
         plannedCourses: nextPlanned,
@@ -126,10 +309,12 @@ export const useAcademicStore = create<AcademicState>((set) => ({
     }),
 
   setPlannedCourses: (planned) =>
-    set((state) => ({
-      plannedCourses:
-        typeof planned === "function" ? planned(state.plannedCourses) : planned,
-    })),
+    set((state) => {
+      const next =
+        typeof planned === "function" ? planned(state.plannedCourses) : planned;
+      safeWriteAppStorage("planned_courses", next);
+      return { plannedCourses: next };
+    }),
 
   planCourse: (courseId, semester) =>
     set((state) => {
@@ -139,9 +324,12 @@ export const useAcademicStore = create<AcademicState>((set) => ({
         triggerHaptic("light");
       } else {
         nextPlanned[courseId] =
-          semester || state.currentPlanningSemester || SEMESTERS[0];
+          semester ||
+          state.currentPlanningSemester ||
+          DEFAULT_PLANNING_SEMESTER;
         triggerHaptic("selection");
       }
+      safeWriteAppStorage("planned_courses", nextPlanned);
       return { plannedCourses: nextPlanned };
     }),
 
@@ -150,59 +338,274 @@ export const useAcademicStore = create<AcademicState>((set) => ({
       if (!state.plannedCourses[courseId]) return state;
       const next = { ...state.plannedCourses };
       delete next[courseId];
+      safeWriteAppStorage("planned_courses", next);
       return { plannedCourses: next };
     }),
 
-  setCurrentPlanningSemester: (currentPlanningSemester) =>
-    set({ currentPlanningSemester }),
+  setCurrentPlanningSemester: (currentPlanningSemester) => {
+    safeWriteAppStorage("selected_planning_semester", currentPlanningSemester);
+    set({ currentPlanningSemester });
+  },
 
   setCourseGrades: (grades) =>
-    set((state) => ({
-      courseGrades:
-        typeof grades === "function" ? grades(state.courseGrades) : grades,
-    })),
+    set((state) => {
+      const next =
+        typeof grades === "function" ? grades(state.courseGrades) : grades;
+      safeWriteAppStorage("course_grades", next);
+      return { courseGrades: next };
+    }),
 
   setCourseGrade: (courseId, grade) =>
-    set((state) => ({
-      courseGrades: {
+    set((state) => {
+      const next = {
         ...state.courseGrades,
         [courseId]: grade,
-      },
-    })),
+      };
+      safeWriteAppStorage("course_grades", next);
+      return { courseGrades: next };
+    }),
 
   setCourseMarks: (marks) =>
+    set((state) => {
+      const next =
+        typeof marks === "function" ? marks(state.courseMarks) : marks;
+      safeWriteAppStorage("course_marks", next);
+      return { courseMarks: next };
+    }),
+
+  setFailedCourseIds: (ids) =>
+    set((state) => {
+      const next = typeof ids === "function" ? ids(state.failedCourseIds) : ids;
+      safeWriteAppStorage("failed_course_ids", next);
+      return { failedCourseIds: next };
+    }),
+
+  setSelectedElectives: (electives) =>
+    set((state) => {
+      const next =
+        typeof electives === "function"
+          ? electives(state.selectedElectives)
+          : electives;
+      safeWriteAppStorage("selected_electives_map", next);
+      return { selectedElectives: next };
+    }),
+
+  setLockedSemesters: (locked) =>
+    set((state) => {
+      const next =
+        typeof locked === "function" ? locked(state.lockedSemesters) : locked;
+      safeWriteAppStorage("ptuk_locked_semesters", next);
+      return { lockedSemesters: next };
+    }),
+
+  toggleLockSemester: (semester) =>
+    set((state) => {
+      const next = new Set(state.lockedSemesters);
+      if (next.has(semester)) {
+        next.delete(semester);
+      } else {
+        next.add(semester);
+      }
+      safeWriteAppStorage("ptuk_locked_semesters", next);
+      return { lockedSemesters: next };
+    }),
+
+  setPlanStartSemester: (planStartSemester) => {
+    safeWriteAppStorage("plan_start_semester", planStartSemester);
+    set({ planStartSemester });
+  },
+
+  setPlanEndSemester: (planEndSemester) => {
+    safeWriteAppStorage("plan_end_semester", planEndSemester);
+    set({ planEndSemester });
+  },
+
+  setHidePastSemesters: (hidePastSemesters) => {
+    safeWriteAppStorage("hide_past_semesters", hidePastSemesters);
+    set({ hidePastSemesters });
+  },
+
+  setExemptedCourses: (exempted) =>
     set((state) => ({
-      courseMarks:
-        typeof marks === "function" ? marks(state.courseMarks) : marks,
+      exemptedCourses:
+        typeof exempted === "function"
+          ? exempted(state.exemptedCourses)
+          : exempted,
     })),
 
-  setStudentProfile: (currentStudent) =>
-    set({
-      currentStudent,
-      ...(currentStudent?.majorId
-        ? { activeMajorId: currentStudent.majorId }
-        : {}),
-      ...(currentStudent?.majorName
-        ? { activeMajorName: currentStudent.majorName }
-        : {}),
-      ...(currentStudent?.planCourses?.length
-        ? { courses: currentStudent.planCourses }
-        : {}),
-      ...(currentStudent?.categoryRequirements
-        ? { categoryRequirements: currentStudent.categoryRequirements }
-        : {}),
-      ...(currentStudent?.courseGrades
-        ? { courseGrades: currentStudent.courseGrades }
-        : {}),
-      completedCourses: new Set(currentStudent?.passedCourseIds || []),
-      registeredCourses: new Set(currentStudent?.registeredCourseIds || []),
-    }),
+  syncFromStudentProfile: (profile) => {
+    const state = get();
+    const allPassed = new Set<string>(profile.passedCourseIds || []);
 
-  resetAcademicProgress: () =>
+    if (Array.isArray(profile.semesters)) {
+      for (const sem of profile.semesters) {
+        for (const sc of sem.courses || []) {
+          if (sc.isPassed) allPassed.add(sc.code);
+        }
+      }
+    }
+
+    if (Array.isArray(profile.exemptionExams)) {
+      for (const ex of profile.exemptionExams) {
+        if (ex.isPassed && ex.code) allPassed.add(ex.code);
+        const isEng =
+          ex.code === "15200099" ||
+          ex.code === "15200106" ||
+          /انجليزي|إنجليزية|English/i.test(ex.examName || "");
+        if (isEng && typeof ex.grade === "number" && ex.grade >= 80) {
+          allPassed.add("15200099");
+          allPassed.add("15200106");
+        }
+      }
+    }
+
+    if (allPassed.has("15200112")) {
+      allPassed.add("15200106");
+      allPassed.add("15200099");
+    }
+    if (allPassed.has("15200106")) {
+      allPassed.add("15200099");
+    }
+
+    const effectiveCourses =
+      Array.isArray(profile.planCourses) && profile.planCourses.length > 0
+        ? (profile.planCourses as Course[])
+        : state.courses;
+
+    const extractedGrades: Record<string, number> = {
+      ...(profile.courseGrades || {}),
+    };
+    if (
+      Object.keys(extractedGrades).length === 0 &&
+      Array.isArray(profile.planCourses)
+    ) {
+      for (const c of profile.planCourses) {
+        if (typeof c?.grade === "number" && !Number.isNaN(c.grade)) {
+          const code = String(c.id || c.code || "").trim();
+          if (code) extractedGrades[code] = c.grade;
+        }
+      }
+    }
+
+    const isSameStudent =
+      state.currentStudent?.studentId &&
+      state.currentStudent.studentId === profile.studentId;
+    const mergedGrades = isSameStudent
+      ? { ...extractedGrades, ...state.courseGrades }
+      : extractedGrades;
+
+    const failedIds = Array.isArray(profile.failedCourseIds)
+      ? [...profile.failedCourseIds]
+      : isSameStudent
+        ? state.failedCourseIds
+        : [];
+
+    const registeredSet = new Set<string>(profile.registeredCourseIds || []);
+
+    const nextPlanned: Record<string, string> = {};
+    for (const [courseId, semName] of Object.entries(state.plannedCourses)) {
+      if (!allPassed.has(courseId) && !registeredSet.has(courseId)) {
+        nextPlanned[courseId] = semName;
+      }
+    }
+
+    const upcomingSem = determineUpcomingSemester(
+      profile,
+      allPassed,
+      effectiveCourses,
+    );
+    const shouldAlignPlanningSem =
+      !state.currentPlanningSemester ||
+      (state.currentPlanningSemester.includes("صيفي") &&
+        !upcomingSem.includes("صيفي"));
+    const nextPlanningSem = shouldAlignPlanningSem
+      ? upcomingSem
+      : state.currentPlanningSemester;
+
+    const nextCategoryRequirements =
+      profile.categoryRequirements &&
+      Object.keys(profile.categoryRequirements).length > 0
+        ? sanitizeCategoryRequirements(
+            profile.categoryRequirements,
+            profile.majorName || "",
+          )
+        : state.categoryRequirements;
+
+    safeWriteAppStorage("completed_courses", allPassed);
+    safeWriteAppStorage("failed_course_ids", failedIds);
+    safeWriteAppStorage("course_grades", mergedGrades);
+    safeWriteAppStorage("planned_courses", nextPlanned);
+    safeWriteAppStorage("selected_planning_semester", nextPlanningSem);
+
     set({
-      completedCourses: new Set(),
+      currentStudent: profile,
+      courses: effectiveCourses,
+      activeMajorId: profile.majorId || state.activeMajorId,
+      activeMajorName: profile.majorName || state.activeMajorName,
+      categoryRequirements: nextCategoryRequirements,
+      completedCourses: allPassed,
+      registeredCourses: registeredSet,
+      failedCourseIds: failedIds,
+      courseGrades: mergedGrades,
+      plannedCourses: nextPlanned,
+      currentPlanningSemester: nextPlanningSem,
+    });
+  },
+
+  setStudentProfile: (currentStudent) => {
+    if (currentStudent) {
+      get().syncFromStudentProfile(currentStudent);
+    } else {
+      set({ currentStudent: null });
+    }
+  },
+
+  hydrateFromStorage: () => {
+    set(buildInitialAcademicSnapshot());
+  },
+
+  resetAcademicProgress: () => {
+    const emptyCompleted = new Set<string>();
+    const emptyPlanned: Record<string, string> = {};
+    const emptyGrades: Record<string, number> = {};
+    const emptyMarks: Record<string, number> = {};
+    const emptyFailed: string[] = [];
+
+    safeWriteAppStorage("completed_courses", emptyCompleted);
+    safeWriteAppStorage("planned_courses", emptyPlanned);
+    safeWriteAppStorage("course_grades", emptyGrades);
+    safeWriteAppStorage("course_marks", emptyMarks);
+    safeWriteAppStorage("failed_course_ids", emptyFailed);
+
+    set({
+      completedCourses: emptyCompleted,
+      plannedCourses: emptyPlanned,
+      courseGrades: emptyGrades,
+      courseMarks: emptyMarks,
+      failedCourseIds: emptyFailed,
+    });
+  },
+
+  resetForLogout: () => {
+    set({
+      courses: defaultCourses,
+      activeMajorId: "cse-2023",
+      activeMajorName: "الخطة الدراسية الجامعية",
+      categoryRequirements: defaultCategoryRequirements,
+      completedCourses: new Set<string>(),
       plannedCourses: {},
+      currentPlanningSemester: DEFAULT_PLANNING_SEMESTER,
+      exemptedCourses: new Set<string>(),
+      registeredCourses: new Set<string>(),
       courseGrades: {},
       courseMarks: {},
-    }),
+      failedCourseIds: [],
+      selectedElectives: DEFAULT_SELECTED_ELECTIVES,
+      lockedSemesters: new Set<string>(),
+      planStartSemester: DEFAULT_PLANNING_SEMESTER,
+      planEndSemester: DEFAULT_END_SEMESTER,
+      hidePastSemesters: false,
+      currentStudent: null,
+    });
+  },
 }));

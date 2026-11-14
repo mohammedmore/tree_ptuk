@@ -60,16 +60,53 @@ export function sanitizeBody(req, res, next) {
 }
 
 /**
+ * Extracts a bearer token strictly from an Authorization header value.
+ */
+function extractBearerToken(headerValue) {
+  if (typeof headerValue !== "string") return null;
+  const match = headerValue.match(/^Bearer\s+(.+)$/i);
+  if (!match) return null;
+  const token = match[1].trim();
+  return token || null;
+}
+
+function getMimeEssence(contentType) {
+  return typeof contentType === "string"
+    ? contentType.split(";")[0].trim().toLowerCase()
+    : "";
+}
+
+/**
  * Enforces JSON Content-Type for mutating requests that carry data.
  */
 export function enforceContentType(req, res, next) {
   if (["POST", "PUT", "PATCH"].includes(req.method)) {
-    const contentType = req.headers["content-type"];
-    // Allow empty bodies or enforce application/json
-    if (contentType && !contentType.includes("application/json")) {
-      return res
-        .status(415)
-        .json({ error: "نوع المحتوى غير مدعوم. استخدم application/json." });
+    const contentType = req.headers?.["content-type"];
+    if (contentType) {
+      if (getMimeEssence(contentType) !== "application/json") {
+        return res
+          .status(415)
+          .json({ error: "نوع المحتوى غير مدعوم. استخدم application/json." });
+      }
+    } else {
+      const contentLengthRaw = req.headers?.["content-length"];
+      const contentLength =
+        contentLengthRaw !== undefined ? Number(contentLengthRaw) : 0;
+      const hasTransferEncoding = Boolean(req.headers?.["transfer-encoding"]);
+      const hasParsedBody =
+        req.body !== undefined &&
+        req.body !== null &&
+        (typeof req.body !== "object" || Object.keys(req.body).length > 0);
+
+      if (
+        (Number.isFinite(contentLength) && contentLength > 0) ||
+        hasTransferEncoding ||
+        hasParsedBody
+      ) {
+        return res
+          .status(415)
+          .json({ error: "نوع المحتوى غير مدعوم. استخدم application/json." });
+      }
     }
   }
   next();
@@ -90,11 +127,12 @@ export function additionalSecurityHeaders(req, res, next) {
   res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
   res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
 
-  // Prevent caching of sensitive API endpoints (student records, registration, sync)
+  // Prevent caching of sensitive API endpoints (student records, registration, sync, observability)
   if (
     req.path.startsWith("/api/student") ||
     req.path.startsWith("/api/registration") ||
-    req.path.startsWith("/api/sync")
+    req.path.startsWith("/api/sync") ||
+    req.path.startsWith("/api/observability")
   ) {
     res.setHeader(
       "Cache-Control",
@@ -116,12 +154,67 @@ export function verifyCsrfOrigin(allowedOrigins = []) {
       return next();
     }
 
-    const origin = req.headers["origin"];
-    const referer = req.headers["referer"];
+    const rawSecFetchSite = req.headers?.["sec-fetch-site"];
+    if (rawSecFetchSite !== undefined) {
+      const secFetchSiteTokens = (
+        Array.isArray(rawSecFetchSite) ? rawSecFetchSite : [rawSecFetchSite]
+      )
+        .filter((value) => typeof value === "string")
+        .flatMap((value) => value.split(","))
+        .map((token) => token.trim().toLowerCase())
+        .filter(Boolean);
 
-    // Server-to-server or curl requests with no origin/referer are permitted if authenticated
+      const allowedSecFetchSites = new Set([
+        "same-origin",
+        "same-site",
+        "none",
+      ]);
+
+      if (
+        secFetchSiteTokens.some(
+          (token) => token === "cross-site" || !allowedSecFetchSites.has(token),
+        )
+      ) {
+        return res.status(403).json({
+          error: "طلب مرفوض: مصدر غير مصرح به (Cross-Site Request Rejected).",
+        });
+      }
+    }
+
+    const origin = req.headers?.["origin"];
+    const referer = req.headers?.["referer"];
+
+    // When both Origin and Referer are absent, allow only non-browser / preflight-protected invocations
     if (!origin && !referer) {
-      return next();
+      const secFetchMode =
+        typeof req.headers?.["sec-fetch-mode"] === "string"
+          ? req.headers["sec-fetch-mode"].trim().toLowerCase()
+          : "";
+      const hasAuthHeader = Boolean(
+        extractBearerToken(req.headers?.["authorization"]) ||
+        (typeof req.headers?.["x-api-key"] === "string" &&
+          req.headers["x-api-key"].trim()) ||
+        (typeof req.headers?.["x-auth-token"] === "string" &&
+          req.headers["x-auth-token"].trim()),
+      );
+      const hasCustomCsrfHeader = Boolean(
+        (typeof req.headers?.["x-requested-with"] === "string" &&
+          req.headers["x-requested-with"].trim()) ||
+        (typeof req.headers?.["x-csrf-token"] === "string" &&
+          req.headers["x-csrf-token"].trim()),
+      );
+      const contentType = req.headers?.["content-type"];
+      const isJsonContentType =
+        getMimeEssence(contentType) === "application/json" &&
+        secFetchMode !== "no-cors";
+
+      if (hasAuthHeader || hasCustomCsrfHeader || isJsonContentType) {
+        return next();
+      }
+
+      return res.status(403).json({
+        error: "طلب مرفوض: مصدر غير مصرح به (Missing CSRF Origin/Headers).",
+      });
     }
 
     const targetUrl = origin || referer;
@@ -144,7 +237,8 @@ export function verifyCsrfOrigin(allowedOrigins = []) {
         parsed.hostname === "localhost" ||
         parsed.hostname === "127.0.0.1" ||
         /^192\.168\.\d+\.\d+$/.test(parsed.hostname) ||
-        /^10\.\d+\.\d+\.\d+$/.test(parsed.hostname);
+        /^10\.\d+\.\d+\.\d+$/.test(parsed.hostname) ||
+        /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(parsed.hostname);
 
       if (isAllowed || (process.env.NODE_ENV !== "production" && isLocal)) {
         return next();
@@ -184,7 +278,8 @@ export function validateSsrfTarget(
 }
 
 /**
- * Authenticates admin operations using constant-time comparison against configured API keys.
+ * Authenticates admin operations using constant-time comparison against configured ADMIN_API_KEY
+ * or an authenticated admin session token. Fails closed unless explicit dev opt-in is enabled.
  */
 export function requireAdminAuth(req, res, next) {
   // Check if session has admin role
@@ -192,25 +287,27 @@ export function requireAdminAuth(req, res, next) {
     return next();
   }
 
-  const adminKey =
-    process.env.ADMIN_API_KEY ||
-    process.env.SYNC_API_KEY ||
-    process.env.STUDENT_AUTH_SECRET;
+  const adminKey = process.env.ADMIN_API_KEY;
+  const allowInsecureDevAdmin =
+    process.env.NODE_ENV !== "production" &&
+    process.env.ALLOW_INSECURE_DEV_ADMIN === "true";
 
   if (!adminKey) {
-    if (process.env.NODE_ENV === "production") {
-      return res.status(403).json({
-        error:
-          "العملية الإدارية غير مفعلة بدون تهيئة مفتاح الأمان (API Key) في بيئة الإنتاج.",
-      });
+    if (allowInsecureDevAdmin) {
+      return next();
     }
-    // In local dev without key, permit with warning
-    return next();
+    return res.status(403).json({
+      error:
+        "العملية الإدارية غير مفعلة بدون تهيئة مفتاح الإدارة (ADMIN_API_KEY).",
+    });
   }
 
-  const providedKey =
-    req.headers["x-api-key"] ||
-    req.headers["authorization"]?.replace(/^Bearer\s+/i, "");
+  const apiKeyHeader =
+    typeof req.headers?.["x-api-key"] === "string"
+      ? req.headers["x-api-key"].trim()
+      : null;
+  const bearerKey = extractBearerToken(req.headers?.["authorization"]);
+  const providedKey = apiKeyHeader || bearerKey;
 
   if (!providedKey || !timingSafeEqualStrings(providedKey, adminKey)) {
     return res.status(401).json({
@@ -226,17 +323,37 @@ export function requireAdminAuth(req, res, next) {
  * Attaches decoded session to req.studentSession.
  */
 export function authenticateStudentSession(req, res, next) {
-  const authHeader =
-    req.headers["authorization"] || req.headers["x-auth-token"];
+  const rawAuthorization = req.headers?.["authorization"];
+  const rawXAuthToken = req.headers?.["x-auth-token"];
 
-  if (!authHeader) {
+  let token = null;
+  if (rawAuthorization !== undefined) {
+    token = extractBearerToken(rawAuthorization);
+  } else if (typeof rawXAuthToken === "string" && rawXAuthToken.trim()) {
+    token = extractBearerToken(rawXAuthToken) || rawXAuthToken.trim();
+  }
+
+  if (!token) {
     req.studentSession = null;
     return next();
   }
 
-  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
   const session = verifySessionToken(token);
   req.studentSession = session;
+  next();
+}
+
+/**
+ * Enforces authenticated student session.
+ * Rejects requests with HTTP 401 Unauthorized if no valid student session is present.
+ */
+export function requireStudentSession(req, res, next) {
+  if (!req.studentSession) {
+    return res.status(401).json({
+      error:
+        "طلب غير مصرح به: يجب تسجيل الدخول وتوفير رمز الجلسة لتنفيذ التسجيل.",
+    });
+  }
   next();
 }
 
@@ -251,10 +368,15 @@ export function extractClientIdentity(req, res, next) {
   if (req.studentSession && req.studentSession.studentId) {
     studentId = req.studentSession.studentId;
   } else {
-    const authHeader =
-      req.headers["authorization"] || req.headers["x-auth-token"];
-    if (authHeader) {
-      const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+    const rawAuthorization = req.headers?.["authorization"];
+    const rawXAuthToken = req.headers?.["x-auth-token"];
+    let token = null;
+    if (rawAuthorization !== undefined) {
+      token = extractBearerToken(rawAuthorization);
+    } else if (typeof rawXAuthToken === "string" && rawXAuthToken.trim()) {
+      token = extractBearerToken(rawXAuthToken) || rawXAuthToken.trim();
+    }
+    if (token) {
       const session = verifySessionToken(token);
       if (session && session.studentId) {
         studentId = session.studentId;

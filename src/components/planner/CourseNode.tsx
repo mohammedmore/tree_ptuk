@@ -1,14 +1,6 @@
 import React, { memo } from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import {
-  Check,
-  Lock,
-  Pin,
-  Calendar,
-  Circle,
-  X as XIcon,
-  Flame,
-} from "lucide-react";
+import { Check, Lock, Pin, Circle, X as XIcon, Flame } from "lucide-react";
 import { cn } from "../../utils";
 import { usePlannerNodeActions } from "./PlannerNodeActionsContext";
 
@@ -106,7 +98,6 @@ const CourseNodeComponent = ({
   const isDimmed = data.isDimmed || (opacity !== undefined && opacity < 0.8);
   const isLocked = !isCompleted && !isAvailable;
 
-  // Determine state style with clean priority order & dual-color prerequisite/dependent highlight
   let containerStyle: string;
   let barColor: string;
 
@@ -115,11 +106,11 @@ const CourseNodeComponent = ({
     barColor = "bg-[var(--accent)]";
   } else if (isPrerequisite) {
     containerStyle =
-      "bg-blue-500/10 border-[1.5px] border-blue-500 text-blue-600 dark:text-blue-400";
+      "bg-blue-500/10 border-[1.5px] border-blue-500 text-blue-700 dark:text-blue-300";
     barColor = "bg-blue-500";
   } else if (isDependent) {
     containerStyle =
-      "bg-emerald-500/10 border-[1.5px] border-emerald-500 text-emerald-600 dark:text-emerald-400";
+      "bg-emerald-500/10 border-[1.5px] border-emerald-500 text-emerald-700 dark:text-emerald-300";
     barColor = "bg-emerald-500";
   } else if (isPlanned) {
     containerStyle =
@@ -133,10 +124,9 @@ const CourseNodeComponent = ({
       ? "bg-[var(--accent)]/50"
       : "bg-[var(--line-control)]";
   } else {
-    // Locked
     containerStyle = isElective
-      ? "bg-[var(--bg)] border border-dashed border-[var(--line-control)]/70 text-[var(--text-3)]"
-      : "bg-[var(--bg)] border border-dashed border-[var(--line-control)] text-[var(--text-3)]";
+      ? "bg-[var(--bg)] border border-dashed border-[var(--line-control)]/70 text-[var(--text-2)]"
+      : "bg-[var(--bg)] border border-dashed border-[var(--line-control)] text-[var(--text-2)]";
     barColor = "bg-transparent";
   }
 
@@ -155,6 +145,7 @@ const CourseNodeComponent = ({
       dir="rtl"
       role="button"
       tabIndex={0}
+      data-course-id={id}
       aria-label={`مساق ${label}، رمز ${id}، ${credits} ساعات معتمدة، الحالة: ${statusLabel}`}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -168,16 +159,14 @@ const CourseNodeComponent = ({
         containerStyle,
         isInActiveCriticalPath &&
           !isCompleted &&
-          "border-amber-500 ring-2 ring-amber-500/70 bg-amber-500/10 shadow-xs",
-        isPrerequisite &&
-          "shadow-[0_0_14px_rgba(59,130,246,0.35)] ring-1 ring-blue-500/50",
-        isDependent &&
-          "shadow-[0_0_14px_rgba(16,185,129,0.35)] ring-1 ring-emerald-500/50",
+          "border-amber-500 ring-2 ring-amber-500/70 bg-amber-500/10",
+        isPrerequisite && "ring-1 ring-blue-500/50",
+        isDependent && "ring-1 ring-emerald-500/50",
         isDimmed &&
           "opacity-25 grayscale-[60%] transition-opacity duration-200",
         !isDimmed && "opacity-100",
         isHighlighted &&
-          "ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg)] shadow-sm",
+          "ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg)]",
         !isHighlighted &&
           !isInActiveCriticalPath &&
           !isPrerequisite &&
@@ -186,7 +175,6 @@ const CourseNodeComponent = ({
       )}
       onClick={handleDetails}
     >
-      {/* Leading edge state indicator strip */}
       <div
         className={cn(
           "absolute right-0 top-0 bottom-0 w-[3px] rounded-r-[var(--r-control)]",
@@ -194,7 +182,6 @@ const CourseNodeComponent = ({
         )}
       />
 
-      {/* Target Handle on Right (receives prerequisites) */}
       <Handle
         type="target"
         position={Position.Right}
@@ -208,7 +195,7 @@ const CourseNodeComponent = ({
           <span
             className={cn(
               "text-[13.5px] font-semibold leading-[1.25] truncate",
-              isLocked ? "text-[var(--text-3)]" : "text-[var(--text)]",
+              isLocked ? "text-[var(--text-2)]" : "text-[var(--text)]",
             )}
             title={label}
           >
@@ -218,30 +205,31 @@ const CourseNodeComponent = ({
             <span
               className={cn(
                 "text-[10px] font-bold tabular-nums px-1 rounded border shrink-0 leading-tight privacy-sensitive",
-                grade >= 60
+                grade >= 60 || grade === -1
                   ? "text-[var(--accent)] bg-[var(--surface)] border-[var(--line-control)]"
                   : "text-[var(--danger)] bg-[var(--danger-soft)] border-[var(--danger)]",
               )}
-              title={`العلامة المكتسبة: ${grade}`}
+              title={
+                grade === -1 ? "معفى / معادلة" : `العلامة المكتسبة: ${grade}`
+              }
             >
-              {grade}
+              {grade === -1 ? "معفى" : grade}
             </span>
           )}
         </div>
 
         {/* Clean Meta row */}
-        <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--text-3)] tabular-nums mt-0.5 flex-nowrap overflow-hidden">
+        <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--text-2)] tabular-nums mt-0.5 flex-nowrap overflow-hidden">
           {isLocked && (
-            <Lock size={10} className="shrink-0 text-[var(--text-3)]" />
+            <Lock size={10} className="shrink-0 text-[var(--text-2)]" />
           )}
           <bdi className="truncate font-mono text-[11px]">{id}</bdi>
           <span>•</span>
           <span className="shrink-0 tabular-nums">{credits} س</span>
 
-          {/* Tri-state status badge: ✔ منجز / ⭕ مخطط / ✖ متبقي */}
           {isCompleted ? (
             <span
-              className="text-[9.5px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-1 rounded shrink-0 leading-tight flex items-center gap-0.5"
+              className="text-[9.5px] font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-1 rounded shrink-0 leading-tight flex items-center gap-0.5"
               title="مادة منجزة بنجاح (✔)"
             >
               <Check size={9} strokeWidth={3} />
@@ -249,38 +237,41 @@ const CourseNodeComponent = ({
             </span>
           ) : isPlanned ? (
             <span
-              className="text-[9.5px] font-bold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 px-1 rounded shrink-0 leading-tight flex items-center gap-0.5"
+              className="text-[9.5px] font-bold text-sky-800 dark:text-sky-200 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 px-1 rounded shrink-0 leading-tight flex items-center gap-0.5"
               title="مادة مدرجة في الخطة الفصلية (⭕)"
             >
               <Circle
                 size={8}
                 strokeWidth={2.5}
-                className="fill-current text-sky-500"
+                className="fill-current text-sky-700 dark:text-sky-300"
               />
               مخطط
             </span>
           ) : (
             <span
-              className="text-[9.5px] font-medium text-[var(--text-3)] bg-[var(--sunken)] border border-[var(--line-control)] px-1 rounded shrink-0 leading-tight flex items-center gap-0.5"
+              className="text-[9.5px] font-medium text-[var(--text-2)] bg-[var(--sunken)] border border-[var(--line-control)] px-1 rounded shrink-0 leading-tight flex items-center gap-0.5"
               title={
                 isLocked
-                  ? "مادة غير منجزة ومغلقة بمتطلب سابق (✖)"
-                  : "مادة غير منجزة ومتاحة للتسجيل (✖)"
+                  ? "مادة غير منجزة ومغلقة بمتطلب سابق"
+                  : "مادة غير منجزة ومتاحة للتسجيل"
               }
             >
-              <XIcon size={8} strokeWidth={2.5} className="text-slate-400" />
+              <XIcon
+                size={8}
+                strokeWidth={2.5}
+                className="text-slate-600 dark:text-slate-300"
+              />
               متبقي
             </span>
           )}
 
-          {/* Critical Path Badge */}
           {isCriticalPath && (
             <span
               className={cn(
                 "text-[9px] font-bold px-1 rounded shrink-0 leading-tight flex items-center gap-0.5",
                 isInActiveCriticalPath
-                  ? "bg-amber-500 text-white shadow-xs"
-                  : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30",
+                  ? "bg-amber-700 text-white"
+                  : "bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30",
               )}
               title={
                 criticalPathsCount && criticalPathsCount > 1
@@ -288,17 +279,14 @@ const CourseNodeComponent = ({
                   : "مساق في المسار الحرج المؤدي للتخرج"
               }
             >
-              <Flame
-                size={8.5}
-                className="fill-current text-amber-500 shrink-0"
-              />
+              <Flame size={8.5} className="fill-current shrink-0" />
               حرج
             </span>
           )}
 
           {isElective && (
             <span
-              className="text-[9px] font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-1 rounded shrink-0 leading-tight"
+              className="text-[9px] font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-1 rounded shrink-0 leading-tight"
               title="مساق اختياري"
             >
               اختياري
@@ -306,13 +294,13 @@ const CourseNodeComponent = ({
           )}
 
           {isPrerequisite && (
-            <span className="text-[9.5px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/15 border border-blue-500/30 px-1 rounded shrink-0 leading-tight">
+            <span className="text-[9.5px] font-semibold text-blue-700 dark:text-blue-300 bg-blue-500/15 border border-blue-500/30 px-1 rounded shrink-0 leading-tight">
               متطلب سابق
             </span>
           )}
 
           {isDependent && (
-            <span className="text-[9.5px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-1 rounded shrink-0 leading-tight">
+            <span className="text-[9.5px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-1 rounded shrink-0 leading-tight">
               تفتحها
             </span>
           )}
@@ -336,7 +324,7 @@ const CourseNodeComponent = ({
 
           {minCredits && minCredits > 0 ? (
             <span
-              className="text-[9px] text-[var(--text-3)] bg-[var(--sunken)] px-1 rounded shrink-0"
+              className="text-[9px] text-[var(--text-2)] bg-[var(--sunken)] px-1 rounded shrink-0"
               title={`يشترط ${minCredits} ساعة`}
             >
               {minCredits}+س
@@ -345,7 +333,7 @@ const CourseNodeComponent = ({
 
           {hasCoRequisite && (
             <span
-              className="text-[9px] text-[var(--text-3)] bg-[var(--sunken)] px-1 rounded shrink-0"
+              className="text-[9px] text-[var(--text-2)] bg-[var(--sunken)] px-1 rounded shrink-0"
               title="يشترط مساقاً متزامناً"
             >
               تزامن
@@ -356,7 +344,6 @@ const CourseNodeComponent = ({
 
       {/* Trailing Controls: Pin and Completion Checkbox */}
       <div className="flex items-center gap-1 shrink-0">
-        {/* Pin button */}
         <button
           type="button"
           onClick={handlePin}
@@ -366,7 +353,7 @@ const CourseNodeComponent = ({
             "relative w-6 h-6 rounded flex items-center justify-center transition-colors cursor-pointer before:absolute before:-inset-2 before:content-['']",
             isPinned
               ? "text-[var(--accent)] hover:bg-[var(--sunken)]"
-              : "text-[var(--text-3)] opacity-0 group-hover:opacity-100 hover:text-[var(--text)] hover:bg-[var(--sunken)]",
+              : "text-[var(--text-2)] opacity-0 group-hover:opacity-100 hover:text-[var(--text)] hover:bg-[var(--sunken)]",
           )}
         >
           <Pin
@@ -375,7 +362,6 @@ const CourseNodeComponent = ({
           />
         </button>
 
-        {/* Status Toggle Button (✔ منجز / ⭕ مخطط / ✖ متبقي) */}
         <button
           type="button"
           disabled={isLocked}
@@ -385,7 +371,7 @@ const CourseNodeComponent = ({
               ? `إلغاء إنجاز ${label} (منجز ✔)`
               : isPlanned
                 ? `تحديد ${label} كمنجزة (مخطط ⭕)`
-                : `تحديد ${label} كمنجزة (غير منجز ✖)`
+                : `تحديد ${label} كمنجزة (متبقية)`
           }
           title={
             isCompleted
@@ -393,18 +379,18 @@ const CourseNodeComponent = ({
               : isPlanned
                 ? "مادة مجدولة ومخططة (⭕) - انقر للتحديد كمنجزة"
                 : isLocked
-                  ? "مادة غير منجزة ومغلقة (✖) - تشترط متطلبات سابقة"
-                  : "مادة غير منجزة (✖) - انقر للتحديد كمنجزة"
+                  ? "مادة غير منجزة ومغلقة - تشترط متطلبات سابقة"
+                  : "مادة غير منجزة - انقر للتحديد كمنجزة"
           }
           className={cn(
             "w-6 h-6 rounded flex items-center justify-center transition-colors cursor-pointer",
             isCompleted
-              ? "bg-emerald-600 text-white border border-emerald-600 dark:bg-emerald-500 dark:border-emerald-500"
+              ? "bg-emerald-700 text-white border border-emerald-700 dark:bg-emerald-500 dark:border-emerald-500"
               : isPlanned
-                ? "bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 border border-sky-300 dark:border-sky-800 hover:border-emerald-500"
+                ? "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-800 hover:border-emerald-600"
                 : isLocked
-                  ? "bg-[var(--sunken)] text-[var(--text-3)] border border-[var(--line)] cursor-not-allowed opacity-50"
-                  : "bg-[var(--surface)] text-[var(--text-3)] border border-[var(--line-control)] hover:border-emerald-500 hover:text-emerald-600",
+                  ? "bg-[var(--sunken)] text-[var(--text-2)] border border-[var(--line)] cursor-not-allowed opacity-50"
+                  : "bg-[var(--surface)] text-[var(--text-2)] border border-[var(--line-control)] hover:border-emerald-600 hover:text-emerald-700",
           )}
         >
           {isCompleted ? (
@@ -412,14 +398,13 @@ const CourseNodeComponent = ({
           ) : isPlanned ? (
             <Circle size={9} strokeWidth={2.5} className="fill-current" />
           ) : isLocked ? (
-            <Lock size={10} className="text-[var(--text-3)]" />
+            <Lock size={10} className="text-[var(--text-2)]" />
           ) : (
             <XIcon size={11} strokeWidth={2.2} />
           )}
         </button>
       </div>
 
-      {/* Source Handle on Left (outputs dependencies) */}
       <Handle
         type="source"
         position={Position.Left}
