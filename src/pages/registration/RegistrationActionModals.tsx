@@ -1,11 +1,12 @@
 import React, { useEffect, useId, useRef } from "react";
 import {
+  CalendarRange,
   Check,
   CheckCircle2,
+  ListPlus,
   Pencil,
   Plus,
   RotateCcw,
-  Sparkle,
   Trash2,
   Zap,
 } from "lucide-react";
@@ -35,7 +36,7 @@ export const CompatibleElectivesModal: React.FC<
     dir="rtl"
     title={
       <span className="flex items-center gap-2 text-base font-bold text-[var(--text)]">
-        <Sparkle
+        <ListPlus
           size={18}
           className="text-amber-700 dark:text-amber-400"
           aria-hidden="true"
@@ -55,7 +56,7 @@ export const CompatibleElectivesModal: React.FC<
         لم يتم العثور على مواد اختيارية تطابق أوقات فراغ هذا الجدول حالياً.
       </div>
     ) : (
-      <div className="divide-y divide-[var(--line)] border border-[var(--line)] rounded-2xl overflow-hidden bg-[var(--surface)]">
+      <div className="divide-y divide-[var(--line)] border border-[var(--line)] rounded-[var(--r-surface)] overflow-hidden bg-[var(--surface)]">
         {compatibleElectives.map((item) => (
           <div
             key={item.course.id}
@@ -135,7 +136,7 @@ export const ResetPlanModal: React.FC<ResetPlanModalProps> = ({
         onClick={onRestoreRecommended}
         className="w-full p-3.5 rounded-[8px] border border-[var(--line)] hover:border-[var(--line-control)] bg-[var(--surface)] hover:bg-[var(--sunken)] text-right transition-all cursor-pointer flex items-start gap-3"
       >
-        <Sparkle
+        <CalendarRange
           size={18}
           className="text-[var(--text-2)] shrink-0 mt-0.5"
           aria-hidden="true"
@@ -154,7 +155,7 @@ export const ResetPlanModal: React.FC<ResetPlanModalProps> = ({
       <button
         type="button"
         onClick={onRestoreSnapshot}
-        className="w-full p-3.5 rounded-2xl border border-[var(--line)] hover:border-emerald-600 bg-[var(--surface)] hover:bg-emerald-500/5 text-right transition-all cursor-pointer flex items-start gap-3"
+        className="w-full p-3.5 rounded-[var(--r-surface)] border border-[var(--line)] hover:border-emerald-600 bg-[var(--surface)] hover:bg-emerald-500/5 text-right transition-all cursor-pointer flex items-start gap-3"
       >
         <CheckCircle2
           size={18}
@@ -174,7 +175,7 @@ export const ResetPlanModal: React.FC<ResetPlanModalProps> = ({
       <button
         type="button"
         onClick={onClearPlan}
-        className="w-full p-3.5 rounded-2xl border border-[var(--line)] hover:border-rose-600 bg-[var(--surface)] hover:bg-rose-500/5 text-right transition-all cursor-pointer flex items-start gap-3"
+        className="w-full p-3.5 rounded-[var(--r-surface)] border border-[var(--line)] hover:border-rose-600 bg-[var(--surface)] hover:bg-rose-500/5 text-right transition-all cursor-pointer flex items-start gap-3"
       >
         <Trash2
           size={18}
@@ -331,7 +332,7 @@ export const LiveAuthModal: React.FC<LiveAuthModalProps> = ({
       }
       bodyClassName="p-5 space-y-4 overflow-y-auto flex-1 custom-scrollbar"
     >
-      <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs text-[var(--text-2)] leading-relaxed space-y-1">
+      <div className="p-3 rounded-[var(--r-surface)] bg-rose-500/10 border border-rose-500/25 text-xs text-[var(--text-2)] leading-relaxed space-y-1">
         <span className="font-bold text-rose-700 dark:text-rose-300 block">
           تأكيد الاتصال برابط بوابة خضوري:
           https://edugate.ptuk.edu.ps/student/onlineRegistration

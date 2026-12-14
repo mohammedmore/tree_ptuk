@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { AlertTriangle, Sparkles } from "lucide-react";
+import { AlertTriangle, CalendarRange } from "lucide-react";
 import type { Course, ScheduleEntry } from "../data";
 import { SEMESTERS } from "../constants";
 import {
@@ -322,7 +322,7 @@ export const WeeklySchedulePage: React.FC<WeeklySchedulePageProps> = ({
       {conflictCount > 0 && (
         <div
           role="alert"
-          className="mx-4 sm:mx-6 mt-4 p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-800 dark:text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+          className="mx-4 sm:mx-6 mt-4 p-3.5 rounded-[var(--r-surface)] bg-rose-500/10 border border-rose-500/20 text-rose-800 dark:text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
         >
           <div className="flex items-center gap-3">
             <AlertTriangle
@@ -345,7 +345,7 @@ export const WeeklySchedulePage: React.FC<WeeklySchedulePageProps> = ({
             onClick={handleOpenSolver}
             className="shrink-0 flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold transition-all shadow-xs cursor-pointer text-xs"
           >
-            <Sparkles size={14} aria-hidden="true" />
+            <CalendarRange size={14} aria-hidden="true" />
             <span>حل التعارضات تلقائياً</span>
           </button>
         </div>

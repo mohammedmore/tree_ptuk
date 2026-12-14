@@ -1,11 +1,5 @@
 import React from "react";
-import {
-  Sparkles,
-  Target,
-  TrendingUp,
-  AlertTriangle,
-  ShieldAlert,
-} from "lucide-react";
+import { Target, TrendingUp, AlertTriangle, ShieldAlert } from "lucide-react";
 import type {
   TargetGPAResult,
   RetakeRecommendation,
@@ -318,7 +312,7 @@ export const GpaToolsAndSummary: React.FC<GpaToolsAndSummaryProps> = ({
               </div>
               {retakeRecommendations.length > 3 && (
                 <p className="text-[10px] sm:text-[11px] text-[var(--text-2)] text-center m-0 pt-1 border-t border-[var(--line-control)]">
-                  مرّر لأسفل داخل القائمة لعرض بقية المواد ↕
+                  مرّر لأسفل داخل القائمة لعرض بقية المواد
                 </p>
               )}
             </div>
@@ -418,7 +412,7 @@ export const GpaToolsAndSummary: React.FC<GpaToolsAndSummaryProps> = ({
           )}
           {cumulativeGPA > 0 && cumulativeGPA < 85 && projectedGPA >= 85 && (
             <div className="mt-2.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 rounded-lg flex items-center gap-1.5">
-              <Sparkles
+              <TrendingUp
                 size={13}
                 className="shrink-0 text-amber-700 dark:text-amber-400"
                 aria-hidden="true"

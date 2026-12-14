@@ -155,7 +155,7 @@ export const PlanCanvas: React.FC<PlanCanvasProps> = ({
   return (
     <div className="flex-1 h-full min-h-[420px] relative bg-[var(--bg)]">
       {filteredCourseIds && filteredCourseIds.size === 0 && (
-        <div className="absolute inset-x-0 top-1/4 z-20 mx-auto max-w-sm p-6 rounded-2xl bg-[var(--surface)] border border-[var(--line)] text-center space-y-2.5 pointer-events-auto">
+        <div className="absolute inset-x-0 top-1/4 z-20 mx-auto max-w-sm p-6 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)] text-center space-y-2.5 pointer-events-auto">
           <p className="text-[14.5px] font-bold text-[var(--text)] m-0">
             لا توجد مواد مطابقة للبحث أو التصفية الحالية
           </p>

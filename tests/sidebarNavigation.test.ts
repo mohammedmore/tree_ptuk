@@ -239,6 +239,25 @@ describe("Editorial Sidebar & Shell Navigation Verification Suite (Milestone 3)"
         html.includes('aria-expanded="false"'),
         "Collapse button must declare aria-expanded='false'",
       );
+      // Overflow & non-overlapping collapsed rail invariants
+      assert.ok(
+        html.includes("overflow-hidden"),
+        "Collapsed sidebar aside must apply overflow-hidden to prevent button bleed",
+      );
+      assert.ok(
+        html.includes("flex-col justify-center py-2 px-1 gap-1.5"),
+        "Collapsed sidebar footer must stack actions vertically so Theme/Language/Privacy buttons do not overlap or clip",
+      );
+      assert.equal(
+        html.includes(">AR<"),
+        false,
+        "Collapsed sidebar must omit wide AR text label inside the 68px rail",
+      );
+      assert.ok(
+        html.includes("تفعيل وضع الخصوصية") &&
+          html.includes("استوديو تخصيص الثيمات والألوان"),
+        "Collapsed sidebar must keep Theme Studio and Privacy Mask buttons rendered and accessible",
+      );
     });
   });
 

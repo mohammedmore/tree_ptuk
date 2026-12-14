@@ -62,7 +62,7 @@ export const TuitionSummaryWidget: React.FC<TuitionSummaryWidgetProps> = ({
       }
       bodyClassName="p-5 space-y-4 overflow-y-auto flex-1 custom-scrollbar"
     >
-      <div className="p-3.5 rounded-2xl bg-[var(--sunken)]/50 border border-[var(--line)] space-y-2 text-xs">
+      <div className="p-3.5 rounded-[var(--r-surface)] bg-[var(--sunken)]/50 border border-[var(--line)] space-y-2 text-xs">
         <div className="flex justify-between items-center">
           <span className="text-[var(--text-2)]">
             الساعات المعتمدة في {planTitle}:
@@ -104,7 +104,7 @@ export const TuitionSummaryWidget: React.FC<TuitionSummaryWidgetProps> = ({
       </div>
 
       {/* Comparison with student balance */}
-      <div className="p-3 rounded-2xl bg-indigo-500/5 border border-indigo-500/20 text-xs space-y-1">
+      <div className="p-3 rounded-[var(--r-surface)] bg-indigo-500/5 border border-indigo-500/20 text-xs space-y-1">
         <div className="flex justify-between">
           <span className="text-[var(--text-2)]">
             رصيدك المالي المتاح في حسابك الجامعي:

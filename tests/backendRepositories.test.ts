@@ -7,7 +7,6 @@ import {
   readdirSync,
   rmSync,
   statSync,
-  writeFileSync,
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -96,8 +95,8 @@ describe("M2.2 Backend Persistence Repositories & Observability (Isolated)", () 
     assert.deepEqual(readdirSync(isolatedRoot), []);
   });
 
-  test("2. Explicit idempotent initDatabaseStore(), WAL mode, path rebinding, and one-time legacy db.json migration", async () => {
-    const { initDatabaseStore, closeDatabaseStore, getRepositories } =
+  test("2. Explicit idempotent initDatabaseStore(), WAL mode, and path rebinding", async () => {
+    const { initDatabaseStore, closeDatabaseStore } =
       await import("../server/repositories/index.js");
     const { getSqliteDb } = await import("../server/sqliteDb.js");
 
@@ -108,7 +107,6 @@ describe("M2.2 Backend Persistence Repositories & Observability (Isolated)", () 
 
     const first = await initDatabaseStore({
       dataDir: dirA,
-      disableLegacyMigration: true,
       force: true,
     });
     assert.equal(first.initialized, true);
@@ -127,70 +125,12 @@ describe("M2.2 Backend Persistence Repositories & Observability (Isolated)", () 
     assert.equal(second.initialized, true);
     assert.equal(second.migrated, false);
 
-    // One-time legacy migration in dirB
-    writeFileSync(
-      path.join(dirB, "db.json"),
-      JSON.stringify({
-        courses: {
-          "12140101": {
-            code: "12140101",
-            name: "مقدمة في هندسة الحاسوب",
-            type: "متطلب تخصص",
-            sections: [
-              {
-                sec: "1",
-                instructor: "د. سليم",
-                room: "B101",
-                building: "الهندسة",
-                status: "مفتوحة",
-                blocks: [
-                  {
-                    days: ["الأحد", "الثلاثاء"],
-                    start: 9,
-                    end: 10.5,
-                    rawTime: "09:00 - 10:30",
-                  },
-                ],
-              },
-            ],
-          },
-        },
-        majors: {
-          cse: { id: "cse", name: "dummy", courses: [] },
-        },
-        students: {
-          "202310001": {
-            studentId: "202310001",
-            studentName: "طالب مهاجر",
-            isLiveEdugate: true,
-            gpa: 85,
-          },
-        },
-      }),
-      "utf8",
-    );
-
-    const migratedInit = await initDatabaseStore({ dataDir: dirB });
-    assert.equal(migratedInit.initialized, true);
-    assert.equal(migratedInit.migrated, true);
-
-    const repos = getRepositories();
-    const migratedCourse =
-      await repos.courseRepository.getCourseByCode("12140101");
-    assert.ok(migratedCourse);
-    assert.equal(migratedCourse.sections.length, 1);
-
-    const migratedStudent =
-      repos.studentRepository.getStudentRecord("202310001");
-    assert.ok(migratedStudent);
-    assert.equal(migratedStudent.studentName, "طالب مهاجر");
-
-    // Legacy dummy 'cse' was skipped during migration
-    const majors = repos.majorRepository.getMajors();
-    assert.equal(
-      majors.some((m: any) => m.id === "cse"),
-      false,
-    );
+    // Path rebinding to dirB initializes a fresh isolated SQLite store
+    const rebound = await initDatabaseStore({ dataDir: dirB });
+    assert.equal(rebound.initialized, true);
+    assert.equal(rebound.migrated, false);
+    assert.equal(rebound.sqlitePath, path.join(dirB, "planner.sqlite"));
+    assert.equal(existsSync(path.join(dirB, "planner.sqlite")), true);
 
     closeDatabaseStore();
   });
@@ -769,23 +709,6 @@ describe("M2.2 Backend Persistence Repositories & Observability (Isolated)", () 
     } = await import("../server/repositories/index.js");
 
     // 8a. Concurrent cold-start initDatabaseStore() single-flight deduplication
-    writeFileSync(
-      path.join(concurrentDir, "db.json"),
-      JSON.stringify({
-        courses: {
-          "19040112": {
-            code: "19040112",
-            name: "برمجة الحاسوب (A, B)",
-            type: "تخصص",
-            sections: [],
-          },
-        },
-        majors: {},
-        students: {},
-      }),
-      "utf8",
-    );
-
     const [initA, initB] = await Promise.all([
       initDatabaseStore({ dataDir: concurrentDir }),
       initDatabaseStore({ dataDir: concurrentDir }),
@@ -794,8 +717,8 @@ describe("M2.2 Backend Persistence Repositories & Observability (Isolated)", () 
     assert.equal(initB.initialized, true);
     assert.equal(initA.sqlitePath, initB.sqlitePath);
     // Single-flight guarantees both callers share the exact same initialization result
-    assert.equal(initA.migrated, true);
-    assert.equal(initB.migrated, true);
+    assert.equal(initA.migrated, false);
+    assert.equal(initB.migrated, false);
     assert.strictEqual(initA, initB);
 
     closeDatabaseStore();

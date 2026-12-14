@@ -189,6 +189,8 @@ export const GlobalModalsContainer: React.FC<GlobalModalsContainerProps> = ({
           onClose={() => ui.setShowMajorSelector(false)}
           onSelectMajor={onSelectMajor}
           currentMajorId={activeMajorId}
+          isGuest={!currentStudent}
+          onOpenLogin={() => navigateTo("login")}
         />
       )}
 

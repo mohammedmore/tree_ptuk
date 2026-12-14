@@ -139,7 +139,7 @@ export const ScheduleComparisonPanel: React.FC<
   return (
     <section
       aria-label="مقارنة الجداول جنباً إلى جنب"
-      className="mt-3 rounded-2xl border border-[var(--line)] bg-[var(--sunken)] p-3.5 space-y-3.5 animate-in fade-in duration-200"
+      className="mt-3 rounded-[var(--r-surface)] border border-[var(--line)] bg-[var(--sunken)] p-3.5 space-y-3.5 animate-in fade-in duration-200"
     >
       <div className="flex items-center justify-between border-b border-[var(--line)] pb-2">
         <div className="flex items-center gap-2">

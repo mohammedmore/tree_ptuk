@@ -43,6 +43,7 @@ import {
   createSemesterDraft,
 } from "../../core/scheduleDrafts";
 import { hasStudentAcademicWarning } from "../../core/academicPolicy";
+import { UI_COPY } from "../../constants/uiCopy";
 import { useAcademicStore } from "../../stores";
 import { readAppStorageValue } from "../../appStorage";
 import {
@@ -648,7 +649,7 @@ export const WeeklyScheduleModal: React.FC<WeeklyScheduleModalProps> = ({
     const perm = await ensureNotificationPermission();
     if (perm === "granted") {
       sendBrowserNotification(
-        "🔔 تم تتبع الشعب المغلقة في الجدول",
+        "تم تفعيل تتبع الشعب المغلقة في الجدول",
         `تتم الآن مراقبة (${closedSections.length}) شعبة مغلقة عبر المتصفح. ستصلك رسالة فورية عند توفر مقعد.`,
       );
       setTrackedFeedback(
@@ -781,7 +782,7 @@ export const WeeklyScheduleModal: React.FC<WeeklyScheduleModalProps> = ({
           <div className="flex flex-col sm:flex-row gap-2 sm:gap-4 mb-3 sm:mb-4 items-center justify-between">
             <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-[var(--text)]">
               <Calendar size={18} className="text-[var(--accent)]" />
-              <span>مولّد الجدول الدراسي الذكي</span>
+              <span>{UI_COPY.scheduleGenerator}</span>
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3 w-full md:w-auto">
@@ -811,7 +812,7 @@ export const WeeklyScheduleModal: React.FC<WeeklyScheduleModalProps> = ({
           <section className="flex-1 min-h-0 flex flex-col gap-3 overflow-y-auto">
             <section
               aria-label="اختيار المساقات"
-              className="shrink-0 rounded-2xl border border-[var(--line)] bg-[var(--sunken)] p-3"
+              className="shrink-0 rounded-[var(--r-surface)] border border-[var(--line)] bg-[var(--sunken)] p-3"
             >
               <SolverCourseSelector
                 syncInfo={syncInfo}

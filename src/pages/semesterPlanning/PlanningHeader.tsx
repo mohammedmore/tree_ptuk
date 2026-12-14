@@ -1,11 +1,11 @@
 import React from "react";
 import {
   ArrowRight,
+  CalendarRange,
   ChevronDown,
   Columns,
   AlertTriangle,
   Plus,
-  Sparkles,
   CheckCircle2,
   Check,
   Sun,
@@ -14,6 +14,7 @@ import {
   GitFork,
   Clock,
 } from "lucide-react";
+import { UI_COPY } from "../../constants/uiCopy";
 import { cn } from "../../utils";
 import { triggerHaptic } from "../../utils/haptics";
 import type { PlanScenario } from "../../core/planScenarios";
@@ -131,7 +132,7 @@ export const PlanningHeader: React.FC<PlanningHeaderProps> = ({
                 className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/25 inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
                 title="سقف 21س مفعّل تلقائياً وفق أنظمة خضوري (المعدل التراكمي ≥ 80% أو متوقع تخرجه)"
               >
-                <Sparkles size={11} className="shrink-0" />
+                <CheckCircle2 size={11} className="shrink-0" />
                 <span>سقف المتفوقين ({creditLimit}س)</span>
               </span>
             ) : null}
@@ -157,16 +158,12 @@ export const PlanningHeader: React.FC<PlanningHeaderProps> = ({
                 <optgroup label="── الفصول السابقة والمعتمدة بالسجل ──">
                   {transcriptOptions.map((s) => {
                     const transRecord = transcriptSemestersMap.get(s);
-                    const icon = transRecord?.isCurrentOrInProgress
-                      ? "⏳"
-                      : "✓";
                     const statusSuffix = transRecord?.isCurrentOrInProgress
                       ? " (قيد الدراسة)"
-                      : "";
+                      : " (معتمد)";
                     return (
                       <option key={s} value={s}>
-                        {icon} {s} ({transRecord?.originalTitle || s})
-                        {statusSuffix}
+                        {s} ({transRecord?.originalTitle || s}){statusSuffix}
                       </option>
                     );
                   })}
@@ -178,7 +175,7 @@ export const PlanningHeader: React.FC<PlanningHeaderProps> = ({
                   const isUp = s === upcomingPlanningSemester;
                   return (
                     <option key={s} value={s}>
-                      {isUp ? `★ ${s} (فصل التخطيط القادم)` : s}
+                      {isUp ? `${s} (فصل التخطيط القادم)` : s}
                     </option>
                   );
                 })}
@@ -225,10 +222,12 @@ export const PlanningHeader: React.FC<PlanningHeaderProps> = ({
                 type="button"
                 onClick={() => handleAutoPlanToGraduation(false)}
                 className="h-full px-2.5 text-[11px] sm:text-[12px] font-medium hover:bg-[var(--accent-soft)] transition-colors cursor-pointer flex items-center gap-1.5"
-                title="توزيع المساقات المتبقية بتوازن ذكي حتى التخرج وفق مواسم الطرح والمتطلبات"
+                title="توزيع المساقات المتبقية تلقائياً حتى التخرج وفق مواسم الطرح والمتطلبات"
               >
-                <Sparkles size={13} className="text-[var(--accent)]" />
-                <span className="hidden sm:inline">توزيع ذكي</span>
+                <CalendarRange size={13} className="text-[var(--accent)]" />
+                <span className="hidden sm:inline">
+                  {UI_COPY.autoDistributeShort}
+                </span>
                 <span className="sm:hidden">توزيع</span>
               </button>
               <div className="w-[1px] h-4 bg-[var(--accent)]/30" />
@@ -256,8 +255,8 @@ export const PlanningHeader: React.FC<PlanningHeaderProps> = ({
                 className="absolute top-full mt-1.5 right-0 min-w-[240px] sm:min-w-[270px] bg-[var(--surface)] border border-[var(--line-control)] rounded-[var(--r-control)] z-50 py-1 text-right"
               >
                 <div className="px-3 py-1.5 text-[11px] font-bold text-[var(--text-2)] border-b border-[var(--line-control)] mb-1 flex items-center justify-between">
-                  <span>خيارات التوزيع الذكي</span>
-                  <Sparkles size={12} className="text-[var(--accent)]" />
+                  <span>{UI_COPY.autoDistributeOptions}</span>
+                  <CalendarRange size={12} className="text-[var(--accent)]" />
                 </div>
                 <button
                   type="button"
@@ -404,7 +403,7 @@ export const PlanningHeader: React.FC<PlanningHeaderProps> = ({
                       title="سقف المتفوقين متاح وفق شروط تعليمات خضوري"
                     >
                       <div className="flex items-center gap-2">
-                        <Sparkles
+                        <CheckCircle2
                           size={13}
                           className={
                             localHighGpa

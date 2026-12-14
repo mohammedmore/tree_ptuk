@@ -5,7 +5,8 @@ import {
   Clock,
   Columns,
   Filter,
-  Sparkles,
+  UserRound,
+  BusFront,
 } from "lucide-react";
 import type {
   CatalogCourse,
@@ -136,7 +137,7 @@ export const SolverPreferencesForm: React.FC<SolverPreferencesFormProps> = ({
             )}
             title="تفعيل نمط المسافر/الموظف بنقرة واحدة (ضغط أيام الدوام، أقصى فراغ 1 ساعة، محاضرات بين 08:30/09:00 و 15:30)"
           >
-            <span className="text-sm">🚌</span>
+            <BusFront size={14} aria-hidden="true" />
             <span>نمط المسافر/الموظف</span>
             {isCommuterActive && (
               <span className="rounded-full bg-amber-600 text-white px-1.5 py-0.2 text-[10px] font-bold">
@@ -174,7 +175,7 @@ export const SolverPreferencesForm: React.FC<SolverPreferencesFormProps> = ({
 
           {preferredDoctor && (
             <div className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3 text-xs font-bold text-[var(--accent)] shadow-2xs">
-              <Sparkles size={14} className="text-[var(--accent)]" />
+              <UserRound size={14} className="text-[var(--accent)]" />
               <span>تفضيل د. {preferredDoctor}</span>
               <button
                 type="button"
@@ -211,7 +212,7 @@ export const SolverPreferencesForm: React.FC<SolverPreferencesFormProps> = ({
       {isFiltersOpen && (
         <section
           aria-label="قيود الجدول المقترح"
-          className="grid gap-4 rounded-2xl border border-[var(--line)] bg-[var(--sunken)] p-4 transition-all"
+          className="grid gap-4 rounded-[var(--r-surface)] border border-[var(--line)] bg-[var(--sunken)] p-4 transition-all"
         >
           <div className="flex items-center justify-between border-b border-[var(--line)] pb-2">
             <h3 className="text-xs font-black text-[var(--text)] flex items-center gap-1.5">

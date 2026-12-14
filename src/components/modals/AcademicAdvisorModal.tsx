@@ -4,7 +4,7 @@ import {
   Compass,
   AlertTriangle,
   GitFork,
-  Sparkles,
+  ClipboardList,
   Calculator,
   CheckCircle2,
   Lock,
@@ -151,7 +151,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
   </div>
   ${semestersHtml}
   <div style="margin-top: 24px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 12px;">
-    تم إنشاء هذه الوثيقة آلياً عبر نظام المنسق الذكي وجدولة المساقات PTUK Academic Planner.
+    تم إنشاء هذه الوثيقة من بيانات خطتك في PTUK Planner.
   </div>
   <script>
     window.onload = function() {
@@ -230,7 +230,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      ariaLabel="المرشد الأكاديمي الذكي ومحلل المسار الحرج"
+      ariaLabel="المرشد الأكاديمي ومحلل المسار الحرج"
       maxWidth="max-w-4xl"
       hideCloseButton
       dir="rtl"
@@ -240,7 +240,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--line)] bg-[var(--surface-sunken)]/40 shrink-0">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-2xl flex items-center justify-center text-white bg-indigo-600 shadow-md shadow-indigo-600/20">
+          <div className="p-2.5 rounded-[var(--r-surface)] flex items-center justify-center text-white bg-indigo-600 shadow-md shadow-indigo-600/20">
             <Compass size={22} />
           </div>
           <div>
@@ -305,7 +305,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
               : "text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]",
           )}
         >
-          <Sparkles size={15} />
+          <ClipboardList size={15} />
           <span>الخطة المقترحة للفصل القادم</span>
         </button>
 
@@ -359,7 +359,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
                 </p>
               </div>
 
-              <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)] text-center shrink-0 min-w-36">
+              <div className="p-3 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)] text-center shrink-0 min-w-36">
                 <span className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">
                   الساعات المتبقية
                 </span>
@@ -385,7 +385,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
                   <div
                     key={b.courseId}
                     className={cn(
-                      "p-4 rounded-2xl border transition-all flex flex-col justify-between space-y-3",
+                      "p-4 rounded-[var(--r-surface)] border transition-all flex flex-col justify-between space-y-3",
                       b.isCriticalBottleneck
                         ? "bg-amber-500/5 border-amber-500/30 dark:bg-amber-500/10"
                         : "bg-[var(--surface-sunken)]/40 border-[var(--line)]",
@@ -452,7 +452,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
         {/* TAB 2: WHAT-IF DELAY SIMULATOR */}
         {activeTab === "whatif" && (
           <div className="space-y-6">
-            <div className="p-4 rounded-2xl bg-[var(--surface-sunken)]/50 border border-[var(--line)] space-y-3">
+            <div className="p-4 rounded-[var(--r-surface)] bg-[var(--surface-sunken)]/50 border border-[var(--line)] space-y-3">
               <label
                 htmlFor={whatIfSelectId}
                 className="block text-xs font-bold text-[var(--text-2)]"
@@ -490,7 +490,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
                           : "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300",
                   )}
                 >
-                  <div className="p-2.5 rounded-2xl bg-[var(--surface)] text-current shrink-0 shadow-xs">
+                  <div className="p-2.5 rounded-[var(--r-surface)] bg-[var(--surface)] text-current shrink-0 shadow-xs">
                     <AlertTriangle size={24} />
                   </div>
                   <div className="space-y-1.5">
@@ -514,7 +514,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
 
                 {/* Impact Numbers Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="p-4 rounded-2xl bg-[var(--surface-sunken)]/40 border border-[var(--line)] text-center">
+                  <div className="p-4 rounded-[var(--r-surface)] bg-[var(--surface-sunken)]/40 border border-[var(--line)] text-center">
                     <span className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">
                       تأخير التخرج المتوقع
                     </span>
@@ -525,7 +525,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
                     </span>
                   </div>
 
-                  <div className="p-4 rounded-2xl bg-[var(--surface-sunken)]/40 border border-[var(--line)] text-center">
+                  <div className="p-4 rounded-[var(--r-surface)] bg-[var(--surface-sunken)]/40 border border-[var(--line)] text-center">
                     <span className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">
                       مساقات تُحجب في الفصل القادم
                     </span>
@@ -534,7 +534,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
                     </span>
                   </div>
 
-                  <div className="p-4 rounded-2xl bg-[var(--surface-sunken)]/40 border border-[var(--line)] text-center">
+                  <div className="p-4 rounded-[var(--r-surface)] bg-[var(--surface-sunken)]/40 border border-[var(--line)] text-center">
                     <span className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">
                       إجمالي المساقات المتأثرة
                     </span>
@@ -546,7 +546,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
 
                 {/* Blocked Courses List */}
                 {whatIfAnalysis.directlyBlockedCourses.length > 0 && (
-                  <div className="p-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] space-y-2">
+                  <div className="p-4 rounded-[var(--r-surface)] border border-[var(--line)] bg-[var(--surface)] space-y-2">
                     <h5 className="text-xs font-bold text-[var(--text-2)]">
                       المساقات الممنوعة مباشرة من التسجيل في الفصل القادم إذا لم
                       تجتز هذا المساق:
@@ -592,7 +592,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
               </div>
 
               <div className="flex items-center gap-3">
-                <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)] text-center shrink-0 min-w-28">
+                <div className="p-3 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)] text-center shrink-0 min-w-28">
                   <span className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">
                     إجمالي الساعات
                   </span>
@@ -607,7 +607,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
                       onApplyRecommendedPlan(recommendation.recommendedCourses);
                       onClose();
                     }}
-                    className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md shadow-indigo-600/20 transition-all cursor-pointer whitespace-nowrap"
+                    className="flex items-center gap-2 px-4 py-3 rounded-[var(--r-surface)] bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md shadow-indigo-600/20 transition-all cursor-pointer whitespace-nowrap"
                   >
                     <CheckCircle2 size={16} />
                     <span>اعتماد هذه الخطة</span>
@@ -617,7 +617,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
             </div>
 
             {/* Recommended Courses Table */}
-            <div className="border border-[var(--line)] rounded-2xl overflow-hidden bg-[var(--surface)]">
+            <div className="border border-[var(--line)] rounded-[var(--r-surface)] overflow-hidden bg-[var(--surface)]">
               <table className="w-full text-right text-xs">
                 <thead className="bg-[var(--surface-sunken)]/60 text-[var(--text-3)] font-semibold border-b border-[var(--line)]">
                   <tr>
@@ -684,7 +684,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-center text-xs shrink-0">
-                <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
+                <div className="p-3 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)]">
                   <span className="text-[10px] text-[var(--text-3)] block mb-1">
                     المعدل الحالي
                   </span>
@@ -692,7 +692,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
                     {studentGpa}%
                   </span>
                 </div>
-                <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
+                <div className="p-3 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)]">
                   <span className="text-[10px] text-[var(--text-3)] block mb-1">
                     الساعات المنجزة
                   </span>
@@ -715,7 +715,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
                   return (
                     <div
                       key={c.id}
-                      className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-between gap-4 text-xs"
+                      className="p-3 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)] flex items-center justify-between gap-4 text-xs"
                     >
                       <div className="min-w-0 flex-1">
                         <span className="font-mono text-[10px] text-[var(--text-3)] block">
@@ -870,7 +870,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-center text-xs shrink-0">
-                <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
+                <div className="p-3 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)]">
                   <span className="text-[10px] text-[var(--text-3)] block mb-1">
                     الساعات المتبقية
                   </span>
@@ -879,7 +879,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
                     {roadmapResult.totalCurriculumCredits} س
                   </span>
                 </div>
-                <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
+                <div className="p-3 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)]">
                   <span className="text-[10px] text-[var(--text-3)] block mb-1">
                     المساقات الحرجة
                   </span>
@@ -902,7 +902,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
                   return (
                     <div
                       key={sem.semesterNumber}
-                      className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--line)] space-y-3 hover:border-indigo-500/30 transition-all shadow-2xs"
+                      className="p-4 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)] space-y-3 hover:border-indigo-500/30 transition-all shadow-2xs"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
@@ -945,7 +945,7 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
                                   </span>
                                   {isBottleneck && (
                                     <span className="text-[9px] font-bold px-1 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
-                                      ⚡ حرج
+                                      حرج
                                     </span>
                                   )}
                                 </div>

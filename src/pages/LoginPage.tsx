@@ -7,6 +7,7 @@ import {
 } from "../services/studentService";
 import { cn } from "../utils";
 import LoginSyncExperience from "../components/auth/LoginSyncExperience";
+import type { SyncStageId } from "../components/auth/SyncPipelineRadar";
 import { playSyncSound } from "../utils/syncAudio";
 import { triggerHaptic } from "../utils/haptics";
 import { RetrieveScheduleForm } from "./login/RetrieveScheduleForm";
@@ -38,6 +39,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [rememberMe, setRememberMe] = useState(true);
   const [demoMode, setDemoMode] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [syncStage, setSyncStage] = useState<SyncStageId>("verify");
   const [isSuccess, setIsSuccess] = useState(false);
   const [profileReady, setProfileReady] = useState<StudentSyncProfile | null>(
     null,
@@ -64,6 +66,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       abortControllerRef.current = null;
     }
     setIsLoading(false);
+    setSyncStage("verify");
     setIsSuccess(false);
     setProfileReady(null);
     profileReadyRef.current = null;
@@ -98,6 +101,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     const controller = new AbortController();
     abortControllerRef.current = controller;
     setIsLoading(true);
+    setSyncStage("verify");
     setIsSuccess(false);
     setProfileReady(null);
 
@@ -114,6 +118,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         // Ignore storage write issues
       }
 
+      setSyncStage("record");
       const profile = await syncStudentProfile(
         cleanUser,
         demoMode ? password || "demo" : password,
@@ -121,13 +126,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         controller.signal,
       );
 
+      setSyncStage("plan");
       if (profile.fromCache || demoMode || Date.now() - startTime < 800) {
+        setSyncStage("ready");
         onLoginSuccess(profile);
         return;
       }
 
       profileReadyRef.current = profile;
       setProfileReady(profile);
+      setSyncStage("ready");
       setIsSuccess(true);
       playSyncSound("complete");
       triggerHaptic("success");
@@ -240,6 +248,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         {isLoading ? (
           <LoginSyncExperience
             studentId={username.trim()}
+            stage={syncStage}
             isSuccess={isSuccess}
             onCancel={handleCancelSync}
             onProceedToPlanner={handleProceedToPlanner}

@@ -95,7 +95,7 @@ export const SeatWatcherPanel: React.FC<SeatWatcherPanelProps> = ({
         role="status"
         aria-live="polite"
         aria-atomic="true"
-        className="p-2.5 rounded-2xl bg-[var(--sunken)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-xs"
+        className="p-2.5 rounded-[var(--r-surface)] bg-[var(--sunken)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-xs"
       >
         <div className="flex items-center gap-2 text-[var(--text)]">
           {isStreamConnected ? (
@@ -142,7 +142,7 @@ export const SeatWatcherPanel: React.FC<SeatWatcherPanelProps> = ({
       </div>
 
       {onToggleAutoSnipe && (
-        <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)] text-xs">
+        <div className="flex items-center justify-between p-3 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)] text-xs">
           <label
             htmlFor={autoSnipeId}
             className="flex items-center gap-2 cursor-pointer font-semibold text-[var(--text)]"

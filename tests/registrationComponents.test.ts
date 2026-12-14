@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
   calculateDetailedTuition,
   calculateSectionSaturation,
@@ -12,9 +14,11 @@ import {
   RegistrationSectionItem,
 } from "../src/core/semesterRegistration";
 import {
+  PlanItemsTable,
   parseTuitionNumericInput,
   formatSeatAvailabilityLabel,
 } from "../src/components/registration";
+import type { Course } from "../src/data";
 import {
   clearPersistedIdempotencyKey,
   extractTimesFromItem,
@@ -109,6 +113,90 @@ test("isSectionClosed identifies closed sections correctly", () => {
   assert.equal(isSectionClosed(42, 40), true);
   assert.equal(isSectionClosed(39, 40), false);
   assert.equal(isSectionClosed(undefined, 40), false);
+  assert.equal(isSectionClosed(null, null, "مغلقة"), true);
+  assert.equal(isSectionClosed(null, null, "مفتوحة"), false);
+});
+
+test("PlanItemsTable labels closed null/null sections as مغلقة (غير محدد) and مغلقة in <option>", () => {
+  const courseMap = new Map<string, Course>([
+    [
+      "15200106",
+      {
+        id: "15200106",
+        name: "لغة إنجليزية",
+        prerequisites: [],
+        credits: 3,
+        category: "متطلب جامعة إجباري",
+        sections: [
+          {
+            sec: "9",
+            instructor: "د. سامي خليل",
+            status: "مغلقة",
+            capacity: null,
+            registered: null,
+          },
+          {
+            sec: "1",
+            instructor: "د. أحمد",
+            status: "مفتوحة",
+            capacity: 25,
+            registered: 16,
+          },
+          {
+            sec: "2",
+            instructor: "د. سارة",
+            status: "مفتوحة",
+            capacity: null,
+            registered: null,
+          },
+        ],
+      },
+    ],
+  ]);
+
+  const html = renderToStaticMarkup(
+    React.createElement(PlanItemsTable, {
+      items: [
+        {
+          courseId: "15200106",
+          courseName: "لغة إنجليزية",
+          credits: 3,
+          section: "9",
+          priority: 2,
+        },
+      ],
+      activeTab: "A",
+      courseMap,
+      enrolledCoursesMap: new Map(),
+      seatWatchList: [],
+      currentWeeklySchedule: {},
+      onMovePriority: () => {},
+      onUpdateSection: () => {},
+      onSetReserveSection: () => {},
+      onRemoveItem: () => {},
+      onOpenAddModal: () => {},
+      onImportWeeklySchedule: () => {},
+      onAddWatchedSection: () => {},
+    }),
+  );
+
+  assert.ok(
+    html.includes("مغلقة (غير محدد)"),
+    "Closed null/null section badge must render مغلقة (غير محدد)",
+  );
+  assert.equal(
+    html.includes("مفتوحة (غير محدد)"),
+    false,
+    "Closed null/null section badge must not render مفتوحة (غير محدد)",
+  );
+  assert.ok(
+    html.includes("شعبة 9 - د. سامي خليل (مغلقة)"),
+    "Closed null/null section <option> must indicate (مغلقة)",
+  );
+  assert.ok(
+    html.includes("شعبة 2 - د. سارة (متاحة)"),
+    "Open null/null section <option> must indicate (متاحة)",
+  );
 });
 
 test("movePlanItemPriority respects boundary conditions and shifts properly", () => {

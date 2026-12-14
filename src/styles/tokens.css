@@ -36,6 +36,10 @@
   --s-7: 48px;
   --s-8: 64px;
 
+  /* Editorial section rule (replaces boxed cards for page sections) */
+  --rule: 1px solid var(--line);
+  --section-gap: var(--s-6);
+
   /* Border Radii */
   --r-control: 6px;
   --r-surface: 10px;

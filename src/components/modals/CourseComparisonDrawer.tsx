@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useId } from "react";
 import { X, Sliders, ArrowRightLeft, Plus, Trash2 } from "lucide-react";
 import { BaseModal } from "../common/BaseModal";
+import { UI_COPY } from "../../constants/uiCopy";
+import { getCourseDetails } from "../../core/courseExplanations";
 import type { Course } from "../../data";
 import { triggerHaptic } from "../../utils/haptics";
 
@@ -93,6 +95,11 @@ export const CourseComparisonDrawer: React.FC<CourseComparisonDrawerProps> = ({
     });
 
     const allPrereqsMet = prereqStatus.every((p) => p.satisfied);
+    const officialDescription = getCourseDetails(
+      c,
+      courses,
+      completedCourses,
+    ).description;
 
     return (
       <div className="flex-1 flex flex-col bg-[var(--sunken)]/40 rounded-xl p-4 border border-[var(--line)] space-y-4">
@@ -114,7 +121,7 @@ export const CourseComparisonDrawer: React.FC<CourseComparisonDrawerProps> = ({
               }`}
             >
               {isCompleted
-                ? "منجزة ✓"
+                ? "منجزة"
                 : isPlanned
                   ? `مخططة (${plannedCourses[c.id]})`
                   : allPrereqsMet
@@ -160,7 +167,7 @@ export const CourseComparisonDrawer: React.FC<CourseComparisonDrawerProps> = ({
                           : "text-rose-600 dark:text-rose-400"
                       }`}
                     >
-                      {p.satisfied ? "مستوفى ✓" : "غير مستوفى ✕"}
+                      {p.satisfied ? "مستوفى" : "غير مستوفى"}
                     </span>
                   </div>
                 ))}
@@ -182,8 +189,7 @@ export const CourseComparisonDrawer: React.FC<CourseComparisonDrawerProps> = ({
               وصف المساق ومحتواه:
             </span>
             <p className="text-[11px] text-[var(--text-2)] leading-relaxed bg-[var(--surface)] p-2 rounded border border-[var(--line)]">
-              {(c as any).description ||
-                `مساق معتمد ضمن الخطة الدراسية يركز على تزويد الطالب بالمعارف والمهارات الأساسية في مجال «${c.name}».`}
+              {officialDescription ?? UI_COPY.noOfficialDescription}
             </p>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { Sparkles } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import type { Course, ScheduleEntry } from "../data";
 import { SEMESTERS } from "../constants";
 import {
@@ -56,6 +56,7 @@ export type { CourseSectionBlock, CourseSectionInfo, RegistrationCourse };
 interface RegistrationPageProps {
   courses: (Course | RegistrationCourse)[];
   selectedSemester?: string;
+  isAdmin?: boolean;
   currentWeeklySchedule?: Record<string, ScheduleEntry>;
   onApplyRegisteredSchedule?: (schedule: Record<string, ScheduleEntry>) => void;
   onNavigateToSchedule?: () => void;
@@ -65,6 +66,7 @@ interface RegistrationPageProps {
 export const RegistrationPage: React.FC<RegistrationPageProps> = ({
   courses,
   selectedSemester = SEMESTERS[0] ?? "",
+  isAdmin = false,
   currentWeeklySchedule = {},
   onApplyRegisteredSchedule,
   onNavigateToSchedule,
@@ -263,7 +265,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
       className={cn(
         "flex-1 flex flex-col w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6",
         isLiteMode &&
-          "lite-mode select-none [&_*]:transition-none [&_*]:shadow-none [&_*]:backdrop-blur-none",
+          "lite-mode select-none [&_*]:transition-none [&_*]:shadow-none",
       )}
       dir="rtl"
     >
@@ -272,9 +274,9 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[var(--surface)] text-[var(--text)] border border-[var(--accent)] px-4 py-2.5 rounded-2xl flex items-center gap-2 text-sm font-semibold"
+          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[var(--surface)] text-[var(--text)] border border-[var(--accent)] px-4 py-2.5 rounded-[var(--r-surface)] shadow-[var(--shadow-pop)] flex items-center gap-2 text-sm font-semibold"
         >
-          <Sparkles
+          <CheckCircle2
             size={16}
             className="text-[var(--accent)] shrink-0"
             aria-hidden="true"
@@ -285,6 +287,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
 
       {/* Privacy-sensitive balance container tag preserved for audit */}
       <RegistrationHeader
+        isAdmin={isAdmin}
         isOnline={isOnline}
         isCatalogLoading={isCatalogLoading}
         catalogError={catalogError}

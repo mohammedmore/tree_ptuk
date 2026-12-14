@@ -377,8 +377,14 @@ export const CoursePersonalNotes: React.FC<CoursePersonalNotesProps> = ({
                       className="flex text-amber-600 dark:text-amber-400"
                       aria-label={`التقييم ${rev.rating} من 5`}
                     >
-                      {"★".repeat(rev.rating)}
-                      {"☆".repeat(5 - rev.rating)}
+                      {Array.from({ length: 5 }, (_, index) => (
+                        <Star
+                          key={index}
+                          size={11}
+                          className={index < rev.rating ? "fill-current" : ""}
+                          aria-hidden="true"
+                        />
+                      ))}
                     </span>
                     <span
                       className={cn(

@@ -35,7 +35,13 @@ test("inherited object property names do not resolve as course data", () => {
   const course = makeCourse("constructor");
   const detail = getCourseDetails(course, [course], new Set());
 
-  assert.equal(typeof detail.description, "string");
-  assert.match(detail.description, /مادة اختبارية/);
+  assert.equal(detail.description, null);
   assert.equal(detail.difficulty, 8);
+});
+
+test("courses without an official description do not receive generated copy", () => {
+  const course = makeCourse("course-without-official-description");
+  const detail = getCourseDetails(course, [course], new Set());
+
+  assert.equal(detail.description, null);
 });

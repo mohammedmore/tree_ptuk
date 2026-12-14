@@ -60,7 +60,7 @@ export const RegistrationDispatcher: React.FC<RegistrationDispatcherProps> = ({
               onTestRequest();
             }}
             disabled={isTestingRequest || itemsCount === 0}
-            className="w-full sm:w-auto justify-center px-4 py-2.5 min-h-[44px] rounded-2xl font-bold text-xs bg-[var(--surface)] hover:bg-[var(--sunken)] active:scale-95 text-[var(--text)] border border-[var(--line-control)] transition-all cursor-pointer flex items-center gap-2 disabled:opacity-50"
+            className="w-full sm:w-auto justify-center px-4 py-2.5 min-h-[44px] rounded-[var(--r-surface)] font-bold text-xs bg-[var(--surface)] hover:bg-[var(--sunken)] active:scale-95 text-[var(--text)] border border-[var(--line-control)] transition-all cursor-pointer flex items-center gap-2 disabled:opacity-50"
           >
             {isTestingRequest ? (
               <RefreshCw
@@ -79,7 +79,7 @@ export const RegistrationDispatcher: React.FC<RegistrationDispatcherProps> = ({
           </button>
 
           {!isScheduled ? (
-            <div className="flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--line-control)] rounded-2xl p-1">
+            <div className="flex items-center gap-1.5 bg-[var(--surface)] border border-[var(--line-control)] rounded-[var(--r-surface)] p-1">
               <label htmlFor={scheduledTimeInputId} className="sr-only">
                 وقت فتح بوابة التسجيل للإرسال المجدول
               </label>
@@ -116,7 +116,7 @@ export const RegistrationDispatcher: React.FC<RegistrationDispatcherProps> = ({
             }}
             disabled={isExecuting || itemsCount === 0}
             className={cn(
-              "w-full sm:w-auto justify-center px-5 py-2.5 min-h-[44px] rounded-2xl font-bold text-xs sm:text-sm hover:opacity-95 active:scale-95 transition-all cursor-pointer disabled:opacity-50 flex items-center gap-2",
+              "w-full sm:w-auto justify-center px-5 py-2.5 min-h-[44px] rounded-[var(--r-surface)] font-bold text-xs sm:text-sm hover:opacity-95 active:scale-95 transition-all cursor-pointer disabled:opacity-50 flex items-center gap-2",
               isLiveMode
                 ? "bg-rose-600 hover:bg-rose-700 text-white"
                 : "bg-[var(--accent)] text-[var(--text-on-accent)]",
@@ -161,7 +161,7 @@ export const RegistrationDispatcher: React.FC<RegistrationDispatcherProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-3 text-xs"
+          className="p-3.5 rounded-[var(--r-surface)] bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-3 text-xs"
         >
           <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-bold">
             <Clock

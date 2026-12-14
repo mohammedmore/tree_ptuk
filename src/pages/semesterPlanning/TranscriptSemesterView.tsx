@@ -1,10 +1,10 @@
 import React from "react";
 import {
+  CalendarRange,
   Check,
   CheckCircle2,
   Clock,
   GraduationCap,
-  Sparkles,
 } from "lucide-react";
 import { cn } from "../../utils";
 import { getNextPlanningSemester } from "../../utils/semesterUtils";
@@ -39,7 +39,7 @@ export const TranscriptSemesterView: React.FC<TranscriptSemesterViewProps> = ({
         <div className="max-w-lg mx-auto w-full space-y-5 my-auto py-2">
           <div
             className={cn(
-              "p-6 rounded-2xl bg-[var(--surface)] relative overflow-hidden border",
+              "p-6 rounded-[var(--r-surface)] bg-[var(--surface)] relative overflow-hidden border",
               activeTranscriptRecord.isCurrentOrInProgress
                 ? "border-blue-500/30"
                 : "border-emerald-500/30",
@@ -159,7 +159,7 @@ export const TranscriptSemesterView: React.FC<TranscriptSemesterViewProps> = ({
               }}
               className="w-full py-3 px-4 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] rounded-[var(--r-control)] font-semibold text-[14px] flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
-              <Sparkles size={16} />
+              <CalendarRange size={16} />
               <span>الانتقال للتخطيط: {targetSem}</span>
             </button>
 
@@ -311,7 +311,7 @@ export const TranscriptSemesterView: React.FC<TranscriptSemesterViewProps> = ({
             }}
             className="px-4 py-2 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] rounded-[var(--r-control)] font-semibold text-[13px] flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Sparkles size={14} />
+            <CalendarRange size={14} />
             <span>تخطيط {upcomingPlanningSemester}</span>
           </button>
         </div>

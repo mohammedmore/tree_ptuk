@@ -129,7 +129,7 @@ const ModalContent: React.FC<Omit<BaseModalProps, "isOpen">> = ({
     <div
       role="presentation"
       className={cn(
-        "fixed inset-0 bg-[var(--scrim)] backdrop-blur-xs z-[110] flex no-print",
+        "fixed inset-0 bg-[var(--scrim)] z-[110] flex no-print",
         isDrawer
           ? "justify-end p-0"
           : isTop
@@ -164,10 +164,10 @@ const ModalContent: React.FC<Omit<BaseModalProps, "isOpen">> = ({
         transition={{ duration: 0.25, ease: "easeOut" }}
         onClick={(event) => event.stopPropagation()}
         className={cn(
-          "bg-[var(--surface)] text-[var(--text)] shadow-2xl relative overflow-hidden border border-[var(--line)] flex flex-col w-full",
+          "bg-[var(--surface)] text-[var(--text)] shadow-[var(--shadow-pop)] relative overflow-hidden border border-[var(--line)] flex flex-col w-full",
           isDrawer
             ? "h-full max-h-full rounded-none border-r"
-            : "rounded-xl sm:rounded-2xl max-h-[calc(100dvh-1rem)] sm:max-h-[90vh]",
+            : "rounded-[var(--r-surface)] max-h-[calc(100dvh-1rem)] sm:max-h-[90vh]",
           maxWidth,
           className,
         )}

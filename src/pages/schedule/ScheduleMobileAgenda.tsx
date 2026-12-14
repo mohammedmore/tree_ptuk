@@ -79,7 +79,7 @@ export const ScheduleMobileAgenda: React.FC<ScheduleMobileAgendaProps> = ({
       </div>
 
       {dayLectures.length === 0 ? (
-        <div className="py-12 px-4 rounded-2xl bg-[var(--surface)] border border-[var(--line)] text-center space-y-2">
+        <div className="py-12 px-4 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)] text-center space-y-2">
           <Calendar
             size={28}
             aria-hidden="true"
@@ -106,7 +106,7 @@ export const ScheduleMobileAgenda: React.FC<ScheduleMobileAgendaProps> = ({
                 data-course-id={item.courseId}
                 data-section={secLabel}
                 className={cn(
-                  "p-3.5 rounded-2xl border transition-all flex items-start justify-between gap-2 shadow-2xs",
+                  "p-3.5 rounded-[var(--r-surface)] border transition-all flex items-start justify-between gap-2 shadow-2xs",
                   palette.bg,
                   item.isConflict
                     ? "border-rose-500 ring-2 ring-rose-500/30"

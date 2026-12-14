@@ -15,6 +15,7 @@ import {
   Sliders,
   Upload,
 } from "lucide-react";
+import { UI_COPY } from "../../constants/uiCopy";
 import type { AppRoute } from "../../router";
 import { useUIStore } from "../../stores/useUIStore";
 import { SyncStatusPill } from "./SyncStatusPill";
@@ -44,7 +45,7 @@ export interface AppHeaderProps {
 }
 
 const ROUTE_TITLES: Record<AppRoute, { ar: string; en: string }> = {
-  plan: { ar: "الخطة الاسترشادية", en: "Curriculum Plan" },
+  plan: { ar: UI_COPY.planPageTitle, en: UI_COPY.planPageTitleEn },
   "semester-planning": { ar: "تخطيط الفصل", en: "Semester Planning" },
   courses: { ar: "دليل المساقات", en: "Course Catalog" },
   schedule: { ar: "الجدول الأسبوعي", en: "Weekly Schedule" },
@@ -144,16 +145,14 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           onClick={onOpenCommandPalette}
           className="flex items-center gap-1.5 h-8 px-2 sm:px-2.5 text-[12px] sm:text-[13px] text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line-control)] rounded-[var(--r-control)] bg-[var(--surface)] hover:bg-[var(--sunken)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
           title={
-            language === "ar"
-              ? "لوحة الأوامر السريعة (Ctrl+K)"
-              : "Quick Command Palette (Ctrl+K)"
+            language === "ar" ? "لوحة الأوامر السريعة" : "Quick Command Palette"
           }
         >
           <Search size={14} className="shrink-0" />
           <span className="hidden sm:inline whitespace-nowrap">
             {language === "ar" ? "أوامر" : "Commands"}
           </span>
-          <kbd className="hidden md:inline-block px-1 py-0.2 rounded text-[10px] font-mono bg-[var(--sunken)] border border-[var(--line-control)] whitespace-nowrap">
+          <kbd className="hidden md:inline-block kbd-desktop-only px-1 py-0.2 rounded text-[10px] font-mono bg-[var(--sunken)] border border-[var(--line-control)] whitespace-nowrap">
             Ctrl+K
           </kbd>
         </button>
@@ -205,7 +204,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           {isToolsMenuOpen && (
             <div
               role="menu"
-              className="absolute end-0 top-full mt-1.5 w-60 bg-[var(--surface)] border border-[var(--line)] rounded-[var(--r-surface)] shadow-[var(--shadow-pop)] py-1 z-[var(--z-menu)] animate-in fade-in duration-100 divide-y divide-[var(--line)] text-start"
+              className="absolute end-0 top-full mt-1.5 w-60 bg-[var(--surface)] border border-[var(--line)] rounded-[var(--r-surface)] shadow-[var(--shadow-pop)] py-1 z-[var(--z-menu)] divide-y divide-[var(--line)] text-start"
             >
               <div className="py-1">
                 <button

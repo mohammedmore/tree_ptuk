@@ -50,7 +50,7 @@ const SupportModal: React.FC<SupportModalProps> = ({
       ariaLabel="الدعم الفني والاقتراحات"
       maxWidth="max-w-lg"
       hideCloseButton
-      className="rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xl shadow-black/5"
+      className="rounded-[var(--r-surface)] border border-slate-200/80 dark:border-slate-800 shadow-xl shadow-black/5"
     >
       <div
         className="p-6 sm:p-7 flex flex-col gap-4 text-right font-sans"
@@ -87,7 +87,7 @@ const SupportModal: React.FC<SupportModalProps> = ({
           </p>
         </div>
 
-        <p className="text-xs text-gray-600 dark:text-slate-300 leading-relaxed font-semibold bg-gray-50 dark:bg-slate-950/40 p-4 rounded-2xl border border-gray-100 dark:border-slate-850 text-right">
+        <p className="text-xs text-gray-600 dark:text-slate-300 leading-relaxed font-semibold bg-gray-50 dark:bg-slate-950/40 p-4 rounded-[var(--r-surface)] border border-gray-100 dark:border-slate-800 text-right">
           إذا واجهتك أي مشكلة تقنية أثناء استخدام الخريطة الأكاديمية، أو رغبت في
           رفع اقتراح لتطوير الموقع وتحسين تجربة الطلاب، يسعدنا تواصلك المباشر مع
           مطور الموقع <strong>(محمد حدرب)</strong> عبر الخيارات المتاحة أدناه:
@@ -99,7 +99,7 @@ const SupportModal: React.FC<SupportModalProps> = ({
             href="https://www.facebook.com/mhmd.hdrb.2025"
             target="_blank"
             rel="noopener noreferrer"
-            className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/30 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors group flex flex-col justify-between h-28 cursor-pointer text-right active:scale-[0.98]"
+            className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors group flex flex-col justify-between h-28 cursor-pointer text-right active:scale-[0.98]"
           >
             <div>
               <div className="flex justify-between items-center mb-1">
@@ -132,7 +132,7 @@ const SupportModal: React.FC<SupportModalProps> = ({
             href="https://wa.me/972568718784"
             target="_blank"
             rel="noopener noreferrer"
-            className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/30 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors group flex flex-col justify-between h-28 cursor-pointer text-right active:scale-[0.98]"
+            className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors group flex flex-col justify-between h-28 cursor-pointer text-right active:scale-[0.98]"
           >
             <div>
               <div className="flex justify-between items-center mb-1">
@@ -141,7 +141,7 @@ const SupportModal: React.FC<SupportModalProps> = ({
                 </span>
                 <svg
                   aria-hidden="true"
-                  className="w-4 h-4 text-emerald-600 dark:text-emerald-400 transition-colors"
+                  className="w-4 h-4 text-emerald-700 dark:text-emerald-400 transition-colors"
                   fill="currentColor"
                   viewBox="0 0 24 24"
                 >
@@ -162,7 +162,7 @@ const SupportModal: React.FC<SupportModalProps> = ({
         </div>
 
         {/* Replicated WhatsApp QR Card view */}
-        <div className="flex flex-col items-center bg-emerald-500/10 dark:bg-emerald-500/5 rounded-2xl p-4 border border-emerald-500/20 dark:border-emerald-500/10 mt-2">
+        <div className="flex flex-col items-center bg-emerald-500/10 dark:bg-emerald-500/5 rounded-[var(--r-surface)] p-4 border border-emerald-500/20 dark:border-emerald-500/10 mt-2">
           <span className="text-xs font-bold text-gray-700 dark:text-slate-300 mb-3 block text-center">
             أو امسح رمز كود الواتساب التالي:
           </span>
@@ -175,7 +175,7 @@ const SupportModal: React.FC<SupportModalProps> = ({
               <span className="text-white text-base font-black">M</span>
             </div>
             {/* White card sub-container */}
-            <div className="bg-white rounded-2xl w-full p-5 mt-4 shadow-md flex flex-col items-center">
+            <div className="bg-white rounded-[var(--r-surface)] w-full p-5 mt-4 shadow-md flex flex-col items-center">
               <h4 className="text-gray-900 font-bold text-sm tracking-wide">
                 Mohammed Hodrob
               </h4>
@@ -184,7 +184,7 @@ const SupportModal: React.FC<SupportModalProps> = ({
               </p>
 
               {/* Real QR image generator pointing to decoded WhatsApp url */}
-              <div className="bg-white p-2.5 rounded-lg border border-gray-150 mt-4 relative group">
+              <div className="bg-white p-2.5 rounded-lg border border-gray-200 mt-4 relative group">
                 {qrImage ? (
                   <img
                     src={qrImage}
@@ -235,7 +235,7 @@ const SupportModal: React.FC<SupportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="w-full py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-lg transition-all active:scale-[0.98] cursor-pointer text-center"
+            className="w-full py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-lg transition-all active:scale-[0.98] cursor-pointer text-center"
           >
             إغلاق
           </button>

@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import {
   Printer,
   Share2,
-  Sparkles,
+  LayoutGrid,
   Calendar,
   Image as ImageIcon,
   Plus,
@@ -147,7 +147,7 @@ export const ScheduleHeader: React.FC<ScheduleHeaderProps> = ({
             className="min-h-[var(--control-h)] px-3 text-[13px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)] border border-[var(--accent)] rounded-[var(--r-control)] transition-colors cursor-pointer flex items-center gap-1.5"
             title="توليد وحل الجداول واختيار الشعب المفضلة"
           >
-            <Sparkles size={14} aria-hidden="true" />
+            <LayoutGrid size={14} aria-hidden="true" />
             <span>إنشاء جدول</span>
           </button>
 

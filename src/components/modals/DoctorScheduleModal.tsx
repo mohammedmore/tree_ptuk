@@ -10,7 +10,7 @@ import {
   Layers,
   List,
   LayoutGrid,
-  Sparkles,
+  CalendarRange,
 } from "lucide-react";
 import type { Course } from "../../data";
 import type {
@@ -258,7 +258,7 @@ export const DoctorScheduleModal: React.FC<DoctorScheduleModalProps> = ({
       maxWidth="max-w-4xl"
       hideCloseButton
       dir="rtl"
-      className="rounded-2xl"
+      className="rounded-[var(--r-surface)]"
       bodyClassName="flex flex-col flex-1 min-h-0 overflow-hidden"
     >
       {/* Header */}
@@ -360,10 +360,10 @@ export const DoctorScheduleModal: React.FC<DoctorScheduleModalProps> = ({
                 onClose();
               }}
               className="px-2.5 py-1 rounded-lg border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer"
-              title="تفضيل هذا الدكتور في المولد الذكي"
+              title="تفضيل هذا المدرّس عند إنشاء الجداول"
             >
-              <Sparkles size={12} />
-              <span>تفضيل هذا الدكتور في المولد الذكي</span>
+              <CalendarRange size={12} />
+              <span>تفضيل هذا المدرّس عند إنشاء الجداول</span>
             </button>
           )}
         </div>

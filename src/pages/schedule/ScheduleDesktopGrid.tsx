@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import {
   AlertTriangle,
-  Sparkles,
+  LayoutGrid,
   Calendar,
   Coffee,
   ArrowLeftRight,
@@ -185,7 +185,7 @@ export const ScheduleDesktopGrid: React.FC<ScheduleDesktopGridProps> = ({
                         </span>
                       </div>
                       {isLive && (
-                        <span className="shrink-0 text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-700 text-white animate-pulse">
+                        <span className="shrink-0 text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-700 text-white">
                           جارية الآن
                         </span>
                       )}
@@ -311,7 +311,7 @@ export const ScheduleDesktopGrid: React.FC<ScheduleDesktopGridProps> = ({
             onClick={onOpenSolver}
             className="mt-2 inline-flex items-center gap-2 px-4 py-2 bg-[var(--accent)] text-[var(--text-on-accent)] rounded-[var(--r-control)] text-[13px] font-medium hover:opacity-90 transition-opacity cursor-pointer shadow-xs"
           >
-            <Sparkles size={15} aria-hidden="true" />
+            <LayoutGrid size={15} aria-hidden="true" />
             <span>إنشاء جدول</span>
           </button>
         </div>

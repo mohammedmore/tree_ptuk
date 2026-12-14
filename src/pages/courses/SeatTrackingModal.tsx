@@ -1,5 +1,5 @@
 import React from "react";
-import { Bell, CheckCheck, Sparkles, Users, Volume2 } from "lucide-react";
+import { Bell, CheckCheck, BellRing, Users, Volume2 } from "lucide-react";
 import type { Course } from "../../data";
 import type {
   CatalogCourse,
@@ -92,7 +92,7 @@ export const SeatTrackingModal: React.FC<SeatTrackingModalProps> = ({
             <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/5 dark:bg-amber-950/20 flex items-center justify-between gap-3">
               <div className="space-y-0.5">
                 <div className="font-bold text-xs text-[var(--text)] flex items-center gap-1.5">
-                  <Sparkles
+                  <BellRing
                     size={14}
                     aria-hidden="true"
                     className="text-amber-700 dark:text-amber-400"

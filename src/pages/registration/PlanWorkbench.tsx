@@ -7,11 +7,11 @@ import {
   Copy,
   Eye,
   Link as LinkIcon,
+  ListPlus,
   Pencil,
   Plus,
   Radio,
   RotateCcw,
-  Sparkle,
 } from "lucide-react";
 import type { ScheduleEntry } from "../../data";
 import {
@@ -165,7 +165,7 @@ export const PlanWorkbench: React.FC<PlanWorkbenchProps> = ({
       <div
         role="tablist"
         aria-label="خطط التسجيل البديلة"
-        className="flex items-center gap-2 p-1 bg-[var(--sunken)] rounded-2xl border border-[var(--line)] text-xs"
+        className="flex items-center gap-2 p-1 bg-[var(--sunken)] rounded-[var(--r-surface)] border border-[var(--line)] text-xs"
       >
         {(["A", "B", "C"] as PlanKey[]).map((key) => {
           const plan = plans[key];
@@ -184,14 +184,14 @@ export const PlanWorkbench: React.FC<PlanWorkbenchProps> = ({
               aria-selected={isSelected}
               onClick={() => onSelectTab(key)}
               className={cn(
-                "flex-1 py-2 px-3 rounded-xl transition-all font-semibold flex items-center justify-between cursor-pointer",
+                "flex-1 py-2 px-3 rounded-[var(--r-control)] transition-all font-semibold flex items-center justify-between cursor-pointer",
                 isSelected
                   ? "bg-[var(--surface)] text-[var(--accent)] font-bold border border-[var(--line-control)]"
                   : "text-[var(--text-2)] hover:text-[var(--text)]",
               )}
             >
               <span>{label}</span>
-              <span className="text-[11px] font-mono">
+              <span className="text-[11px] tabular-nums">
                 {plan.items.length} مواد • {plan.totalCredits} س
               </span>
             </button>
@@ -199,7 +199,7 @@ export const PlanWorkbench: React.FC<PlanWorkbenchProps> = ({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-3xl bg-[var(--surface)] border border-[var(--line)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)]">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="font-bold text-sm sm:text-base text-[var(--text)]">
@@ -236,7 +236,7 @@ export const PlanWorkbench: React.FC<PlanWorkbenchProps> = ({
                 }}
               />
             </div>
-            <span className="text-[11px] text-[var(--text-2)] font-mono">
+            <span className="text-[11px] text-[var(--text-2)] tabular-nums">
               {currentPlan.totalCredits} / {maxAllowedCredits} ساعة
             </span>
           </div>
@@ -246,7 +246,7 @@ export const PlanWorkbench: React.FC<PlanWorkbenchProps> = ({
           <button
             type="button"
             onClick={onOpenAddModal}
-            className="px-3.5 py-2 rounded-2xl text-xs font-bold bg-[var(--accent)] text-[var(--text-on-accent)] hover:opacity-95 transition-all cursor-pointer flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-[var(--r-control)] text-xs font-bold bg-[var(--accent)] text-[var(--text-on-accent)] hover:opacity-95 transition-all cursor-pointer flex items-center gap-1.5"
           >
             <Plus size={14} aria-hidden="true" />
             <span>إضافة مادة</span>
@@ -256,7 +256,7 @@ export const PlanWorkbench: React.FC<PlanWorkbenchProps> = ({
             <button
               type="button"
               onClick={onImportWeeklySchedule}
-              className="px-3 py-2 rounded-2xl text-xs font-semibold bg-[var(--surface)] text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line-control)] transition-all cursor-pointer flex items-center gap-1.5"
+              className="px-3 py-2 rounded-[var(--r-control)] text-xs font-semibold bg-[var(--surface)] text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line-control)] transition-all cursor-pointer flex items-center gap-1.5"
             >
               <Calendar size={14} aria-hidden="true" />
               <span>استيراد جدول الفصل</span>
@@ -265,7 +265,7 @@ export const PlanWorkbench: React.FC<PlanWorkbenchProps> = ({
             <button
               type="button"
               onClick={() => onCopyPlan("A", activeTab)}
-              className="px-3 py-2 rounded-2xl text-xs font-semibold bg-[var(--surface)] text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line-control)] transition-all cursor-pointer flex items-center gap-1.5"
+              className="px-3 py-2 rounded-[var(--r-control)] text-xs font-semibold bg-[var(--surface)] text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line-control)] transition-all cursor-pointer flex items-center gap-1.5"
             >
               <Copy size={14} aria-hidden="true" />
               <span>نسخ من الخطة 1</span>
@@ -276,7 +276,7 @@ export const PlanWorkbench: React.FC<PlanWorkbenchProps> = ({
             type="button"
             onClick={onOpenSeatWatcher}
             className={cn(
-              "px-3 py-2 rounded-2xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5",
+              "px-3 py-2 rounded-[var(--r-control)] text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5",
               seatWatchList.some((i) => i.isAvailable)
                 ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-bold"
                 : "bg-[var(--surface)] text-[var(--text-2)] hover:text-[var(--text)] border-[var(--line-control)]",
@@ -400,7 +400,7 @@ export const PlanWorkbench: React.FC<PlanWorkbenchProps> = ({
                   }}
                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)] transition-colors cursor-pointer text-right"
                 >
-                  <Sparkle
+                  <ListPlus
                     size={14}
                     className="text-amber-700 dark:text-amber-400 shrink-0"
                     aria-hidden="true"

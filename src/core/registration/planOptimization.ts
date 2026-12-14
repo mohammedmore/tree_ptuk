@@ -1,4 +1,5 @@
 import { normalizeDayKey, parseTimeToMinutes } from "../scheduleTimeParser";
+import { isSectionClosed as isSectionStatusClosed } from "../seatTracker";
 import {
   isRegistrationBlockOnline,
   isRegistrationItemOnline,
@@ -317,15 +318,27 @@ export function calculateSectionSaturation(
 }
 
 /**
- * Checks if a section is closed (capacity reached) - Point 4.
+ * Checks if a section is closed (explicit closed status or capacity reached) - Point 4.
  */
 export function isSectionClosed(
-  registered?: number,
-  capacity?: number,
+  registered?: number | null,
+  capacity?: number | null,
+  status?: string | null,
 ): boolean {
-  if (capacity === undefined || capacity === null) return false;
-  if (registered === undefined || registered === null) return false;
-  return registered >= capacity;
+  if (status && isSectionStatusClosed(status)) {
+    return true;
+  }
+  if (
+    capacity !== undefined &&
+    capacity !== null &&
+    registered !== undefined &&
+    registered !== null &&
+    Number.isFinite(capacity) &&
+    Number.isFinite(registered)
+  ) {
+    return registered >= capacity;
+  }
+  return false;
 }
 
 /**

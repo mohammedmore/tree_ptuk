@@ -12,7 +12,7 @@ import {
   Eye,
   EyeOff,
   Award,
-  Sparkles,
+  BookOpenCheck,
   ShieldCheck,
   Check,
 } from "lucide-react";
@@ -192,7 +192,7 @@ export const StudentRecordsModal: React.FC<StudentRecordsModalProps> = ({
       maxWidth="max-w-4xl"
       hideCloseButton
       dir="rtl"
-      className="rounded-2xl"
+      className="rounded-[var(--r-surface)]"
       bodyClassName="flex flex-col flex-1 min-h-0 overflow-hidden"
     >
       {/* Header */}
@@ -432,7 +432,7 @@ export const StudentRecordsModal: React.FC<StudentRecordsModalProps> = ({
             </div>
 
             {/* PTUK Official Tuition & Study Fees Estimator */}
-            <div className="p-5 rounded-2xl bg-[var(--sunken)] border border-[var(--line-control)] space-y-4">
+            <div className="p-5 rounded-[var(--r-surface)] bg-[var(--sunken)] border border-[var(--line-control)] space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3">
                 <div className="flex items-center gap-2">
                   <Calculator size={18} className="text-[var(--accent)]" />
@@ -573,7 +573,7 @@ export const StudentRecordsModal: React.FC<StudentRecordsModalProps> = ({
         {activeTab === "exemptions" && (
           <div className="space-y-5">
             {/* PTUK Placement Regulations Header Banner */}
-            <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-[var(--text)] space-y-3">
+            <div className="p-4 rounded-[var(--r-surface)] bg-amber-500/10 border border-amber-500/30 text-[var(--text)] space-y-3">
               <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-bold text-[15px]">
                 <Award size={20} className="shrink-0" />
                 <span>
@@ -583,7 +583,10 @@ export const StudentRecordsModal: React.FC<StudentRecordsModalProps> = ({
               <div className="text-[12.5px] leading-relaxed text-[var(--text-2)] space-y-2">
                 <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] space-y-2">
                   <div className="font-bold text-[var(--text)] flex items-center gap-1.5">
-                    <Sparkles size={14} className="text-amber-500 shrink-0" />
+                    <BookOpenCheck
+                      size={14}
+                      className="text-amber-500 shrink-0"
+                    />
                     <span>
                       امتحان مستوى اللغة الإنجليزية (متطلب جامعة إجباري):
                     </span>
@@ -659,7 +662,7 @@ export const StudentRecordsModal: React.FC<StudentRecordsModalProps> = ({
                         {englishGrade}%
                       </strong>{" "}
                       {isEnglishHighScore
-                        ? "🌟 (مؤهل لإعفاء لغة إنجليزية 1 لتجاوز 80%)"
+                        ? "(مؤهل لإعفاء لغة إنجليزية 1 لتجاوز 80%)"
                         : "(أقل من 80%، مطلوب دراسة لغة إنجليزية 1)"}
                     </>
                   ) : (
@@ -688,7 +691,7 @@ export const StudentRecordsModal: React.FC<StudentRecordsModalProps> = ({
                     </>
                   ) : (
                     <>
-                      <Sparkles size={14} />
+                      <Check size={14} />
                       <span>تطبيق إعفاء لغة إنجليزية 1 (≥ 80) بالخطة</span>
                     </>
                   )}

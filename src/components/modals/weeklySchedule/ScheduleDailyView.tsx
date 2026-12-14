@@ -1,5 +1,5 @@
 import React from "react";
-import { Clock, MapPin, Sparkles, X } from "lucide-react";
+import { Clock, MapPin, Coffee, X } from "lucide-react";
 import type { SectionCapacityDetails } from "../../../core/seatTracker";
 import { cn } from "../../../utils";
 import { triggerHaptic } from "../../../utils/haptics";
@@ -105,8 +105,8 @@ export const ScheduleDailyView: React.FC<ScheduleDailyViewProps> = ({
       </div>
 
       {targetDayKeys.length === 0 ? (
-        <div className="py-12 px-4 rounded-2xl border-2 border-dashed border-[var(--line)] bg-[var(--sunken)] text-center flex flex-col items-center justify-center gap-2">
-          <Sparkles size={32} className="text-[var(--accent)] opacity-70" />
+        <div className="py-12 px-4 rounded-[var(--r-surface)] border-2 border-dashed border-[var(--line)] bg-[var(--sunken)] text-center flex flex-col items-center justify-center gap-2">
+          <Coffee size={32} className="text-[var(--accent)] opacity-70" />
           <h4 className="text-sm font-bold text-[var(--text)]">
             لا توجد محاضرات في هذا الجدول
           </h4>
@@ -128,7 +128,7 @@ export const ScheduleDailyView: React.FC<ScheduleDailyViewProps> = ({
             return (
               <div
                 key={dayKey}
-                className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 shadow-xs space-y-3"
+                className="rounded-[var(--r-surface)] border border-[var(--line)] bg-[var(--surface)] p-3.5 shadow-xs space-y-3"
               >
                 <div className="flex items-center justify-between border-b border-[var(--line)] pb-2.5">
                   <div className="flex items-center gap-2">
@@ -153,7 +153,7 @@ export const ScheduleDailyView: React.FC<ScheduleDailyViewProps> = ({
 
                 {lectures.length === 0 ? (
                   <div className="py-6 text-center text-xs text-[var(--text-2)] font-bold bg-[var(--sunken)] rounded-xl border border-dashed border-[var(--line)]">
-                    ✨ يوم عطلة خالي من المحاضرات
+                    يوم عطلة خالٍ من المحاضرات
                   </div>
                 ) : (
                   <div className="space-y-2.5">

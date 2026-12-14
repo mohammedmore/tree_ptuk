@@ -1,5 +1,5 @@
 import React, { memo, useMemo, useState, useRef, useEffect } from "react";
-import { LayoutList } from "lucide-react";
+import { ChevronDown, ChevronRight, LayoutList } from "lucide-react";
 import { cn } from "../../utils";
 import {
   computeDynamicAdvisoryPlan,
@@ -271,7 +271,11 @@ function ListView({
                       {doneCr} / {totalCr} س
                     </span>
                     <span className="sm:hidden text-[var(--text-2)]">
-                      {isExpanded ? "▼" : "▶"}
+                      {isExpanded ? (
+                        <ChevronDown size={14} aria-hidden="true" />
+                      ) : (
+                        <ChevronRight size={14} aria-hidden="true" />
+                      )}
                     </span>
                   </div>
                 </div>

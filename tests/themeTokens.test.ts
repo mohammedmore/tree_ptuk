@@ -455,6 +455,14 @@ describe("Design System Tokens & 7 Curated Themes Verification", () => {
       );
     });
 
+    test("@theme inline preserves default Tailwind color utilities without --color-*: initial", () => {
+      assert.equal(
+        indexCss.includes("--color-*: initial;"),
+        false,
+        "index.css must not strip default Tailwind color utilities via --color-*: initial;",
+      );
+    });
+
     test("@theme inline maps fonts and color tokens to design variables", () => {
       assert.ok(
         indexCss.includes("--font-sans: var(--font-ui);"),

@@ -37,6 +37,7 @@ function formatSectionAvailabilityText(sec: CourseSectionInfo): string {
   const closed = isSectionClosed(
     sec.registered ?? undefined,
     sec.capacity ?? undefined,
+    sec.status,
   );
   if (closed) return "مغلقة";
   if (
@@ -123,7 +124,7 @@ export const SectionBrowserModal: React.FC<SectionBrowserModalProps> = ({
           placeholder="ابحث باسم المساق أو رقمه..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full h-10 pr-10 pl-4 rounded-2xl bg-[var(--sunken)] border border-[var(--line-control)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+          className="w-full h-10 pr-10 pl-4 rounded-[var(--r-surface)] bg-[var(--sunken)] border border-[var(--line-control)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
         />
       </div>
 
@@ -131,7 +132,7 @@ export const SectionBrowserModal: React.FC<SectionBrowserModalProps> = ({
       <div
         role="group"
         aria-label="تصفية حسب أيام الدوام"
-        className="flex items-center gap-1.5 p-1 bg-[var(--sunken)] rounded-2xl text-[11px] font-semibold border border-[var(--line)]"
+        className="flex items-center gap-1.5 p-1 bg-[var(--sunken)] rounded-[var(--r-surface)] text-[11px] font-semibold border border-[var(--line)]"
       >
         <span className="text-[var(--text-2)] px-2">أيام الدوام:</span>
         {(
@@ -185,7 +186,7 @@ export const SectionBrowserModal: React.FC<SectionBrowserModalProps> = ({
       )}
 
       {/* Filtered Courses List */}
-      <div className="divide-y divide-[var(--line)] border border-[var(--line)] rounded-2xl overflow-hidden max-h-80 overflow-y-auto">
+      <div className="divide-y divide-[var(--line)] border border-[var(--line)] rounded-[var(--r-surface)] overflow-hidden max-h-80 overflow-y-auto">
         {filteredCourses.map((c) => {
           const alreadyInPlan = currentPlanItems.some(
             (i) => i.courseId === c.id,
@@ -268,6 +269,7 @@ export const SectionBrowserModal: React.FC<SectionBrowserModalProps> = ({
                         const closed = isSectionClosed(
                           sec.registered ?? undefined,
                           sec.capacity ?? undefined,
+                          sec.status,
                         );
                         const isWatching = seatWatchList.some(
                           (w) =>

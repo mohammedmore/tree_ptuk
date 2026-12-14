@@ -135,7 +135,7 @@ export const MultiColumnRoadmapView: React.FC<MultiColumnRoadmapViewProps> = ({
                   }
                 }}
                 className={cn(
-                  "w-[290px] sm:w-[320px] shrink-0 bg-[var(--surface)] border rounded-2xl flex flex-col transition-colors",
+                  "w-[290px] sm:w-[320px] shrink-0 bg-[var(--surface)] border rounded-[var(--r-surface)] flex flex-col transition-colors",
                   isDragOver &&
                     "ring-2 ring-[var(--accent)] border-[var(--accent)] bg-[var(--accent-soft)]/15",
                   isCurrent
@@ -365,7 +365,6 @@ export const MultiColumnRoadmapView: React.FC<MultiColumnRoadmapViewProps> = ({
                                     )}
                                     title={`مسار ${bInfo.trackName}: متطلب لـ ${bInfo.dependentCount} مساقات لاحقة (عمق ${bInfo.depth})`}
                                   >
-                                    <span>⚡</span>
                                     <span>{bInfo.badgeLabel}</span>
                                   </span>
                                 )}

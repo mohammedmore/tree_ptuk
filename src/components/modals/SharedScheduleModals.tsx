@@ -192,7 +192,7 @@ export const ShareScheduleModal: React.FC<ShareScheduleModalProps> = ({
         )}
         {code && (
           <>
-            <div className="rounded-2xl border border-[var(--line)] bg-[var(--sunken)] p-4">
+            <div className="rounded-[var(--r-surface)] border border-[var(--line)] bg-[var(--sunken)] p-4">
               <p className="mb-2 text-xs font-bold text-[var(--text-3)]">
                 رمز الاسترجاع
               </p>

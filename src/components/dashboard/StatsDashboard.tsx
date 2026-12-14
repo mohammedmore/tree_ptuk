@@ -79,7 +79,7 @@ const StatsDashboard: React.FC<StatsDashboardProps> = ({
         <div className="flex items-center gap-4 text-right">
           <div
             className={cn(
-              "p-3 rounded-2xl text-white shadow-lg",
+              "p-3 rounded-[var(--r-surface)] text-white shadow-lg",
               allCategoriesCompleted
                 ? "bg-emerald-500 shadow-emerald-200"
                 : allCategoriesPlanned
@@ -112,7 +112,7 @@ const StatsDashboard: React.FC<StatsDashboardProps> = ({
         </div>
 
         <div className="flex w-full sm:w-auto justify-around sm:justify-end gap-2 sm:gap-4 shrink-0">
-          <div className="flex-1 sm:flex-none text-center px-3 sm:px-6 py-2 bg-white/50 dark:bg-slate-900/50 rounded-2xl border border-white dark:border-slate-700">
+          <div className="flex-1 sm:flex-none text-center px-3 sm:px-6 py-2 bg-white/50 dark:bg-slate-900/50 rounded-[var(--r-surface)] border border-white dark:border-slate-700">
             <div className="text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase mb-1">
               إجمالي المنجز
             </div>
@@ -123,7 +123,7 @@ const StatsDashboard: React.FC<StatsDashboardProps> = ({
               </span>
             </div>
           </div>
-          <div className="flex-1 sm:flex-none text-center px-3 sm:px-6 py-2 bg-white/50 dark:bg-slate-900/50 rounded-2xl border border-white dark:border-slate-700">
+          <div className="flex-1 sm:flex-none text-center px-3 sm:px-6 py-2 bg-white/50 dark:bg-slate-900/50 rounded-[var(--r-surface)] border border-white dark:border-slate-700">
             <div className="text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase mb-1">
               المتبقي للتخرج
             </div>
@@ -160,7 +160,7 @@ const StatsDashboard: React.FC<StatsDashboardProps> = ({
             <div
               key={cat}
               className={cn(
-                "bg-white dark:bg-slate-800/50 p-4 rounded-2xl border transition-all duration-300 group",
+                "bg-white dark:bg-slate-800/50 p-4 rounded-[var(--r-surface)] border transition-all duration-300 group",
                 isCompleted
                   ? "border-emerald-100 dark:border-emerald-900/30 bg-emerald-50/10"
                   : isFullyPlanned

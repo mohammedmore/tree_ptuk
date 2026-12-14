@@ -1,11 +1,10 @@
 import React from "react";
 import {
-  AlertTriangle,
   BookOpen,
   ChevronUp,
   Plus,
   RefreshCw,
-  Sparkles,
+  AlertTriangle,
 } from "lucide-react";
 import type { Course } from "../../../data";
 import type { CatalogCourse } from "../../../services/scheduleSolver";
@@ -91,7 +90,7 @@ export const SolverCourseSelector: React.FC<SolverCourseSelectorProps> = ({
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface)] p-2.5 text-xs border border-[var(--line)] shadow-xs">
         <div className="flex items-center gap-2 text-[var(--text)]">
-          <span className="flex h-2.5 w-2.5 rounded-full bg-[var(--accent)] animate-pulse" />
+          <span className="flex h-2.5 w-2.5 rounded-full bg-[var(--accent)]" />
           <span className="font-bold">آخر تحديث للشعب من الجامعة:</span>
           <span className="text-[var(--accent)] font-bold">
             {syncInfo?.lastSyncTime
@@ -149,7 +148,7 @@ export const SolverCourseSelector: React.FC<SolverCourseSelectorProps> = ({
                   ) : selectedTotalCredits >= 19 &&
                     selectedTotalCredits <= 21 ? (
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 font-bold border border-amber-500/30 flex items-center gap-1">
-                      <Sparkles size={11} />
+                      <AlertTriangle size={11} />
                       <span>حمولة تفوق/تخرج (19-21 س)</span>
                     </span>
                   ) : selectedTotalCredits > 21 ? (

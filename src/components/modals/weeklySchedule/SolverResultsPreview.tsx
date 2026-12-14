@@ -10,7 +10,7 @@ import {
   ChevronRight,
   Plus,
   Smartphone,
-  Sparkles,
+  CalendarRange,
 } from "lucide-react";
 import type { Course } from "../../../data";
 import type {
@@ -98,7 +98,7 @@ export const SolverResultsPreview: React.FC<SolverResultsPreviewProps> = ({
       {conflictExplanation?.hasConflict && (
         <div
           role="alert"
-          className="mt-4 rounded-2xl border border-[var(--danger)]/30 bg-[var(--danger-soft)] p-4 text-xs space-y-2.5"
+          className="mt-4 rounded-[var(--r-surface)] border border-[var(--danger)]/30 bg-[var(--danger-soft)] p-4 text-xs space-y-2.5"
         >
           <div className="flex items-center gap-2 text-[var(--danger)] font-bold text-sm">
             <AlertTriangle className="h-5 w-5 text-[var(--danger)] shrink-0" />
@@ -149,7 +149,7 @@ export const SolverResultsPreview: React.FC<SolverResultsPreviewProps> = ({
       {/* Navigation & Adoption Control Bar */}
       <nav
         aria-label="التنقل بين الجداول المقترحة"
-        className="sticky top-0 z-20 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-1.5 sm:gap-2.5 rounded-xl border border-[var(--line)] p-2 sm:p-2.5 bg-[var(--surface)]/95 backdrop-blur-md shadow-xs transition-all"
+        className="sticky top-0 z-20 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-1.5 sm:gap-2.5 rounded-xl border border-[var(--line)] p-2 sm:p-2.5 bg-[var(--surface)] shadow-xs transition-all"
       >
         <div className="text-xs font-bold text-[var(--text)] flex items-center justify-between sm:justify-start gap-1.5 sm:gap-2 flex-wrap">
           <span className="text-[11px] sm:text-xs">
@@ -371,9 +371,9 @@ export const SolverResultsPreview: React.FC<SolverResultsPreviewProps> = ({
       </div>
 
       {selectedCourseCodes.length === 0 && (
-        <div className="p-6 rounded-2xl bg-[var(--surface)] border border-[var(--line)] text-center space-y-3 my-2 shadow-xs animate-in fade-in duration-200">
+        <div className="p-6 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)] text-center space-y-3 my-2 shadow-xs animate-in fade-in duration-200">
           <div className="w-12 h-12 rounded-full bg-[var(--accent)]/10 text-[var(--accent)] flex items-center justify-center mx-auto">
-            <Sparkles size={24} />
+            <CalendarRange size={24} />
           </div>
           <h4 className="text-[15px] font-bold text-[var(--text)]">
             لم تقم باختيار مساقات لتوليد الجدول بعد

@@ -43,19 +43,26 @@ export interface PlanItemsTableProps {
 function formatSectionOptionAvailability(sec: {
   registered?: number | null;
   capacity?: number | null;
+  status?: string | null;
 }): string {
-  const isFull = isSectionClosed(
-    sec.registered ?? undefined,
-    sec.capacity ?? undefined,
-  );
-  if (isFull) return "مغلقة (ممتلئة)";
-  if (
-    typeof sec.capacity === "number" &&
-    Number.isFinite(sec.capacity) &&
-    typeof sec.registered === "number" &&
-    Number.isFinite(sec.registered)
-  ) {
-    const avail = Math.max(0, sec.capacity - sec.registered);
+  const numericReg =
+    typeof sec.registered === "number" && Number.isFinite(sec.registered)
+      ? sec.registered
+      : null;
+  const numericCap =
+    typeof sec.capacity === "number" && Number.isFinite(sec.capacity)
+      ? sec.capacity
+      : null;
+  const closed = isSectionClosed(numericReg, numericCap, sec.status);
+  if (closed) {
+    return numericReg !== null &&
+      numericCap !== null &&
+      numericReg >= numericCap
+      ? "مغلقة (ممتلئة)"
+      : "مغلقة";
+  }
+  if (numericReg !== null && numericCap !== null) {
+    const avail = Math.max(0, numericCap - numericReg);
     return `${avail} مقعد شاغر`;
   }
   return "متاحة";
@@ -98,7 +105,7 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
             <button
               type="button"
               onClick={onImportWeeklySchedule}
-              className="px-4 py-2.5 rounded-2xl text-xs font-bold bg-[var(--accent)] text-[var(--text-on-accent)] hover:opacity-90 transition-all cursor-pointer flex items-center gap-1.5"
+              className="px-4 py-2.5 rounded-[var(--r-surface)] text-xs font-bold bg-[var(--accent)] text-[var(--text-on-accent)] hover:opacity-90 transition-all cursor-pointer flex items-center gap-1.5"
             >
               <Calendar size={14} aria-hidden="true" />
               <span>استيراد جدول الفصل الحالي</span>
@@ -107,7 +114,7 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
             <button
               type="button"
               onClick={onOpenAddModal}
-              className="px-4 py-2.5 rounded-2xl text-xs font-bold bg-[var(--accent)] text-[var(--text-on-accent)] hover:opacity-90 transition-all cursor-pointer flex items-center gap-1.5"
+              className="px-4 py-2.5 rounded-[var(--r-surface)] text-xs font-bold bg-[var(--accent)] text-[var(--text-on-accent)] hover:opacity-90 transition-all cursor-pointer flex items-center gap-1.5"
             >
               <Plus size={14} aria-hidden="true" />
               <span>إضافة مساق إلى الخطة</span>
@@ -140,6 +147,14 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
           const secSat = hasKnownCapacity
             ? calculateSectionSaturation(secObj.registered, secObj.capacity)
             : null;
+          const isUnknownCapClosed = secObj
+            ? isSectionClosed(secObj.registered, secObj.capacity, secObj.status)
+            : false;
+          const isSelectedSectionClosed = isSectionClosed(
+            secObj?.registered ?? secSat?.registered,
+            secObj?.capacity ?? secSat?.capacity,
+            secObj?.status,
+          );
           const isEnrolledInPortal = enrolledCoursesMap.has(item.courseId);
           const enrolledSec = enrolledCoursesMap.get(item.courseId)?.sec;
 
@@ -246,11 +261,15 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
                     </div>
                   ) : secObj ? (
                     <div className="flex items-center gap-2 pt-0.5">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line)]">
-                        {isSectionClosed(
-                          secObj.registered ?? undefined,
-                          secObj.capacity ?? undefined,
-                        )
+                      <span
+                        className={cn(
+                          "px-2 py-0.5 rounded-full text-[10px] font-bold border",
+                          isUnknownCapClosed
+                            ? "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25"
+                            : "bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line)]",
+                        )}
+                      >
+                        {isUnknownCapClosed
                           ? "مغلقة (غير محدد)"
                           : "مفتوحة (غير محدد)"}
                       </span>
@@ -277,7 +296,7 @@ export const PlanItemsTable: React.FC<PlanItemsTableProps> = ({
                       }
                       className={cn(
                         "h-8 px-2 text-xs rounded-xl bg-[var(--sunken)] border text-[var(--text)] focus:outline-none focus:border-[var(--accent)] font-bold",
-                        isSectionClosed(secSat?.registered, secSat?.capacity)
+                        isSelectedSectionClosed
                           ? "border-rose-500/50 text-rose-700 dark:text-rose-300"
                           : "border-[var(--line-control)]",
                       )}

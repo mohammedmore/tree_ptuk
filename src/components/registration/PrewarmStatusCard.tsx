@@ -1,7 +1,7 @@
 import React from "react";
 import {
   Zap,
-  Sparkles,
+  ClipboardList,
   ShieldAlert,
   ArrowRight,
   RefreshCw,
@@ -45,10 +45,10 @@ export const PrewarmStatusCard: React.FC<PrewarmStatusCardProps> = ({
   networkRtt,
 }) => {
   return (
-    <div className="p-4 rounded-3xl bg-[var(--surface)] border border-[var(--line)] space-y-3.5">
+    <div className="p-4 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)] space-y-3.5">
       {/* Network Health Warning if Offline or High Latency */}
       {!isOnline && (
-        <div className="p-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+        <div className="p-2.5 rounded-[var(--r-surface)] bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
           <WifiOff size={16} className="shrink-0" aria-hidden="true" />
           <span>
             أنت غير متصل بالإنترنت حالياً. تم تفعيل وضع عدم الاتصال وتخزين الخطة
@@ -58,7 +58,7 @@ export const PrewarmStatusCard: React.FC<PrewarmStatusCardProps> = ({
       )}
 
       {isOnline && isSlowNetwork && (
-        <div className="p-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs flex items-center justify-between">
+        <div className="p-2.5 rounded-[var(--r-surface)] bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Gauge
               size={16}
@@ -79,7 +79,7 @@ export const PrewarmStatusCard: React.FC<PrewarmStatusCardProps> = ({
           <span className="text-xs font-bold text-[var(--text-2)]">
             وضع التشغيل:
           </span>
-          <div className="inline-flex p-1 rounded-2xl bg-[var(--sunken)] border border-[var(--line-control)] text-xs">
+          <div className="inline-flex p-1 rounded-[var(--r-control)] bg-[var(--sunken)] border border-[var(--line-control)] text-xs">
             <button
               type="button"
               onClick={() => {
@@ -87,13 +87,13 @@ export const PrewarmStatusCard: React.FC<PrewarmStatusCardProps> = ({
                 onToggleMode(false);
               }}
               className={cn(
-                "px-3 py-1.5 rounded-xl font-bold transition-all cursor-pointer flex items-center gap-1.5",
+                "px-3 py-1.5 rounded-[var(--r-control)] font-bold transition-all cursor-pointer flex items-center gap-1.5",
                 !isLiveMode
                   ? "bg-[var(--surface)] text-[var(--accent)]"
                   : "text-[var(--text-2)] hover:text-[var(--text)]",
               )}
             >
-              <Sparkles size={13} aria-hidden="true" />
+              <ClipboardList size={13} aria-hidden="true" />
               <span>محاكاة وتخطيط أسبوعي</span>
             </button>
             <button
@@ -139,7 +139,7 @@ export const PrewarmStatusCard: React.FC<PrewarmStatusCardProps> = ({
 
       {/* Dynamic Mode Details */}
       {!isLiveMode ? (
-        <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-[var(--text-2)] flex items-start gap-2.5">
+        <div className="p-3 rounded-[var(--r-surface)] bg-amber-500/10 border border-amber-500/20 text-xs text-[var(--text-2)] flex items-start gap-2.5">
           <ShieldAlert
             size={16}
             className="text-amber-700 dark:text-amber-400 shrink-0 mt-0.5"
@@ -157,10 +157,10 @@ export const PrewarmStatusCard: React.FC<PrewarmStatusCardProps> = ({
           </div>
         </div>
       ) : (
-        <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs text-[var(--text)] space-y-2.5">
+        <div className="p-3.5 rounded-[var(--r-surface)] bg-rose-500/10 border border-rose-500/25 text-xs text-[var(--text)] space-y-2.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-600 animate-pulse" />
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-600" />
               <span className="font-bold text-rose-700 dark:text-rose-300">
                 متصل بمسار البوابة الرسمي:
                 https://edugate.ptuk.edu.ps/student/onlineRegistration

@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import { X, Pin, Check, Flame, Share2 } from "lucide-react";
 import type { Course } from "../../data";
+import { UI_COPY } from "../../constants/uiCopy";
+import { getCourseDetails } from "../../core/courseExplanations";
 import { cn, getCourseDeliveryType } from "../../utils";
 import { getCachedStudentProfile } from "../../services/studentService";
 import { CoursePersonalNotes } from "./CoursePersonalNotes";
@@ -49,6 +51,17 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
   const deliveryBadge = useMemo(
     () => (course ? getCourseDeliveryType(course.name) : null),
     [course],
+  );
+  const courseDetail = useMemo(
+    () =>
+      course
+        ? getCourseDetails(
+            course,
+            Array.from(allCoursesMap.values()),
+            isCompleted ? new Set([course.id]) : new Set(),
+          )
+        : null,
+    [course, allCoursesMap, isCompleted],
   );
 
   useEffect(() => {
@@ -252,6 +265,15 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
         </div>
 
         <div ref={scrollRef} className="p-4 space-y-4 flex-1 overflow-y-auto">
+          <div>
+            <h3 className="text-[13px] font-medium text-[var(--text-2)] mb-1.5">
+              وصف المساق
+            </h3>
+            <p className="text-[13px] text-[var(--text-2)] leading-relaxed m-0">
+              {courseDetail?.description ?? UI_COPY.noOfficialDescription}
+            </p>
+          </div>
+
           {matchingCriticalPaths.length > 0 && (
             <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-[var(--r-control)] space-y-1.5 text-[12px]">
               <div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300">

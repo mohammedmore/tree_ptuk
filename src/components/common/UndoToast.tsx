@@ -41,7 +41,7 @@ export const UndoToast: React.FC<UndoToastProps> = ({
       role="status"
       aria-live="polite"
       dir="rtl"
-      className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-50 flex flex-col overflow-hidden rounded-2xl bg-[var(--surface)] border border-[var(--line-control)] shadow-2xl animate-in slide-in-from-bottom-4 duration-200"
+      className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-50 flex flex-col overflow-hidden rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line-control)] shadow-[var(--shadow-pop)]"
     >
       <div className="flex items-center gap-3 px-4 py-3">
         <span className="text-[13px] text-[var(--text)] font-medium">

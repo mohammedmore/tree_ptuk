@@ -811,7 +811,7 @@ export function generateGraduationRoadmapICS(
       `DTSTAMP:${dtStamp}`,
       `DTSTART;VALUE=DATE:${gradDateStr}`,
       `DTEND;VALUE=DATE:${nextDayStr}`,
-      `SUMMARY:🎓 حفل التخرج المتوقع - جامعة فلسطين التقنية (خضوري)`,
+      `SUMMARY:حفل التخرج المتوقع - جامعة فلسطين التقنية (خضوري)`,
       `DESCRIPTION:إنجاز كافة متطلبات التخرج بنجاح بواقع (${roadmap.totalCurriculumCredits}) ساعة معتمدة في ${options.majorName || "التخصص الأكاديمي"}.`,
       "LOCATION:جامعة فلسطين التقنية - خضوري",
       "STATUS:CONFIRMED",

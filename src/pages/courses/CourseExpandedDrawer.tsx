@@ -10,7 +10,7 @@ import {
   Calendar,
   User,
   MapPin,
-  Sparkles,
+  ArrowLeftRight,
   Users,
 } from "lucide-react";
 import type { Course, ScheduleEntry } from "../../data";
@@ -272,7 +272,7 @@ export const CourseExpandedDrawer: React.FC<CourseExpandedDrawerProps> = ({
                               className="w-full py-1.5 rounded-[8px] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] font-bold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                               title={`تبديل شعبتك الحالية (شعبة ${swapAnalysis.currentSectionNumber}) بهذه الشعبة دون أي تعارض في ${activePlanningSem}`}
                             >
-                              <Sparkles size={12} aria-hidden="true" />
+                              <ArrowLeftRight size={12} aria-hidden="true" />
                               <span>تبديل فوري متوافق (بدون تعارض)</span>
                             </button>
                           ) : (

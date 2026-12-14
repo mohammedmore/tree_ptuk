@@ -52,10 +52,11 @@ export interface UIState {
   comparisonCourseId: string | null;
   selectedCourseId: string | null;
 
-  // Tools menu, sidebar & mobile drawer
+  // Tools menu, sidebar, guest banner & mobile drawer
   isToolsMenuOpen: boolean;
   isSidebarCollapsed: boolean;
   isMobileSidebarOpen: boolean;
+  isGuestBannerDismissed: boolean;
 
   // Toast, storage warning, undo & share state
   toastMessage: string | null;
@@ -89,6 +90,7 @@ export interface UIState {
   setSidebarCollapsed: (collapsed: boolean) => void;
   toggleSidebarCollapsed: () => void;
   setMobileSidebarOpen: (open: boolean) => void;
+  setGuestBannerDismissed: (dismissed: boolean) => void;
   showToast: (message: string, durationMs?: number) => void;
   clearToast: () => void;
   setStorageWarning: (message: string | null) => void;
@@ -127,6 +129,7 @@ export const useUIStore = create<UIState>((set) => ({
   isToolsMenuOpen: false,
   isSidebarCollapsed: readInitialSidebarCollapsed(),
   isMobileSidebarOpen: false,
+  isGuestBannerDismissed: false,
   toastMessage: null,
   storageWarning: null,
   undoSnapshot: null,
@@ -182,6 +185,8 @@ export const useUIStore = create<UIState>((set) => ({
     }),
 
   setMobileSidebarOpen: (isMobileSidebarOpen) => set({ isMobileSidebarOpen }),
+  setGuestBannerDismissed: (isGuestBannerDismissed) =>
+    set({ isGuestBannerDismissed }),
 
   showToast: (message, durationMs = 3000) => {
     if (toastTimer !== null) {

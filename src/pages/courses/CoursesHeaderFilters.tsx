@@ -6,7 +6,7 @@ import {
   X,
   LayoutGrid,
   List,
-  Sparkles,
+  BookOpen,
 } from "lucide-react";
 import { isOfflineCatalog } from "../../services/courseService";
 import { cn } from "../../utils";
@@ -276,7 +276,7 @@ export const CoursesHeaderFilters: React.FC<CoursesHeaderFiltersProps> = ({
       {electiveBuckets.length > 0 && (
         <div className="px-4 sm:px-6 py-2.5 bg-[var(--surface)] border-b border-[var(--line)] flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
           <span className="font-bold text-[var(--text)] flex items-center gap-1 shrink-0">
-            <Sparkles
+            <BookOpen
               size={13}
               aria-hidden="true"
               className="text-amber-700 dark:text-amber-400"

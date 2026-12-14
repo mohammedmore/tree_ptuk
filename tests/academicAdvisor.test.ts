@@ -284,7 +284,9 @@ test("academicAdvisor: generateGraduationRoadmapICS generates valid RFC 5545 iCa
   assert.ok(icsData.includes("X-WR-CALNAME:خطة التخرج - علم الحاسوب"));
   assert.ok(icsData.includes("LOCATION:جامعة فلسطين التقنية - خضوري"));
   assert.ok(
-    icsData.includes("🎓 حفل التخرج المتوقع - جامعة فلسطين التقنية (خضوري)"),
+    icsData.includes(
+      "SUMMARY:حفل التخرج المتوقع - جامعة فلسطين التقنية (خضوري)",
+    ),
   );
 
   // Must contain an event for each semester

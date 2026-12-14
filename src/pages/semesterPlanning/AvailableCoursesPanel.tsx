@@ -275,14 +275,10 @@ export const AvailableCoursesPanel: React.FC<AvailableCoursesPanelProps> = ({
                               </span>
                               {bInfo && bInfo.isBottleneck && (
                                 <span
-                                  className={cn(
-                                    "text-[9.5px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-0.5",
-                                    bInfo.colorClass ||
-                                      "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20",
-                                  )}
+                                  className="text-[9.5px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-0.5 bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)]/30"
                                   title={`مسار ${bInfo.trackName}: متطلب لـ ${bInfo.dependentCount} مساقات لاحقة (عمق ${bInfo.depth})`}
                                 >
-                                  ⚡ {bInfo.badgeLabel}
+                                  {bInfo.badgeLabel}
                                 </span>
                               )}
                               {rStatus === "in_progress_prereq" && (

@@ -162,6 +162,7 @@ export interface ConflictExplanation {
 export interface ScheduleQualityIndex {
   score: number;
   tier: "excellent" | "good" | "fair" | "demanding";
+  tone: "ok" | "warn";
   badge: string;
   summary: string;
   breakdown: {

@@ -294,7 +294,12 @@ export const tests: E2ETestCase[] = [
           .locator('[role="dialog"]:visible')
           .last();
         await dialog.waitFor({ state: "visible", timeout: 10000 });
-        await dialog.getByText("الذكاء الاصطناعي").first().click();
+        await dialog
+          .locator("button")
+          .filter({ hasText: "الذكاء الاصطناعي" })
+          .filter({ hasText: "2024" })
+          .first()
+          .click();
         await waitForUiSettled(normSession.page, 400);
 
         const activeMajor = await normSession.page.evaluate(() =>

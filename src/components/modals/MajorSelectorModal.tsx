@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from "react";
-import { Check, X, Search, GraduationCap, BookOpen } from "lucide-react";
+import { Check, X, Search, GraduationCap, BookOpen, LogIn } from "lucide-react";
 import { BaseModal } from "../common/BaseModal";
 import {
   MajorSummary,
@@ -14,6 +14,8 @@ interface MajorSelectorModalProps {
   onClose: () => void;
   onSelectMajor: (majorId: string) => void;
   currentMajorId?: string;
+  isGuest?: boolean;
+  onOpenLogin?: () => void;
 }
 
 export const MajorSelectorModal: React.FC<MajorSelectorModalProps> = ({
@@ -21,6 +23,8 @@ export const MajorSelectorModal: React.FC<MajorSelectorModalProps> = ({
   onClose,
   onSelectMajor,
   currentMajorId,
+  isGuest = false,
+  onOpenLogin,
 }) => {
   const [majors, setMajors] = useState<MajorSummary[]>([]);
   const [activeId, setActiveId] = useState<string>(
@@ -153,7 +157,7 @@ export const MajorSelectorModal: React.FC<MajorSelectorModalProps> = ({
           </div>
         ) : majors.length === 0 ? (
           <div className="py-14 text-center space-y-3 px-4">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-[var(--r-surface)] bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
               <BookOpen size={24} />
             </div>
             <div className="space-y-1 max-w-md mx-auto">
@@ -165,21 +169,49 @@ export const MajorSelectorModal: React.FC<MajorSelectorModalProps> = ({
                 دخوله عبر البوابة الجامعية (Edugate)، لتكون الخطة العامة متاحة
                 لجميع زملائه في نفس التخصص.
               </p>
+              {onOpenLogin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenLogin();
+                  }}
+                  className="mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--accent)] text-[var(--text-on-accent)] hover:opacity-90 transition-opacity cursor-pointer"
+                >
+                  <LogIn size={14} />
+                  <span>اسحب خطتك تلقائياً عبر Edugate</span>
+                </button>
+              )}
             </div>
           </div>
         ) : filteredMajors.length === 0 ? (
-          <div className="py-12 text-center text-[var(--text-3)] space-y-2">
+          <div className="py-12 text-center text-[var(--text-3)] space-y-3">
             <Search size={28} className="mx-auto opacity-40 text-indigo-400" />
             <p className="text-sm font-semibold text-[var(--text-2)]">
               لا توجد نتائج مطابقة لبحثك عن "{searchQuery}"
             </p>
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-            >
-              إعادة تعيين البحث
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer px-2 py-1"
+              >
+                إعادة تعيين البحث
+              </button>
+              {onOpenLogin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenLogin();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[var(--accent)] text-[var(--text-on-accent)] hover:opacity-90 transition-opacity cursor-pointer"
+                >
+                  <LogIn size={14} />
+                  <span>تخصصك غير موجود؟ اسحب خطتك من Edugate</span>
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -256,6 +288,27 @@ export const MajorSelectorModal: React.FC<MajorSelectorModalProps> = ({
           </div>
         )}
       </div>
+
+      {/* Footer CTA for pulling missing major/cohort via Edugate */}
+      {onOpenLogin && (isGuest || majors.length > 0) && (
+        <div className="px-4 sm:px-5 py-3 border-t border-[var(--line)] bg-[var(--sunken)]/50 flex flex-col sm:flex-row items-center justify-between gap-2.5 shrink-0">
+          <p className="text-[12px] text-[var(--text-2)] text-center sm:text-right">
+            تخصصك أو دفعتك غير موجودة؟ سجّل دخولك لسحب خطتك تلقائياً وإضافتها
+            للمنصة.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenLogin();
+            }}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[var(--accent)] text-[var(--text-on-accent)] hover:opacity-90 transition-opacity cursor-pointer"
+          >
+            <LogIn size={14} />
+            <span>سحب خطتي من Edugate</span>
+          </button>
+        </div>
+      )}
     </BaseModal>
   );
 };

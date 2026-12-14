@@ -1,5 +1,5 @@
 import React from "react";
-import { Sparkles } from "lucide-react";
+import { CheckCircle2, Info, LogIn, X } from "lucide-react";
 import { useAppRoute } from "./router";
 import { triggerHaptic } from "./utils/haptics";
 import { SEMESTERS } from "./constants";
@@ -39,28 +39,28 @@ const RegistrationPage = lazyWithRetry(
 
 const PageLoadingFallback = () => (
   <div
-    className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6 animate-pulse"
+    className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6"
     role="status"
     aria-label="جاري تحميل الصفحة..."
   >
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--line)]">
       <div className="space-y-2">
-        <div className="h-6 w-48 bg-[var(--sunken)] rounded-lg" />
-        <div className="h-4 w-72 bg-[var(--sunken)]/60 rounded-md" />
+        <div className="h-6 w-48 bg-[var(--sunken)] rounded-[var(--r-control)]" />
+        <div className="h-4 w-72 bg-[var(--sunken)]/60 rounded-[var(--r-control)]" />
       </div>
       <div className="flex items-center gap-2">
-        <div className="h-9 w-24 bg-[var(--sunken)] rounded-xl" />
-        <div className="h-9 w-28 bg-[var(--sunken)] rounded-xl" />
+        <div className="h-9 w-24 bg-[var(--sunken)] rounded-[var(--r-control)]" />
+        <div className="h-9 w-28 bg-[var(--sunken)] rounded-[var(--r-control)]" />
       </div>
     </div>
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
       {[1, 2, 3, 4].map((i) => (
         <div
           key={i}
-          className="p-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] space-y-2 shadow-2xs"
+          className="p-4 rounded-[var(--r-surface)] border border-[var(--line)] bg-[var(--surface)] space-y-2"
         >
-          <div className="h-3.5 w-16 bg-[var(--sunken)] rounded-md" />
-          <div className="h-6 w-24 bg-[var(--sunken)]/80 rounded-lg" />
+          <div className="h-3.5 w-16 bg-[var(--sunken)] rounded-[var(--r-control)]" />
+          <div className="h-6 w-24 bg-[var(--sunken)]/80 rounded-[var(--r-control)]" />
         </div>
       ))}
     </div>
@@ -89,7 +89,7 @@ export function App() {
     >
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:start-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-[var(--accent)] focus:text-[var(--text-on-accent)] focus:font-bold focus:rounded-xl focus:shadow-xl focus:outline-hidden"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:start-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-[var(--accent)] focus:text-[var(--text-on-accent)] focus:font-bold focus:rounded-[var(--r-control)] focus:shadow-[var(--shadow-pop)] focus:outline-hidden"
       >
         {shell.language === "ar"
           ? "تخطي إلى المحتوى الرئيسي"
@@ -157,6 +157,43 @@ export function App() {
           }}
           showAppToast={shell.showAppToast}
         />
+
+        {!currentStudent &&
+          currentRoute !== "login" &&
+          !ui.isGuestBannerDismissed && (
+            <div className="px-4 sm:px-6 py-2 bg-[var(--accent-soft)] border-b border-[var(--accent)]/20 flex items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 min-w-0 text-[var(--text)]">
+                <Info size={14} className="text-[var(--accent)] shrink-0" />
+                <span className="truncate sm:whitespace-normal font-medium">
+                  {shell.language === "ar"
+                    ? "أنت تتصفح كضيف — سجّل دخولك بحساب Edugate لسحب خطتك وعلاماتك تلقائياً."
+                    : "Browsing as guest — sign in with Edugate to sync your study plan and grades automatically."}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => navigateTo("login")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--r-control)] bg-[var(--accent)] text-[var(--text-on-accent)] font-bold hover:opacity-90 transition-opacity cursor-pointer"
+                >
+                  <LogIn size={13} />
+                  <span>
+                    {shell.language === "ar" ? "سحب خطتي" : "Sync Plan"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => ui.setGuestBannerDismissed(true)}
+                  aria-label={
+                    shell.language === "ar" ? "إغلاق التنبيه" : "Dismiss banner"
+                  }
+                  className="p-1 text-[var(--text-3)] hover:text-[var(--text)] rounded-[var(--r-control)] hover:bg-[var(--sunken)] transition-colors cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
 
         <main
           id="main-content"
@@ -269,6 +306,7 @@ export function App() {
                 <RegistrationPage
                   courses={academic.courses}
                   selectedSemester={activeSem}
+                  isAdmin={shell.isAdmin}
                   currentWeeklySchedule={
                     schedule.weeklySchedule[activeSem] || {}
                   }
@@ -299,9 +337,9 @@ export function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-[var(--surface)] text-[var(--text)] border border-[var(--accent)] px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2 text-sm font-semibold animate-in fade-in slide-in-from-bottom-3 duration-200"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-[var(--surface)] text-[var(--text)] border border-[var(--accent)] px-4 py-2.5 rounded-[var(--r-surface)] shadow-[var(--shadow-pop)] flex items-center gap-2 text-sm font-semibold"
         >
-          <Sparkles size={16} className="text-[var(--accent)] shrink-0" />
+          <CheckCircle2 size={16} className="text-[var(--accent)] shrink-0" />
           <span>{ui.toastMessage}</span>
         </div>
       )}

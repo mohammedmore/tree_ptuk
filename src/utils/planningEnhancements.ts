@@ -107,7 +107,7 @@ export function computeMultipleCriticalTracks(
     // Determine domain track from course category, code prefix, and keywords
     let track: BottleneckInfo["track"] = "متطلب تخصص رئيسي";
     let colorClass =
-      "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20";
+      "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/20";
     const nameLower = (c.name || "").toLowerCase();
     const id = c.id || "";
 
@@ -120,7 +120,7 @@ export function computeMultipleCriticalTracks(
     ) {
       track = "برمجيات وخوارزميات";
       colorClass =
-        "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20";
+        "bg-blue-500/10 text-blue-800 dark:text-blue-300 border-blue-500/20";
     } else if (
       nameLower.includes("دوائر") ||
       nameLower.includes("إلكترون") ||
@@ -132,7 +132,7 @@ export function computeMultipleCriticalTracks(
     ) {
       track = "عتاد وأنظمة";
       colorClass =
-        "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20";
+        "bg-purple-500/10 text-purple-800 dark:text-purple-300 border-purple-500/20";
     } else if (
       nameLower.includes("تفاضل") ||
       nameLower.includes("فيزياء") ||
@@ -144,7 +144,7 @@ export function computeMultipleCriticalTracks(
     ) {
       track = "رياضيات وعلوم";
       colorClass =
-        "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20";
+        "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/20";
     } else if (
       nameLower.includes("شبك") ||
       nameLower.includes("اتصال") ||
@@ -152,7 +152,7 @@ export function computeMultipleCriticalTracks(
     ) {
       track = "شبكات واتصالات";
       colorClass =
-        "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20";
+        "bg-cyan-500/10 text-cyan-800 dark:text-cyan-300 border-cyan-500/20";
     }
 
     const isBottleneck = depth >= 2 || dependents.size >= 2;

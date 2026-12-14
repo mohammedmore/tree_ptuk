@@ -1,5 +1,5 @@
 import React from "react";
-import { Sparkles } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import {
   MultiColumnRoadmapView,
   ScenarioSaveModal,
@@ -32,7 +32,7 @@ export const SemesterPlanningPage: React.FC<SemesterPlanningPageProps> = (
           aria-live="polite"
           className="fixed bottom-20 md:bottom-6 right-6 z-[var(--z-toast)] px-4 py-3 bg-[var(--surface)] border border-[var(--accent)] text-[var(--text)] rounded-[var(--r-control)] text-[14px] font-medium flex items-center gap-2"
         >
-          <Sparkles size={16} className="text-[var(--accent)] shrink-0" />
+          <CheckCircle2 size={16} className="text-[var(--accent)] shrink-0" />
           <span>{vm.toastMessage}</span>
         </div>
       )}

@@ -4,7 +4,7 @@ import {
   Calendar,
   BookOpen,
   Clock,
-  Sparkles,
+  ClipboardList,
   GraduationCap,
   X,
   Search,
@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../utils";
+import { UI_COPY } from "../../constants/uiCopy";
 import type { AppRoute } from "../../router";
 import type { StudentSyncProfile } from "../../types";
 import type { SupportedLanguage } from "../../i18n";
@@ -104,10 +105,10 @@ export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
   {
     route: "plan",
     href: "#/plan",
-    labelAr: "الخطة",
-    labelEn: "Study Plan",
+    labelAr: UI_COPY.planPageTitle,
+    labelEn: UI_COPY.planPageTitleEn,
     icon: Zap,
-    descriptionAr: "الخطة الاسترشادية الكاملة",
+    descriptionAr: UI_COPY.planPageDescription,
     descriptionEn: "Complete curriculum roadmap",
   },
   {
@@ -142,7 +143,7 @@ export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
     href: "#/registration",
     labelAr: "تسجيل الفصل",
     labelEn: "Registration",
-    icon: Sparkles,
+    icon: ClipboardList,
     descriptionAr: "تسجيل الفصل ومساعد المقاعد",
     descriptionEn: "Course registration assistant",
   },
@@ -323,13 +324,18 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
          ========================================================================= */}
       <aside
         className={cn(
-          "hidden md:flex flex-col fixed top-0 bottom-0 start-0 z-[var(--z-sidebar)] bg-[var(--surface)] border-inline-end border-[var(--line)] transition-[width] duration-200 ease select-none",
+          "hidden md:flex flex-col fixed top-0 bottom-0 start-0 z-[var(--z-sidebar)] bg-[var(--surface)] border-inline-end border-[var(--line)] overflow-hidden transition-[width] duration-200 ease select-none",
           collapsed ? "w-[68px]" : "w-[260px]",
         )}
         aria-label={isAr ? "القائمة الجانبية للتنقل" : "Sidebar Navigation"}
       >
-        {/* Top Header Strip: Academic Insignia + Collapse Toggle */}
-        <div className="h-[var(--topbar-h)] px-3 border-b border-[var(--line)] flex items-center justify-between shrink-0 gap-2">
+        {/* Top Header Strip: Academic Insignia + Collapse Toggle (stacked cleanly when collapsed) */}
+        <div
+          className={cn(
+            "h-[var(--topbar-h)] border-b border-[var(--line)] flex items-center shrink-0",
+            collapsed ? "px-2 justify-center" : "px-3 justify-between gap-2",
+          )}
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             <div
               className="w-8 h-8 rounded-[var(--r-control)] bg-[var(--accent)] text-[var(--text-on-accent)] flex items-center justify-center font-bold font-['Noto_Naskh_Arabic',serif] text-sm shrink-0 shadow-2xs"
@@ -349,45 +355,56 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            aria-expanded={collapsed ? "false" : "true"}
-            aria-label={
-              collapsed
-                ? isAr
-                  ? "توسيع القائمة الجانبية (Alt+B)"
-                  : "Expand sidebar (Alt+B)"
-                : isAr
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-expanded="true"
+              aria-label={
+                isAr
                   ? "طي القائمة الجانبية (Alt+B)"
                   : "Collapse sidebar (Alt+B)"
-            }
-            title={
-              collapsed
-                ? isAr
-                  ? "توسيع القائمة (Alt+B)"
-                  : "Expand sidebar (Alt+B)"
-                : isAr
-                  ? "طي القائمة (Alt+B)"
-                  : "Collapse sidebar (Alt+B)"
-            }
-            className="w-8 h-8 flex items-center justify-center rounded-[var(--r-control)] text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)] transition-colors cursor-pointer shrink-0"
-          >
-            {collapsed ? (
-              <PanelLeftOpen size={16} />
-            ) : (
+              }
+              title={isAr ? "طي القائمة (Alt+B)" : "Collapse sidebar (Alt+B)"}
+              className="w-8 h-8 flex items-center justify-center rounded-[var(--r-control)] text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)] transition-colors cursor-pointer shrink-0"
+            >
               <PanelLeftClose size={16} />
-            )}
-          </button>
+            </button>
+          )}
         </div>
 
+        {/* Dedicated centered Expand Toggle row when collapsed to prevent overlap with brand badge */}
+        {collapsed && (
+          <div className="px-1.5 py-1.5 border-b border-[var(--line)]/60 flex items-center justify-center shrink-0">
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-expanded="false"
+              aria-label={
+                isAr
+                  ? "توسيع القائمة الجانبية (Alt+B)"
+                  : "Expand sidebar (Alt+B)"
+              }
+              title={isAr ? "توسيع القائمة (Alt+B)" : "Expand sidebar (Alt+B)"}
+              className="w-9 h-8 flex items-center justify-center rounded-[var(--r-control)] text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)] transition-colors cursor-pointer shrink-0"
+            >
+              <PanelLeftOpen size={16} />
+            </button>
+          </div>
+        )}
+
         {/* Scrollable Middle Container: Student Profile Card + Navigation + Secondary Tools */}
-        <div className="flex-1 flex flex-col overflow-y-auto overflow-x-hidden p-2 gap-3 min-h-0">
+        <div
+          className={cn(
+            "flex-1 flex flex-col overflow-y-auto overflow-x-hidden min-h-0 [scrollbar-width:thin]",
+            collapsed ? "px-1 py-2 gap-2" : "p-2 gap-3",
+          )}
+        >
           {/* Student Profile & Academic Context Card */}
           <div
             className={cn(
               "rounded-[var(--r-surface)] border border-[var(--line-control)] bg-[var(--sunken)] transition-all",
-              collapsed ? "p-1.5 flex flex-col items-center" : "p-2.5",
+              collapsed ? "p-1 flex flex-col items-center" : "p-2.5",
             )}
           >
             {collapsed ? (
@@ -403,7 +420,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                       ? "تسجيل الدخول"
                       : "Login"
                 }
-                className="w-10 h-10 rounded-[var(--r-control)] flex items-center justify-center text-[var(--accent)] hover:bg-[var(--surface)] transition-colors cursor-pointer relative"
+                className="w-9 h-9 rounded-[var(--r-control)] flex items-center justify-center text-[var(--accent)] hover:bg-[var(--surface)] transition-colors cursor-pointer relative"
               >
                 <GraduationCap size={18} />
                 <span
@@ -450,7 +467,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                         isOnline ? "bg-emerald-500" : "bg-amber-500",
                       )}
                     />
-                    <span className="text-[10px] text-[var(--text-2)] font-mono">
+                    <span className="text-[10px] text-[var(--text-2)] tabular-nums">
                       {syncTimeText}
                     </span>
                   </div>
@@ -515,7 +532,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   className={cn(
                     "flex items-center rounded-[var(--r-control)] transition-all no-underline cursor-pointer text-[13px] relative group",
                     collapsed
-                      ? "h-10 w-10 mx-auto justify-center"
+                      ? "h-9 w-9 mx-auto justify-center"
                       : "h-9 px-2.5 gap-2.5",
                     isActive
                       ? "bg-[var(--accent-soft)] text-[var(--accent)] font-semibold shadow-2xs"
@@ -549,16 +566,12 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             <button
               type="button"
               onClick={onOpenCommandPalette}
-              title={
-                isAr
-                  ? "لوحة الأوامر السريعة (Ctrl+K)"
-                  : "Quick Command Palette (Ctrl+K)"
-              }
+              title={isAr ? "لوحة الأوامر السريعة" : "Quick Command Palette"}
               aria-label={isAr ? "لوحة الأوامر السريعة" : "Command Palette"}
               className={cn(
                 "flex items-center rounded-[var(--r-control)] text-[12px] text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)] transition-colors cursor-pointer",
                 collapsed
-                  ? "h-10 w-10 mx-auto justify-center"
+                  ? "h-9 w-9 mx-auto justify-center"
                   : "h-8 px-2.5 gap-2 justify-between",
               )}
             >
@@ -571,7 +584,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                 )}
               </div>
               {!collapsed && (
-                <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-[var(--surface)] border border-[var(--line-control)] rounded-[var(--r-control)] text-[var(--text-2)]">
+                <kbd className="kbd-desktop-only px-1.5 py-0.5 text-[10px] font-mono bg-[var(--surface)] border border-[var(--line-control)] rounded-[var(--r-control)] text-[var(--text-2)]">
                   Ctrl+K
                 </kbd>
               )}
@@ -590,7 +603,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
               className={cn(
                 "flex items-center rounded-[var(--r-control)] text-[12px] text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)] transition-colors cursor-pointer",
                 collapsed
-                  ? "h-10 w-10 mx-auto justify-center"
+                  ? "h-9 w-9 mx-auto justify-center"
                   : "h-8 px-2.5 gap-2",
               )}
             >
@@ -615,7 +628,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
               className={cn(
                 "flex items-center rounded-[var(--r-control)] text-[12px] text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)] transition-colors cursor-pointer",
                 collapsed
-                  ? "h-10 w-10 mx-auto justify-center"
+                  ? "h-9 w-9 mx-auto justify-center"
                   : "h-8 px-2.5 gap-2",
               )}
             >
@@ -629,8 +642,15 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
           </div>
         </div>
 
-        {/* Footer Actions: Theme Studio, Language Switcher, Privacy Mask */}
-        <div className="p-2 border-t border-[var(--line)] flex items-center justify-around gap-1 shrink-0 bg-[var(--sunken)]/40">
+        {/* Footer Actions: Theme Studio, Language Switcher, Privacy Mask (stacked vertically when collapsed) */}
+        <div
+          className={cn(
+            "border-t border-[var(--line)] flex items-center shrink-0 bg-[var(--sunken)]/40",
+            collapsed
+              ? "flex-col justify-center py-2 px-1 gap-1.5"
+              : "flex-row justify-around p-2 gap-1",
+          )}
+        >
           {/* Theme Studio Modal Trigger */}
           <button
             type="button"
@@ -645,7 +665,10 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                 ? "استوديو تخصيص الثيمات وعجلة الألوان"
                 : "Theme Studio & Color Customizer"
             }
-            className="w-8 h-8 flex items-center justify-center rounded-[var(--r-control)] text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--surface)] transition-all cursor-pointer"
+            className={cn(
+              "h-8 flex items-center justify-center rounded-[var(--r-control)] text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--surface)] transition-all cursor-pointer shrink-0",
+              collapsed ? "w-9" : "w-8",
+            )}
           >
             <Palette size={16} className="text-[var(--accent)]" />
           </button>
@@ -662,10 +685,13 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                 : "Arabic UI active — full English translation in progress"
             }
             title="الواجهة متوفرة حالياً باللغة العربية فقط (قيد الإعداد للإنجليزية)"
-            className="h-8 px-2 flex items-center gap-1 rounded-[var(--r-control)] text-[11px] font-bold text-[var(--text-2)] opacity-60 cursor-not-allowed border border-[var(--line-control)]/50"
+            className={cn(
+              "h-8 flex items-center justify-center rounded-[var(--r-control)] text-[11px] font-bold text-[var(--text-2)] opacity-60 cursor-not-allowed border border-[var(--line-control)]/50 shrink-0",
+              collapsed ? "w-9 px-0" : "px-2 gap-1",
+            )}
           >
             <Languages size={14} className="shrink-0" />
-            <span className="font-mono">{isAr ? "AR" : "عربي"}</span>
+            {!collapsed && <span>{isAr ? "AR" : "عربي"}</span>}
           </button>
 
           {/* Privacy Screen Mask */}
@@ -691,7 +717,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   : "Enable privacy screen mask"
             }
             className={cn(
-              "w-8 h-8 flex items-center justify-center rounded-[var(--r-control)] transition-all cursor-pointer",
+              "h-8 flex items-center justify-center rounded-[var(--r-control)] transition-all cursor-pointer shrink-0",
+              collapsed ? "w-9" : "w-8",
               isPrivacyMasked
                 ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 shadow-2xs"
                 : "text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--surface)]",
@@ -708,7 +735,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       {isMobileOpen && (
         <>
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-xs z-[calc(var(--z-sidebar)-1)] md:hidden transition-opacity duration-200"
+            className="fixed inset-0 bg-[var(--scrim)] z-[calc(var(--z-sidebar)-1)] md:hidden transition-opacity duration-200"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
@@ -722,7 +749,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             }
             tabIndex={-1}
             className={cn(
-              "fixed top-0 bottom-0 start-0 z-[var(--z-sidebar)] w-[280px] max-w-[85vw] bg-[var(--surface)] border-inline-end border-[var(--line)] shadow-2xl flex flex-col md:hidden transition-transform duration-200 ease translate-x-0",
+              "fixed top-0 bottom-0 start-0 z-[var(--z-sidebar)] w-[280px] max-w-[85vw] bg-[var(--surface)] border-inline-end border-[var(--line)] shadow-[var(--shadow-pop)] flex flex-col md:hidden transition-transform duration-200 ease translate-x-0",
             )}
           >
             {/* Mobile Header: Brand + Close Button */}
@@ -782,7 +809,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                         isOnline ? "bg-emerald-500" : "bg-amber-500",
                       )}
                     />
-                    <span className="text-[10px] text-[var(--text-2)] font-mono">
+                    <span className="text-[10px] text-[var(--text-2)] tabular-nums">
                       {syncTimeText}
                     </span>
                   </div>
@@ -871,9 +898,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   className="flex items-center gap-3 h-9 px-3 rounded-[var(--r-control)] text-[13px] text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)] cursor-pointer"
                 >
                   <Search size={16} />
-                  <span>
-                    {isAr ? "لوحة الأوامر (Ctrl+K)" : "Command Palette"}
-                  </span>
+                  <span>{isAr ? "لوحة الأوامر" : "Command Palette"}</span>
                 </button>
 
                 <button

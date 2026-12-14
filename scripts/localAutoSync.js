@@ -1,13 +1,9 @@
 import "dotenv/config";
-import { readFile, writeFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
 import cron from "node-cron";
+import { initDatabaseStore, getSyncStatus } from "../server/db.js";
 import { runPTUKSync } from "./autoSync.js";
 
 const SCHEDULE = "*/30 * * * *";
-const LAST_SYNC_FILE = fileURLToPath(
-  new URL("../last_sync.txt", import.meta.url),
-);
 const ALREADY_SYNCED_MESSAGE = "تم التحديث مسبقاً هذا اليوم";
 let syncInProgress = false;
 
@@ -21,19 +17,19 @@ function getToday() {
 }
 
 async function hasSyncedToday() {
-  try {
-    const lastSyncDate = (await readFile(LAST_SYNC_FILE, "utf8")).trim();
-    return lastSyncDate === getToday();
-  } catch (error) {
-    if (error.code === "ENOENT") {
-      return false;
-    }
-    throw error;
+  await initDatabaseStore();
+  const status = getSyncStatus();
+  if (!status?.lastSyncTime || status.lastSyncStatus !== "success") {
+    return false;
   }
-}
-
-async function markAsSynced() {
-  await writeFile(LAST_SYNC_FILE, getToday(), "utf8");
+  const syncedDate = new Date(status.lastSyncTime);
+  if (Number.isNaN(syncedDate.getTime())) {
+    return false;
+  }
+  const year = syncedDate.getFullYear();
+  const month = String(syncedDate.getMonth() + 1).padStart(2, "0");
+  const day = String(syncedDate.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}` === getToday();
 }
 
 async function checkAndSync() {
@@ -52,7 +48,6 @@ async function checkAndSync() {
 
     console.log(`Starting PTUK sync at ${new Date().toLocaleString()}.`);
     await runPTUKSync();
-    await markAsSynced();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`PTUK sync failed: ${message}`);

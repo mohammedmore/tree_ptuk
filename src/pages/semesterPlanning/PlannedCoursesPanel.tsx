@@ -4,12 +4,13 @@ import {
   AlertTriangle,
   Calendar,
   ChevronLeft,
+  ListPlus,
   Lock,
   RotateCcw,
-  Sparkles,
   Trash2,
   Unlock,
 } from "lucide-react";
+import { UI_COPY } from "../../constants/uiCopy";
 import type { Course } from "../../data";
 import { cn } from "../../utils";
 import { triggerHaptic } from "../../utils/haptics";
@@ -134,8 +135,8 @@ export const PlannedCoursesPanel: React.FC<PlannedCoursesPanelProps> = ({
                 : "اقتراح وإضافة المساقات الموصى بها لهذا الفصل تلقائياً"
             }
           >
-            <Sparkles size={12} />
-            <span>اقتراح المواد</span>
+            <ListPlus size={12} />
+            <span>{UI_COPY.suggestCourses}</span>
           </button>
           {currentSemesterPlannedIds.length > 0 && (
             <button
@@ -174,8 +175,8 @@ export const PlannedCoursesPanel: React.FC<PlannedCoursesPanelProps> = ({
               onClick={handleAutoSuggestForActiveSemester}
               className="px-3.5 py-1.5 bg-[var(--accent)] text-[var(--text-on-accent)] rounded-[var(--r-control)] text-[12px] font-semibold hover:opacity-90 transition-opacity flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              <Sparkles size={13} />
-              <span>اقتراح مواد الخطة لهذا الفصل</span>
+              <ListPlus size={13} />
+              <span>{UI_COPY.suggestCourses}</span>
             </button>
           </div>
         ) : (
@@ -199,14 +200,10 @@ export const PlannedCoursesPanel: React.FC<PlannedCoursesPanelProps> = ({
                     </span>
                     {bInfo && bInfo.isBottleneck && (
                       <span
-                        className={cn(
-                          "text-[9.5px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-0.5",
-                          bInfo.colorClass ||
-                            "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20",
-                        )}
+                        className="text-[9.5px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-0.5 bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)]/30"
                         title={`مسار ${bInfo.trackName}: متطلب لـ ${bInfo.dependentCount} مساقات لاحقة (عمق ${bInfo.depth})`}
                       >
-                        ⚡ {bInfo.badgeLabel}
+                        {bInfo.badgeLabel}
                       </span>
                     )}
                   </div>

@@ -226,7 +226,7 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({
         <div className="flex items-center gap-3">
           <div
             className={cn(
-              "p-2.5 rounded-2xl flex items-center justify-center text-white shadow-sm",
+              "p-2.5 rounded-[var(--r-surface)] flex items-center justify-center text-white shadow-sm",
               isHealthy
                 ? "bg-emerald-500 shadow-emerald-500/20"
                 : isDegraded
@@ -234,7 +234,7 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({
                   : "bg-rose-500 shadow-rose-500/20",
             )}
           >
-            <Activity size={22} className="animate-pulse" />
+            <Activity size={22} />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -331,7 +331,7 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({
       <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
         {isAuthRequired && !data ? (
           <div className="max-w-md mx-auto py-10 text-center space-y-5">
-            <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center mx-auto shadow-sm">
+            <div className="w-16 h-16 rounded-[var(--r-surface)] bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center mx-auto shadow-sm">
               <Lock size={30} />
             </div>
             <div className="space-y-1.5">
@@ -367,7 +367,7 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({
         ) : (
           <>
             {error && (
-              <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center gap-3 text-xs sm:text-sm">
+              <div className="p-4 rounded-[var(--r-surface)] bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center gap-3 text-xs sm:text-sm">
                 <AlertTriangle size={18} className="shrink-0" />
                 <span>{error}</span>
               </div>
@@ -376,7 +376,7 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({
             {/* Key Metric Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               {/* Card 1: Latency */}
-              <div className="p-4 rounded-2xl bg-[var(--surface-sunken)]/50 border border-[var(--line)] flex flex-col justify-between">
+              <div className="p-4 rounded-[var(--r-surface)] bg-[var(--surface-sunken)]/50 border border-[var(--line)] flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-3)] mb-2">
                   <span>زمن الاستجابة (Latency)</span>
                   <Clock size={16} className="text-sky-500" />
@@ -403,7 +403,7 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({
               </div>
 
               {/* Card 2: Edugate Circuit Breaker */}
-              <div className="p-4 rounded-2xl bg-[var(--surface-sunken)]/50 border border-[var(--line)] flex flex-col justify-between">
+              <div className="p-4 rounded-[var(--r-surface)] bg-[var(--surface-sunken)]/50 border border-[var(--line)] flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-3)] mb-2">
                   <span>بوابة الجامعة (Edugate)</span>
                   <ShieldCheck
@@ -450,7 +450,7 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({
               </div>
 
               {/* Card 3: Memory Usage */}
-              <div className="p-4 rounded-2xl bg-[var(--surface-sunken)]/50 border border-[var(--line)] flex flex-col justify-between">
+              <div className="p-4 rounded-[var(--r-surface)] bg-[var(--surface-sunken)]/50 border border-[var(--line)] flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-3)] mb-2">
                   <span>ذاكرة النظام (Heap Memory)</span>
                   <Cpu size={16} className="text-violet-500" />
@@ -483,7 +483,7 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({
               </div>
 
               {/* Card 4: Database Storage */}
-              <div className="p-4 rounded-2xl bg-[var(--surface-sunken)]/50 border border-[var(--line)] flex flex-col justify-between">
+              <div className="p-4 rounded-[var(--r-surface)] bg-[var(--surface-sunken)]/50 border border-[var(--line)] flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-3)] mb-2">
                   <span>قاعدة البيانات (SQLite)</span>
                   <Database size={16} className="text-amber-500" />
@@ -513,7 +513,7 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({
               </h3>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
-                <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
+                <div className="p-3 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)]">
                   <span className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">
                     مدة التشغيل المتواصل
                   </span>
@@ -522,7 +522,7 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({
                   </span>
                 </div>
 
-                <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
+                <div className="p-3 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)]">
                   <span className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">
                     معدل الطلبات (RPS)
                   </span>
@@ -531,7 +531,7 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({
                   </span>
                 </div>
 
-                <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
+                <div className="p-3 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)]">
                   <span className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">
                     تأخر حلقة الأحداث (Event Loop)
                   </span>
@@ -547,7 +547,7 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({
                   </span>
                 </div>
 
-                <div className="p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)]">
+                <div className="p-3 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)]">
                   <span className="text-[11px] font-semibold text-[var(--text-3)] block mb-1">
                     نسبة الخطأ الإجمالية
                   </span>
@@ -590,7 +590,7 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({
                 <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-3)]">
                   أداء مسارات الـ API الأكثر طلباً (Top Routes)
                 </h3>
-                <div className="border border-[var(--line)] rounded-2xl overflow-hidden bg-[var(--surface)]">
+                <div className="border border-[var(--line)] rounded-[var(--r-surface)] overflow-hidden bg-[var(--surface)]">
                   <table className="w-full text-right text-xs">
                     <thead className="bg-[var(--surface-sunken)]/60 text-[var(--text-3)] font-semibold border-b border-[var(--line)]">
                       <tr>

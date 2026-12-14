@@ -138,6 +138,7 @@ function initTables(db) {
       room TEXT,
       building TEXT,
       status TEXT,
+      gender TEXT,
       blocks_json TEXT NOT NULL,
       PRIMARY KEY (course_code, sec_number),
       FOREIGN KEY (course_code) REFERENCES courses(code) ON DELETE CASCADE
@@ -222,6 +223,12 @@ function initTables(db) {
     CREATE INDEX IF NOT EXISTS idx_account_lockouts_locked ON account_lockouts(locked_until);
   `);
 
+  // Idempotent schema migration: ensure sections.gender exists on pre-existing databases
+  const sectionCols = db.prepare("PRAGMA table_info(sections)").all();
+  if (!sectionCols.some((col) => col.name === "gender")) {
+    db.exec("ALTER TABLE sections ADD COLUMN gender TEXT");
+  }
+
   const row = db.prepare("SELECT id FROM sync_status WHERE id = 1").get();
   if (!row) {
     db.prepare(
@@ -277,13 +284,14 @@ export function sqliteUpsertCoursesBatch(courses) {
     `DELETE FROM sections WHERE course_code = ?`,
   );
   const insertSection = db.prepare(`
-    INSERT INTO sections (course_code, sec_number, instructor, room, building, status, blocks_json)
-    VALUES (@course_code, @sec_number, @instructor, @room, @building, @status, @blocks_json)
+    INSERT INTO sections (course_code, sec_number, instructor, room, building, status, gender, blocks_json)
+    VALUES (@course_code, @sec_number, @instructor, @room, @building, @status, @gender, @blocks_json)
     ON CONFLICT(course_code, sec_number) DO UPDATE SET
       instructor = excluded.instructor,
       room = excluded.room,
       building = excluded.building,
       status = excluded.status,
+      gender = excluded.gender,
       blocks_json = excluded.blocks_json
   `);
 
@@ -347,6 +355,7 @@ export function sqliteUpsertCoursesBatch(courses) {
             room: s.room || "",
             building: s.building || "",
             status: s.status || "",
+            gender: s.gender || "",
             blocks_json: JSON.stringify(
               Array.isArray(s.blocks) ? s.blocks : [],
             ),

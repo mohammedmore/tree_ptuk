@@ -16,9 +16,11 @@ import {
   type PortalStatusInfo,
 } from "../../components/registration";
 import type { PrewarmResult } from "../../services/registrationService";
+import { UI_COPY } from "../../constants/uiCopy";
 import { formatDisplayBalance } from "./registrationHelpers";
 
 export interface RegistrationHeaderProps {
+  isAdmin?: boolean;
   isOnline: boolean;
   isCatalogLoading: boolean;
   catalogError: string | null;
@@ -48,6 +50,7 @@ export interface RegistrationHeaderProps {
 }
 
 export const RegistrationHeader: React.FC<RegistrationHeaderProps> = ({
+  isAdmin = false,
   isOnline,
   isCatalogLoading,
   catalogError,
@@ -75,16 +78,21 @@ export const RegistrationHeader: React.FC<RegistrationHeaderProps> = ({
   onToggleDevLog,
   auditLogCount,
 }) => {
+  const showDiagnosticsPanel = Boolean(
+    isAdmin || (typeof import.meta !== "undefined" && import.meta.env?.DEV),
+  );
+  const isPortalReachable =
+    isOnline && (portalStatus ? portalStatus.isOpen : true);
+
   return (
     <>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[var(--text)]">
+          <h1 className="text-xl sm:text-2xl font-bold font-title text-[var(--text)]">
             تسجيل المواد
           </h1>
           <p className="text-xs text-[var(--text-2)] mt-0.5">
-            محاكي ذكي لترتيب المواد والشعب وفحص التعارضات وتجهيز الخطط البديلة
-            (أ، ب، ج).
+            {UI_COPY.registrationSubtitle}
           </p>
         </div>
 
@@ -143,7 +151,7 @@ export const RegistrationHeader: React.FC<RegistrationHeaderProps> = ({
               aria-hidden="true"
             />
             <span>الرصيد:</span>
-            <span className="font-bold text-[var(--text)] font-mono privacy-sensitive">
+            <span className="font-bold text-[var(--text)] tabular-nums privacy-sensitive">
               {formatDisplayBalance(financialBalance)}
             </span>
           </button>
@@ -176,7 +184,7 @@ export const RegistrationHeader: React.FC<RegistrationHeaderProps> = ({
       {catalogError && (
         <div
           role="alert"
-          className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3"
+          className="p-3 rounded-[var(--r-surface)] bg-rose-500/10 border border-rose-500/25 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2">
             <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
@@ -185,7 +193,7 @@ export const RegistrationHeader: React.FC<RegistrationHeaderProps> = ({
           <button
             type="button"
             onClick={onRefreshCatalog}
-            className="px-3 py-1 rounded-xl bg-rose-600 text-white font-bold text-xs hover:bg-rose-700 cursor-pointer shrink-0"
+            className="px-3 py-1 rounded-[var(--r-control)] bg-rose-600 text-white font-bold text-xs hover:bg-rose-700 cursor-pointer shrink-0"
           >
             إعادة المحاولة
           </button>
@@ -193,7 +201,7 @@ export const RegistrationHeader: React.FC<RegistrationHeaderProps> = ({
       )}
 
       {!catalogError && isOfflineCatalogData && !isCatalogLoading && (
-        <div className="p-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between gap-3">
+        <div className="p-2.5 rounded-[var(--r-surface)] bg-amber-500/10 border border-amber-500/25 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between gap-3">
           <span>
             يتم عرض بيانات الشعب من النسخة المخزنة محلياً. يمكنك تحديثها عند توفر
             اتصال مستقر.
@@ -201,79 +209,106 @@ export const RegistrationHeader: React.FC<RegistrationHeaderProps> = ({
           <button
             type="button"
             onClick={onRefreshCatalog}
-            className="px-2.5 py-1 rounded-xl border border-amber-600/40 font-bold text-[11px] hover:bg-amber-500/10 cursor-pointer shrink-0"
+            className="px-2.5 py-1 rounded-[var(--r-control)] border border-amber-600/40 font-bold text-[11px] hover:bg-amber-500/10 cursor-pointer shrink-0"
           >
             تحديث الشعب
           </button>
         </div>
       )}
 
-      <div className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] overflow-hidden">
-        <button
-          type="button"
-          onClick={onToggleAdvancedSettings}
-          aria-expanded={showAdvancedSettings}
-          className="w-full px-4 py-3 flex items-center justify-between text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)]/50 transition-colors cursor-pointer"
+      {showDiagnosticsPanel ? (
+        <div className="rounded-[var(--r-surface)] border border-[var(--line)] bg-[var(--surface)] overflow-hidden">
+          <button
+            type="button"
+            onClick={onToggleAdvancedSettings}
+            aria-expanded={showAdvancedSettings}
+            className="w-full px-4 py-3 flex items-center justify-between text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)]/50 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <Gauge
+                size={15}
+                className="text-[var(--accent)]"
+                aria-hidden="true"
+              />
+              <span>إعدادات متقدمة وتشخيص الاتصال بالبوابة</span>
+              {prewarmStatus && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--sunken)] text-[var(--text-2)] tabular-nums">
+                  {prewarmStatus.pingMs}ms
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 text-[var(--text-2)]">
+              <span className="text-[11px]">
+                {showAdvancedSettings ? "إخفاء" : "عرض"}
+              </span>
+              {showAdvancedSettings ? (
+                <ChevronUp size={14} aria-hidden="true" />
+              ) : (
+                <ChevronDown size={14} aria-hidden="true" />
+              )}
+            </div>
+          </button>
+
+          {showAdvancedSettings && (
+            <div className="p-4 border-t border-[var(--line)] space-y-3.5 bg-[var(--sunken)]/30">
+              <PrewarmStatusCard
+                isLiveMode={isLiveMode}
+                onToggleMode={onToggleMode}
+                livePassword={livePassword}
+                onOpenAuthModal={onOpenAuthModal}
+                isCheckingPortal={isCheckingPortal}
+                portalStatus={portalStatus}
+                onCheckPortalStatus={onCheckPortalStatus}
+                isOnline={isOnline}
+                isSlowNetwork={isLiteMode}
+                networkRtt={prewarmStatus?.pingMs}
+              />
+              <div className="flex items-center justify-between pt-1 text-xs">
+                <span className="text-[var(--text-2)]">
+                  سجل التدقيق الفني والعمليات المباشرة:
+                </span>
+                <button
+                  type="button"
+                  onClick={onToggleDevLog}
+                  className="text-[var(--accent)] hover:underline cursor-pointer font-medium"
+                >
+                  {showDevLog
+                    ? "إخفاء السجل الفني"
+                    : `عرض السجل الفني (${auditLogCount})`}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-between gap-2 py-2 border-b border-[var(--line)] text-xs text-[var(--text-2)]"
         >
           <div className="flex items-center gap-2">
-            <Gauge
-              size={15}
-              className="text-[var(--accent)]"
+            <span
+              className={
+                isPortalReachable
+                  ? "w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0"
+                  : "w-2 h-2 rounded-full bg-amber-600 dark:bg-amber-400 shrink-0"
+              }
               aria-hidden="true"
             />
-            <span>
-              إعدادات متقدمة وتشخيص الاتصال بالبوابة (Advanced Settings &
-              Diagnostics)
+            <span className="font-medium text-[var(--text)]">
+              {isPortalReachable ? "البوابة متاحة" : "البوابة غير متاحة"}
             </span>
-            {prewarmStatus && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--sunken)] text-[var(--text-2)] font-mono">
-                {prewarmStatus.pingMs}ms
-              </span>
-            )}
           </div>
-          <div className="flex items-center gap-1.5 text-[var(--text-2)]">
-            <span className="text-[11px]">
-              {showAdvancedSettings ? "إخفاء" : "عرض"}
-            </span>
-            {showAdvancedSettings ? (
-              <ChevronUp size={14} aria-hidden="true" />
-            ) : (
-              <ChevronDown size={14} aria-hidden="true" />
-            )}
-          </div>
-        </button>
-
-        {showAdvancedSettings && (
-          <div className="p-4 border-t border-[var(--line)] space-y-3.5 bg-[var(--sunken)]/30">
-            <PrewarmStatusCard
-              isLiveMode={isLiveMode}
-              onToggleMode={onToggleMode}
-              livePassword={livePassword}
-              onOpenAuthModal={onOpenAuthModal}
-              isCheckingPortal={isCheckingPortal}
-              portalStatus={portalStatus}
-              onCheckPortalStatus={onCheckPortalStatus}
-              isOnline={isOnline}
-              isSlowNetwork={isLiteMode}
-              networkRtt={prewarmStatus?.pingMs}
-            />
-            <div className="flex items-center justify-between pt-1 text-xs">
-              <span className="text-[var(--text-2)]">
-                سجل التدقيق الفني والعمليات المباشرة:
-              </span>
-              <button
-                type="button"
-                onClick={onToggleDevLog}
-                className="text-[var(--accent)] hover:underline cursor-pointer font-medium"
-              >
-                {showDevLog
-                  ? "إخفاء السجل الفني"
-                  : `عرض السجل الفني (${auditLogCount})`}
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+          <button
+            type="button"
+            onClick={onCheckPortalStatus}
+            disabled={isCheckingPortal}
+            className="text-[11.5px] text-[var(--accent)] hover:underline cursor-pointer disabled:opacity-50"
+          >
+            {isCheckingPortal ? "جاري الفحص..." : "فحص الحالة"}
+          </button>
+        </div>
+      )}
     </>
   );
 };

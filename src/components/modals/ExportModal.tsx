@@ -3,7 +3,7 @@ import {
   Download,
   ImageIcon,
   X,
-  Sparkles,
+  FileText,
   Loader2,
   CircleCheckBig,
   FileSpreadsheet,
@@ -619,19 +619,19 @@ const ExportModal: React.FC<ExportModalProps> = ({
       maxWidth="max-w-6xl"
       hideCloseButton
       dir="rtl"
-      className="bg-white rounded-2xl h-full sm:h-[90vh]"
+      className="bg-white rounded-[var(--r-surface)] h-full sm:h-[90vh]"
       bodyClassName="flex flex-col flex-1 min-h-0 overflow-hidden"
     >
-      <div className="p-3 sm:p-6 border-b border-gray-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 sm:gap-4 bg-gray-50/50 shrink-0">
+      <div className="p-3 sm:p-6 border-b border-gray-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 sm:gap-4 bg-gray-50 shrink-0">
         <div>
           <h2
             id="export-modal-title"
             className="text-xl sm:text-2xl font-black text-gray-800 flex items-center gap-3"
           >
-            <Download size={28} className="text-emerald-600" />
+            <Download size={28} className="text-emerald-700" />
             تنزيل وتصدير الخطة
           </h2>
-          <p className="text-gray-500 text-xs sm:text-sm font-medium">
+          <p className="text-gray-600 text-xs sm:text-sm font-medium">
             معاينة الخطة وتحميلها بملف PDF أو صورة عالية الجودة مباشرة لجهازك
           </p>
         </div>
@@ -666,7 +666,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
             className="min-h-9 bg-slate-50 text-slate-700 border border-slate-200/90 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-100 transition-colors active:scale-[0.98] cursor-pointer"
             title="تصدير جدول المساقات كملف Excel (CSV) متوافق مع الحواسيب والهواتف"
           >
-            <FileSpreadsheet size={14} className="text-emerald-600" />
+            <FileSpreadsheet size={14} className="text-emerald-700" />
             تصدير Excel (CSV)
           </button>
           <button
@@ -675,13 +675,13 @@ const ExportModal: React.FC<ExportModalProps> = ({
             className="min-h-9 bg-slate-50 text-slate-700 border border-slate-200/90 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-100 transition-colors active:scale-[0.98] cursor-pointer"
             title="تصدير جدول الخطة كملف تقويم (.ics) متوافق مع تقويم Google و Apple"
           >
-            <Calendar size={14} className="text-sky-600" />
+            <Calendar size={14} className="text-sky-700" />
             تقويم (.ics)
           </button>
           {importError && (
             <p
               role="alert"
-              className="basis-full text-sm font-bold text-red-600"
+              className="basis-full text-sm font-bold text-red-700"
             >
               {importError}
             </p>
@@ -689,7 +689,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
           {exportError && (
             <p
               role="alert"
-              className="basis-full text-sm font-bold text-red-600"
+              className="basis-full text-sm font-bold text-red-700"
             >
               {exportError}
             </p>
@@ -744,7 +744,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
                 <span className="text-xs font-black uppercase tracking-widest px-2.5 py-0.5 bg-emerald-700 text-white rounded-md">
                   جامعة فلسطين التقنية - خضوري
                 </span>
-                <span className="text-xs text-gray-500 font-bold">
+                <span className="text-xs text-gray-600 font-bold">
                   عمادة القبول والتسجيل
                 </span>
               </div>
@@ -768,7 +768,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
                 <span>الحالة الأكاديمية: {standingInfo.standingText}</span>
                 {standingInfo.isHonor && (
                   <span className="px-2 py-0.5 bg-amber-100 text-amber-800 rounded">
-                    شرف أكاديمي ⭐
+                    شرف أكاديمي
                   </span>
                 )}
                 <span>
@@ -802,15 +802,15 @@ const ExportModal: React.FC<ExportModalProps> = ({
           <div className="space-y-10">
             {/* Stats Summary */}
             <div className="grid grid-cols-3 gap-6">
-              <div className="p-4 bg-blue-50 border-2 border-blue-200 rounded-2xl">
-                <div className="text-[10px] font-black text-blue-600 uppercase mb-1">
+              <div className="p-4 bg-blue-50 border-2 border-blue-200 rounded-[var(--r-surface)]">
+                <div className="text-[10px] font-black text-blue-700 uppercase mb-1">
                   إجمالي الخطة
                 </div>
                 <div className="text-xl font-black text-blue-900">
                   {validPlannedCourses.length} مساقاً
                 </div>
               </div>
-              <div className="p-4 bg-emerald-50 border-2 border-emerald-200 rounded-2xl">
+              <div className="p-4 bg-emerald-50 border-2 border-emerald-200 rounded-[var(--r-surface)]">
                 <div className="text-[10px] font-black text-emerald-700 uppercase mb-1">
                   ساعات منجزة في الخطة
                 </div>
@@ -826,7 +826,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
                   ساعة
                 </div>
               </div>
-              <div className="p-4 bg-orange-50 border-2 border-orange-200 rounded-2xl">
+              <div className="p-4 bg-orange-50 border-2 border-orange-200 rounded-[var(--r-surface)]">
                 <div className="text-[10px] font-black text-orange-700 uppercase mb-1">
                   ساعات متبقية في الخطة
                 </div>
@@ -875,18 +875,18 @@ const ExportModal: React.FC<ExportModalProps> = ({
                       {semCourses.map((course) => (
                         <div
                           key={course.id}
-                          className="group p-4 bg-white border border-gray-100 rounded-2xl flex flex-col justify-between hover:border-gray-900 transition-all duration-300 pointer-events-auto cursor-pointer"
+                          className="group p-4 bg-white border border-gray-100 rounded-[var(--r-surface)] flex flex-col justify-between hover:border-gray-900 transition-all duration-300 pointer-events-auto cursor-pointer"
                         >
                           <div>
                             <div className="text-[10px] font-black text-gray-600 uppercase tracking-tighter mb-1">
                               {course.id}
                             </div>
-                            <div className="text-sm font-bold text-gray-800 leading-tight group-hover:text-blue-600 transition-colors">
+                            <div className="text-sm font-bold text-gray-800 leading-tight group-hover:text-blue-700 transition-colors">
                               {course.name}
                             </div>
                           </div>
                           <div className="mt-4 pt-3 border-t border-gray-50 flex justify-between items-center">
-                            <span className="text-[10px] font-bold text-gray-500 bg-gray-50 px-2 py-1 rounded-lg">
+                            <span className="text-[10px] font-bold text-gray-600 bg-gray-50 px-2 py-1 rounded-lg">
                               {course.credits} ساعة
                             </span>
                             <div
@@ -903,7 +903,7 @@ const ExportModal: React.FC<ExportModalProps> = ({
                                 </>
                               ) : (
                                 <>
-                                  <Sparkles size={10} /> مخطط
+                                  <FileText size={10} /> مخطط
                                 </>
                               )}
                             </div>

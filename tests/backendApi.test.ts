@@ -37,7 +37,7 @@ const {
   isSyncActive,
 } = dbMod;
 const { authenticateAndSyncStudent } = portalMod;
-const { parseDays } = ptukScraperMod;
+const { parseDays, parseScheduleBlocks } = ptukScraperMod;
 const { maskStudentId } = vaultMod;
 const { closeSharedBrowser } = browserPoolMod;
 
@@ -294,6 +294,19 @@ test("ptukScraper parseDays accurately parses real Edugate day abbreviations", (
   ]);
   assert.deepEqual(parseDays("09:30-11:00 ن ر"), ["الاثنين", "الأربعاء"]);
   assert.deepEqual(parseDays("[ 10:00_13:00 ] سب"), ["السبت"]);
+  assert.deepEqual(parseDays("[ 08:00_10:00 ] جمـ"), ["الجمعة"]);
+  assert.deepEqual(parseDays("[ 12:00_13:00 ] جمـ سب"), ["الجمعة", "السبت"]);
+
+  const multiBlocks = parseScheduleBlocks(
+    "[ 09:00_10:00 ] ثلا خمـ[ 10:00_11:00 ] ثلا",
+  );
+  assert.equal(multiBlocks.length, 2);
+  assert.deepEqual(multiBlocks[0].days, ["الثلاثاء", "الخميس"]);
+  assert.equal(multiBlocks[0].start, 9);
+  assert.equal(multiBlocks[0].end, 10);
+  assert.deepEqual(multiBlocks[1].days, ["الثلاثاء"]);
+  assert.equal(multiBlocks[1].start, 10);
+  assert.equal(multiBlocks[1].end, 11);
 });
 
 test("db.js sync lock prevents concurrent sync executions", () => {

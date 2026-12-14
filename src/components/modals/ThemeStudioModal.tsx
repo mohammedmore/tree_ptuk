@@ -6,7 +6,6 @@ import {
   Copy,
   CheckCheck,
   Palette,
-  Sparkles,
   Sliders,
 } from "lucide-react";
 import { useLanguageStore } from "../../i18n";
@@ -236,7 +235,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
               : "border-transparent text-[var(--text-3)] hover:text-[var(--text)]",
           )}
         >
-          <Sparkles size={14} />
+          <Palette size={14} />
           <span>{isRtl ? "السمات الجاهزة (7)" : "Curated Presets (7)"}</span>
         </button>
 

@@ -394,7 +394,7 @@ export async function autoRequestAndNotify(
       webPushEnabled: true,
     });
     sendBrowserNotification(
-      "🔔 تتبع المقاعد المغلقة نشط في المتصفح!",
+      "تتبع المقاعد المغلقة نشط في المتصفح.",
       sec === "all"
         ? `ستصلك إشعارات المتصفح الفورية فور فتح أي مقعد في الشعب المغلقة لمادة ${courseName}.`
         : `ستصلك إشعارات المتصفح الفورية فور فتح مقعد في شعبة ${sec} لمادة ${courseName}.`,

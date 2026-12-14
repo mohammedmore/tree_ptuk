@@ -1,5 +1,12 @@
 import React from "react";
-import { BookOpen, Calendar, Clock, GraduationCap, Zap } from "lucide-react";
+import {
+  BookOpen,
+  Calendar,
+  Clock,
+  GraduationCap,
+  ClipboardList,
+} from "lucide-react";
+import { UI_COPY } from "../../constants/uiCopy";
 import type { AppRoute } from "../../router";
 import { cn } from "../../utils";
 import { triggerHaptic } from "../../utils/haptics";
@@ -11,9 +18,9 @@ interface MobileBottomNavProps {
 const MOBILE_NAV_ITEMS = [
   {
     route: "plan" as const,
-    label: "الخطة",
-    icon: Zap,
-    description: "الخطة الاسترشادية الكاملة",
+    label: UI_COPY.planPageTitle,
+    icon: ClipboardList,
+    description: UI_COPY.planPageDescription,
   },
   {
     route: "semester-planning" as const,
@@ -47,7 +54,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   return (
     <nav
       aria-label="التنقل الرئيسي للهاتف"
-      className="md:hidden fixed bottom-0 inset-x-0 h-[calc(58px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] bg-[var(--surface)]/95 backdrop-blur-md border-t border-[var(--line)] flex items-center justify-around px-1 z-[var(--z-sticky)] shadow-lg"
+      className="md:hidden fixed bottom-0 inset-x-0 h-[calc(58px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] bg-[var(--surface)] border-t border-[var(--line)] flex items-center justify-around px-1 z-[var(--z-sticky)]"
     >
       {MOBILE_NAV_ITEMS.map((item) => {
         const isActive = currentRoute === item.route;

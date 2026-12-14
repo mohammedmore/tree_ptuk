@@ -3,7 +3,6 @@ import {
   X,
   Calendar,
   Clock,
-  Sparkles,
   AlertCircle,
   GraduationCap,
   BookOpen,
@@ -65,7 +64,7 @@ const CATEGORY_MAP: Record<
     label: "امتحانات نهائية",
     badgeClass:
       "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30",
-    icon: Sparkles,
+    icon: GraduationCap,
   },
   holiday: {
     label: "عطلة رسمية",
@@ -199,7 +198,7 @@ export const AcademicCalendarModal: React.FC<AcademicCalendarModalProps> = ({
       maxWidth="max-w-4xl"
       hideCloseButton
       dir="rtl"
-      className="bg-[var(--surface-overlay)] rounded-2xl"
+      className="bg-[var(--surface-overlay)] rounded-[var(--r-surface)]"
       bodyClassName="flex flex-col flex-1 min-h-0 overflow-hidden"
     >
       {/* Header */}
@@ -218,7 +217,7 @@ export const AcademicCalendarModal: React.FC<AcademicCalendarModalProps> = ({
               </span>
               {data?.currentWeek && (
                 <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 hidden sm:inline-flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                   {data.currentWeek}
                 </span>
               )}

@@ -15,6 +15,7 @@ import {
   Share2,
 } from "lucide-react";
 import { isCseMajor } from "../../constants";
+import { UI_COPY } from "../../constants/uiCopy";
 import type { AdvisoryPlanResult } from "../../core/advisoryPlan";
 import type {
   AcademicStandingInfo,
@@ -124,7 +125,7 @@ export const PlanHeader: React.FC<PlanHeaderProps> = (props) => {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-[24px] sm:text-[26px] font-semibold text-[var(--text)] font-['Noto_Naskh_Arabic',serif] leading-tight m-0">
-              خريطة المتطلبات
+              {UI_COPY.planPageTitle}
             </h1>
 
             <div className="hidden md:flex items-center border border-[var(--line-control)] rounded-[var(--r-control)] overflow-hidden bg-[var(--surface)]">
@@ -232,9 +233,15 @@ export const PlanHeader: React.FC<PlanHeaderProps> = (props) => {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="بحث (Ctrl+K)..."
-              className="w-full sm:w-44 h-[var(--control-h)] pr-7 pl-2.5 text-[12.5px] bg-[var(--surface)] border border-[var(--line-control)] rounded-[var(--r-control)] text-[var(--text)] placeholder:text-[var(--text-2)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] transition-all"
+              placeholder={UI_COPY.searchCoursePlaceholder}
+              className="w-full sm:w-48 h-[var(--control-h)] pr-7 pl-2.5 md:pl-14 text-[12.5px] bg-[var(--surface)] border border-[var(--line-control)] rounded-[var(--r-control)] text-[var(--text)] placeholder:text-[var(--text-2)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] transition-all"
             />
+            <kbd
+              aria-hidden="true"
+              className="hidden md:inline-flex kbd-desktop-only items-center pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 px-1 py-0.5 rounded text-[10px] font-mono bg-[var(--sunken)] border border-[var(--line-control)] text-[var(--text-2)]"
+            >
+              Ctrl+K
+            </kbd>
           </div>
 
           <div className="relative shrink-0" ref={optionsMenuRef}>
@@ -338,15 +345,17 @@ export const PlanHeader: React.FC<PlanHeaderProps> = (props) => {
         />
       </div>
 
-      {/* P1.3: Senior Capstone & Field Training Eligibility Banner */}
+      {/* P1.3: Senior Capstone & Field Training Eligibility Rule Strip */}
       <section
         aria-label="أهلية التدريب الميداني ومشروع التخرج"
-        className="px-3 py-2 bg-[var(--surface)] border border-[var(--line)] rounded-[8px] flex flex-wrap items-center justify-between gap-2 text-[12px]"
+        className="pt-2.5 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-[12px]"
       >
-        <div className="flex items-center gap-2 font-semibold text-[var(--text)]">
+        <h2 className="font-title text-[14px] font-semibold text-[var(--text)] flex items-center gap-1.5 m-0">
           <GraduationCap size={15} className="text-[var(--accent)] shrink-0" />
-          <span>أهلية متطلبات التخرج ({totalDegreeCredits} س):</span>
-        </div>
+          <span className="tabular-nums">
+            أهلية متطلبات التخرج ({totalDegreeCredits} س)
+          </span>
+        </h2>
 
         <div className="flex flex-wrap items-center gap-2">
           <span

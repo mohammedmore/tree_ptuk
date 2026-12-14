@@ -23,7 +23,7 @@ export const CoursePeekCard: React.FC<CoursePeekCardProps> = ({
   return (
     <div
       dir="rtl"
-      className="w-72 p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line-control)] shadow-2xl text-right text-[12px] space-y-2.5 animate-in fade-in zoom-in-95 duration-100 backdrop-blur-md"
+      className="w-72 p-3.5 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line-control)] shadow-[var(--shadow-pop)] text-right text-[12px] space-y-2.5"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
@@ -47,12 +47,12 @@ export const CoursePeekCard: React.FC<CoursePeekCardProps> = ({
           )}
         >
           {isEquivalent
-            ? "معادل 🎓"
+            ? "معادل"
             : isCompleted
-              ? "منجز ✔"
+              ? "منجز"
               : isPlanned
-                ? "مخطط له ⭕"
-                : "متاح ✖"}
+                ? "مخطط له"
+                : "متاح"}
         </span>
       </div>
 
@@ -71,7 +71,7 @@ export const CoursePeekCard: React.FC<CoursePeekCardProps> = ({
         <div className="text-[11px] text-amber-700 dark:text-amber-400 border-t border-[var(--line)] pt-1.5 flex items-center justify-between font-medium">
           <span>تتطلب إنجاز {course.minCredits} س معتمدة</span>
           {currentDegreeCredits !== undefined && (
-            <span className="font-mono text-[10px] font-bold">
+            <span className="tabular-nums text-[10px] font-bold">
               ({currentDegreeCredits}/{course.minCredits})
             </span>
           )}

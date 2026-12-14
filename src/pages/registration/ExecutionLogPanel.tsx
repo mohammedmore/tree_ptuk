@@ -4,7 +4,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Printer,
-  Sparkles,
+  RefreshCw,
 } from "lucide-react";
 import type { RegistrationExecutionSummary } from "../../core/semesterRegistration";
 import { cn } from "../../utils";
@@ -38,26 +38,26 @@ export const ExecutionLogPanel: React.FC<ExecutionLogPanelProps> = ({
             <span className="font-bold text-[var(--text)]">
               تقرير محاولة التسجيل الأخيرة:
             </span>
-            <span className="text-[var(--text-2)] font-mono">
+            <span className="text-[var(--text-2)] tabular-nums">
               زمن المعالجة الإجمالي: {executionSummary.durationMs}ms
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
-            <div className="p-4 rounded-3xl bg-emerald-500/10 border border-emerald-500/25">
+            <div className="p-4 rounded-[var(--r-surface)] bg-emerald-500/10 border border-emerald-500/25">
               <span className="text-xs text-emerald-700 dark:text-emerald-300 block font-semibold">
                 تم حجز المقاعد وتثبيتها
               </span>
-              <span className="font-bold text-2xl text-emerald-700 dark:text-emerald-400 font-mono mt-1 block">
+              <span className="font-bold text-2xl text-emerald-700 dark:text-emerald-400 tabular-nums mt-1 block">
                 {executionSummary.registeredCount}
               </span>
             </div>
 
-            <div className="p-4 rounded-3xl bg-amber-500/10 border border-amber-500/25">
+            <div className="p-4 rounded-[var(--r-surface)] bg-amber-500/10 border border-amber-500/25">
               <span className="text-xs text-amber-800 dark:text-amber-300 block font-semibold">
                 شعب ممتلئة وتم تفعيل بدائلها
               </span>
-              <span className="font-bold text-2xl text-amber-800 dark:text-amber-400 font-mono mt-1 block">
+              <span className="font-bold text-2xl text-amber-800 dark:text-amber-400 tabular-nums mt-1 block">
                 {
                   executionSummary.items.filter(
                     (i) => i.fallbackUsed && i.status === "registered",
@@ -66,17 +66,17 @@ export const ExecutionLogPanel: React.FC<ExecutionLogPanelProps> = ({
               </span>
             </div>
 
-            <div className="p-4 rounded-3xl bg-rose-500/10 border border-rose-500/25">
+            <div className="p-4 rounded-[var(--r-surface)] bg-rose-500/10 border border-rose-500/25">
               <span className="text-xs text-rose-700 dark:text-rose-300 block font-semibold">
                 مساقات تعذر تسجيلها
               </span>
-              <span className="font-bold text-2xl text-rose-700 dark:text-rose-400 font-mono mt-1 block">
+              <span className="font-bold text-2xl text-rose-700 dark:text-rose-400 tabular-nums mt-1 block">
                 {executionSummary.failedCount}
               </span>
             </div>
           </div>
 
-          <div className="border border-[var(--line)] rounded-3xl overflow-hidden bg-[var(--surface)] divide-y divide-[var(--line)]">
+          <div className="border border-[var(--line)] rounded-[var(--r-surface)] overflow-hidden bg-[var(--surface)] divide-y divide-[var(--line)]">
             {executionSummary.items.map((res, idx) => {
               const isSuccess = res.status === "registered";
               const isFallback = isSuccess && Boolean(res.fallbackUsed);
@@ -88,7 +88,7 @@ export const ExecutionLogPanel: React.FC<ExecutionLogPanelProps> = ({
                 >
                   <div className="flex items-center gap-2.5">
                     {isFallback ? (
-                      <Sparkles
+                      <RefreshCw
                         size={16}
                         className="text-amber-700 dark:text-amber-400 shrink-0"
                         aria-hidden="true"
@@ -151,7 +151,7 @@ export const ExecutionLogPanel: React.FC<ExecutionLogPanelProps> = ({
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-3.5 py-2 rounded-2xl bg-[var(--surface)] hover:bg-[var(--sunken)] border border-[var(--line-control)] text-xs font-semibold text-[var(--text-2)] flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-[var(--r-control)] bg-[var(--surface)] hover:bg-[var(--sunken)] border border-[var(--line-control)] text-xs font-semibold text-[var(--text-2)] flex items-center gap-1.5 cursor-pointer"
             >
               <Printer size={14} aria-hidden="true" />
               <span>طباعة إشعار التسجيل المعتمد</span>
@@ -161,7 +161,7 @@ export const ExecutionLogPanel: React.FC<ExecutionLogPanelProps> = ({
               <button
                 type="button"
                 onClick={onNavigateToSchedule}
-                className="px-4 py-2.5 rounded-2xl bg-[var(--accent)] text-[var(--text-on-accent)] font-bold text-xs flex items-center gap-2 hover:opacity-90 transition-all cursor-pointer"
+                className="px-4 py-2.5 rounded-[var(--r-control)] bg-[var(--accent)] text-[var(--text-on-accent)] font-bold text-xs flex items-center gap-2 hover:opacity-90 transition-all cursor-pointer"
               >
                 <span>معاينة جدولك المسجل في صفحة الجدول الأسبوعي</span>
                 <ArrowRight
@@ -176,7 +176,7 @@ export const ExecutionLogPanel: React.FC<ExecutionLogPanelProps> = ({
       )}
 
       {auditLog.length > 0 && showDevLog && (
-        <div className="p-4 rounded-3xl bg-[var(--surface)] border border-[var(--line)] space-y-2 text-xs">
+        <div className="p-4 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)] space-y-2 text-xs">
           <div className="flex items-center justify-between text-[var(--text-2)] font-semibold pb-1 border-b border-[var(--line)]">
             <span>سجل الأحداث والتدقيق الفني:</span>
             <button

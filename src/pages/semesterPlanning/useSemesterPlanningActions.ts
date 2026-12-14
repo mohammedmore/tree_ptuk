@@ -216,8 +216,8 @@ export function useSemesterPlanningActions(
     setPlannedCourses(updated);
     showToast(
       includeSummer
-        ? `تم توزيع المساقات المتبقية بتوازن ذكي (سقف عادي ${regularMaxCredits}س / صيفي ${summerMaxCredits}س)`
-        : `تم توزيع المساقات المتبقية بتوازن ذكي حتى التخرج (سقف ${regularMaxCredits}س)`,
+        ? `تم توزيع المساقات المتبقية تلقائياً (سقف عادي ${regularMaxCredits}س / صيفي ${summerMaxCredits}س)`
+        : `تم توزيع المساقات المتبقية تلقائياً حتى التخرج (سقف ${regularMaxCredits}س)`,
     );
     triggerHaptic("success");
   };

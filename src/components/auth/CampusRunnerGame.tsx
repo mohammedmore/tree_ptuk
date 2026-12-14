@@ -10,7 +10,7 @@ import {
   RotateCcw,
   Volume2,
   VolumeX,
-  Sparkles,
+  Award,
   Zap,
   ArrowLeft,
   Clock,
@@ -855,32 +855,32 @@ export const CampusRunnerGame: React.FC<CampusRunnerGameProps> = ({
   return (
     <div
       ref={containerRef}
-      className="relative w-full rounded-t-2xl border-t-2 border-x border-emerald-500/40 bg-slate-950 overflow-hidden shadow-2xl select-none flex-1 max-h-[calc(100vh-180px)] min-h-[160px] flex flex-col justify-end"
+      className="relative w-full rounded-t-[var(--r-surface)] border-t-2 border-x border-emerald-500/40 bg-slate-950 overflow-hidden select-none flex-1 max-h-[calc(100vh-180px)] min-h-[160px] flex flex-col justify-end"
       role="region"
       aria-label="لعبة ركض الطالب على أرضية المتصفح"
     >
       {/* Top HUD with Score, Streak, High Score, Mute, and Controls Hint */}
       <div className="absolute top-2 inset-x-3 sm:inset-x-5 flex items-center justify-between text-xs z-10 pointer-events-none">
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/90 text-amber-300 font-bold border border-amber-400/40 shadow-xs">
-            <Sparkles size={13} className="text-amber-400" />
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--r-control)] bg-slate-900/90 text-amber-300 font-bold border border-amber-400/40 tabular-nums">
+            <Award size={13} className="text-amber-400" />
             <span>النقاط: {score}</span>
           </div>
           {streakCount >= 3 && (
-            <span className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-950/90 text-emerald-400 font-bold border border-emerald-500/50 text-[10px] sm:text-[11px] animate-pulse">
+            <span className="flex items-center gap-1 px-2 py-0.5 rounded-[var(--r-control)] bg-emerald-950/90 text-emerald-400 font-bold border border-emerald-500/50 text-[10px] sm:text-[11px]">
               <Zap size={11} />
-              <span>سلسلة تفوق!</span>
+              <span>سلسلة تفوق</span>
             </span>
           )}
           <span className="hidden sm:inline-block text-[11px] text-slate-300 font-medium px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700">
-            Space أو انقر للقفز 🚀
+            Space أو انقر للقفز
           </span>
         </div>
 
         <div className="flex items-center gap-2 pointer-events-auto">
-          <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900/90 text-slate-300 text-[10px] sm:text-[11px] border border-slate-700">
+          <div className="flex items-center gap-1 px-2 py-1 rounded-[var(--r-control)] bg-slate-900/90 text-slate-300 text-[10px] sm:text-[11px] border border-slate-700 tabular-nums">
             <Trophy size={12} className="text-amber-400" />
-            <span>أعلى سكور: {highScore}</span>
+            <span>أعلى نقاط: {highScore}</span>
           </div>
 
           <button
@@ -915,11 +915,11 @@ export const CampusRunnerGame: React.FC<CampusRunnerGameProps> = ({
 
       {/* Game Over Banner - Allows continuing OR proceeding to planner if sync is done! */}
       {gameOver && (
-        <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center z-20 animate-fade-in">
+        <div className="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-4 text-center z-20">
           <p className="text-rose-400 font-bold text-sm sm:text-base mb-1">
-            اصطدمت بعائق في الطريق! 🚧
+            اصطدمت بعائق في الطريق
           </p>
-          <p className="text-xs sm:text-sm text-slate-300 mb-3">
+          <p className="text-xs sm:text-sm text-slate-300 mb-3 tabular-nums">
             جمعت{" "}
             <span className="text-amber-400 font-bold text-base">{score}</span>{" "}
             نقطة خلال الجولة
@@ -928,7 +928,7 @@ export const CampusRunnerGame: React.FC<CampusRunnerGameProps> = ({
           <div className="flex items-center gap-2.5">
             {isSuccess && onProceedToPlanner ? (
               <div className="flex flex-col items-center gap-2.5">
-                <div className="flex items-center gap-1.5 text-xs text-emerald-300 font-semibold bg-emerald-950/80 border border-emerald-500/40 px-3 py-1 rounded-full shadow-sm animate-pulse">
+                <div className="flex items-center gap-1.5 text-xs text-emerald-300 font-semibold bg-emerald-950/80 border border-emerald-500/40 px-3 py-1 rounded-full tabular-nums">
                   <Clock size={12} className="text-emerald-400" />
                   <span>
                     جاري نقلك للمخطط تلقائياً خلال {redirectCountdown ?? 3}{" "}
@@ -942,9 +942,9 @@ export const CampusRunnerGame: React.FC<CampusRunnerGameProps> = ({
                       e.stopPropagation();
                       onProceedToPlanner();
                     }}
-                    className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-emerald-950/70 cursor-pointer transition-transform active:scale-95 border border-emerald-300 animate-pulse"
+                    className="px-4 py-2 rounded-[var(--r-control)] bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer border border-emerald-300"
                   >
-                    <span>الانتقال للمخطط الآن 🚀</span>
+                    <span>الانتقال للمخطط الآن</span>
                     <ArrowLeft size={15} />
                   </button>
                   <button
@@ -953,7 +953,7 @@ export const CampusRunnerGame: React.FC<CampusRunnerGameProps> = ({
                       e.stopPropagation();
                       restartGame();
                     }}
-                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs flex items-center gap-1.5 border border-slate-600 cursor-pointer transition-transform active:scale-95"
+                    className="px-3.5 py-2 rounded-[var(--r-control)] bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs flex items-center gap-1.5 border border-slate-600 cursor-pointer"
                   >
                     <RotateCcw size={13} />
                     <span>جولة ثانية</span>

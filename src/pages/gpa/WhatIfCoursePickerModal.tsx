@@ -86,7 +86,7 @@ export const WhatIfCoursePickerModal: React.FC<
         ) : (
           groupedCourses.map(([categoryName, catCourses]) => (
             <div key={categoryName} className="space-y-1">
-              <div className="px-2 py-1 text-[11px] font-bold text-[var(--text-2)] bg-[var(--sunken)] rounded-md flex items-center justify-between sticky top-0 z-10 backdrop-blur-md">
+              <div className="px-2 py-1 text-[11px] font-bold text-[var(--text-2)] bg-[var(--sunken)] rounded-md flex items-center justify-between sticky top-0 z-10">
                 <span>{categoryName}</span>
                 <span className="text-[10px] text-[var(--text-2)] tabular-nums">
                   {catCourses.length}

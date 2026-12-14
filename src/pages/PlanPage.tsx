@@ -1,10 +1,11 @@
 import React from "react";
 import { ReactFlowProvider } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Sparkles } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { PlannerNodeActionsContext } from "../components/planner/PlannerNodeActionsContext";
 import { CourseSidebar } from "../components/planner/CourseSidebar";
 import { MajorTransferModal } from "../components/modals/MajorTransferModal";
+import { useAuthStore, useUIStore } from "../stores";
 import type { PlanPageProps } from "./plan/types";
 import { usePlanController } from "./plan/usePlanController";
 import { PlanHeader } from "./plan/PlanHeader";
@@ -19,6 +20,9 @@ export type { PlanPageProps };
 
 function PlanFlowContent(props: PlanPageProps) {
   const vm = usePlanController(props);
+  const currentStudent = useAuthStore((s) => s.currentStudent);
+  const isGuestBannerDismissed = useUIStore((s) => s.isGuestBannerDismissed);
+  const setGuestBannerDismissed = useUIStore((s) => s.setGuestBannerDismissed);
   const {
     courses,
     completedCourses,
@@ -118,12 +122,14 @@ function PlanFlowContent(props: PlanPageProps) {
           coursesById={vm.coursesById}
         />
 
-        {completedCourses.size === 0 && !vm.isSyncBannerDismissed && (
-          <PlanOnboardingBanner
-            onSyncFromPortal={vm.handleSyncFromPortal}
-            onDismiss={() => vm.setIsSyncBannerDismissed(true)}
-          />
-        )}
+        {Boolean(currentStudent) &&
+          completedCourses.size === 0 &&
+          !isGuestBannerDismissed && (
+            <PlanOnboardingBanner
+              onSyncFromPortal={vm.handleSyncFromPortal}
+              onDismiss={() => setGuestBannerDismissed(true)}
+            />
+          )}
 
         <div
           aria-live="polite"
@@ -287,9 +293,9 @@ function PlanFlowContent(props: PlanPageProps) {
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[var(--surface)] text-[var(--text)] border border-[var(--accent)] px-4 py-2.5 rounded-2xl flex items-center gap-2 text-sm font-semibold"
+            className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[var(--surface)] text-[var(--text)] border border-[var(--accent)] px-4 py-2.5 rounded-[var(--r-surface)] shadow-[var(--shadow-pop)] flex items-center gap-2 text-sm font-semibold"
           >
-            <Sparkles size={16} className="text-[var(--accent)] shrink-0" />
+            <CheckCircle2 size={16} className="text-[var(--accent)] shrink-0" />
             <span>{vm.toastMessage}</span>
           </div>
         )}

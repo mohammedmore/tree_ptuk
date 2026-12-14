@@ -1,5 +1,5 @@
 import React from "react";
-import { Plus, Trash2, RotateCcw, Sparkles } from "lucide-react";
+import { Plus, Trash2, RotateCcw, TrendingUp } from "lucide-react";
 import type { Course } from "../../data";
 import { isRemedialCourse } from "../../core/courseProgress";
 import { cn } from "../../utils";
@@ -32,7 +32,7 @@ export const WhatIfSimulatorSection: React.FC<WhatIfSimulatorSectionProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line-control)] pb-2.5">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-lg bg-[var(--accent)]/10 text-[var(--accent)] flex items-center justify-center">
-            <Sparkles size={16} aria-hidden="true" />
+            <TrendingUp size={16} aria-hidden="true" />
           </div>
           <div>
             <h2

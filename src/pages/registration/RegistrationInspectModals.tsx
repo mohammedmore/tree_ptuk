@@ -40,7 +40,7 @@ export const DryRunTestModal: React.FC<DryRunTestModalProps> = ({
       dir="rtl"
       title={
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-2xl bg-emerald-700 text-white flex items-center justify-center">
+          <div className="w-9 h-9 rounded-[var(--r-surface)] bg-emerald-700 text-white flex items-center justify-center">
             <FileCheck2 size={20} aria-hidden="true" />
           </div>
           <div>
@@ -130,13 +130,13 @@ export const DryRunTestModal: React.FC<DryRunTestModalProps> = ({
             </div>
 
             <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
-              <div className="p-3 bg-[var(--sunken)]/60 rounded-2xl border border-[var(--line)]">
+              <div className="p-3 bg-[var(--sunken)]/60 rounded-[var(--r-surface)] border border-[var(--line)]">
                 <span className="text-[var(--text-2)] block">زمن الاتصال</span>
                 <span className="font-bold text-[var(--text)] font-mono mt-0.5 block">
                   {testResult.pingMs} ms
                 </span>
               </div>
-              <div className="p-3 bg-[var(--sunken)]/60 rounded-2xl border border-[var(--line)]">
+              <div className="p-3 bg-[var(--sunken)]/60 rounded-[var(--r-surface)] border border-[var(--line)]">
                 <span className="text-[var(--text-2)] block">
                   المواد المفحوصة
                 </span>
@@ -144,7 +144,7 @@ export const DryRunTestModal: React.FC<DryRunTestModalProps> = ({
                   {testResult.validatedItems.length} مواد
                 </span>
               </div>
-              <div className="p-3 bg-[var(--sunken)]/60 rounded-2xl border border-[var(--line)]">
+              <div className="p-3 bg-[var(--sunken)]/60 rounded-[var(--r-surface)] border border-[var(--line)]">
                 <span className="text-[var(--text-2)] block">
                   الشعب المتاحة
                 </span>
@@ -233,7 +233,7 @@ export const DryRunTestModal: React.FC<DryRunTestModalProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 rounded-2xl text-xs font-bold bg-[var(--surface)] hover:bg-[var(--sunken)] text-[var(--text)] border border-[var(--line-control)] cursor-pointer"
+          className="px-4 py-2 rounded-[var(--r-surface)] text-xs font-bold bg-[var(--surface)] hover:bg-[var(--sunken)] text-[var(--text)] border border-[var(--line-control)] cursor-pointer"
         >
           إغلاق
         </button>
@@ -285,7 +285,7 @@ export const PlanCompareModal: React.FC<PlanCompareModalProps> = ({
             ).map(({ key, title }) => (
               <div
                 key={key}
-                className="p-3 bg-[var(--sunken)]/60 rounded-2xl border border-[var(--line)]"
+                className="p-3 bg-[var(--sunken)]/60 rounded-[var(--r-surface)] border border-[var(--line)]"
               >
                 <span className="font-bold text-sm text-[var(--text)] block">
                   {title}

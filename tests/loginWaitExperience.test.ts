@@ -35,19 +35,19 @@ after(async () => {
   rmSync(tempDir, { recursive: true, force: true });
 });
 
-test("SYNC_PIPELINE_STEPS: correctly orders all 5 live Edugate synchronization stages", () => {
+test("SYNC_PIPELINE_STEPS: correctly orders the four real synchronization stages", () => {
   assert.equal(
     SYNC_PIPELINE_STEPS.length,
-    5,
-    "Must have exactly 5 pipeline stages",
+    4,
+    "Must have exactly 4 pipeline stages",
   );
 
-  const expectedIds = [1, 2, 3, 4, 5];
-  const actualIds = SYNC_PIPELINE_STEPS.map((s) => s.id);
+  const expectedIds = ["verify", "record", "plan", "ready"];
+  const actualIds = SYNC_PIPELINE_STEPS.map((step) => step.id);
   assert.deepEqual(
     actualIds,
     expectedIds,
-    "Pipeline steps must be sequentially numbered 1 to 5",
+    "Pipeline steps must follow account verification, record, plan, and ready",
   );
 
   for (const step of SYNC_PIPELINE_STEPS) {
@@ -61,27 +61,10 @@ test("SYNC_PIPELINE_STEPS: correctly orders all 5 live Edugate synchronization s
     );
   }
 
-  // Verify chronological flow
-  assert.ok(
-    SYNC_PIPELINE_STEPS[0]?.title.includes("Edugate") ||
-      SYNC_PIPELINE_STEPS[0]?.title.includes("اتصال"),
-  );
-  assert.ok(
-    SYNC_PIPELINE_STEPS[1]?.title.includes("مصادقة") ||
-      SYNC_PIPELINE_STEPS[1]?.title.includes("الهوية"),
-  );
-  assert.ok(
-    SYNC_PIPELINE_STEPS[2]?.title.includes("العلامات") ||
-      SYNC_PIPELINE_STEPS[2]?.title.includes("السجل"),
-  );
-  assert.ok(
-    SYNC_PIPELINE_STEPS[3]?.title.includes("الخطة") ||
-      SYNC_PIPELINE_STEPS[3]?.title.includes("المعدل"),
-  );
-  assert.ok(
-    SYNC_PIPELINE_STEPS[4]?.title.includes("الجدول") ||
-      SYNC_PIPELINE_STEPS[4]?.title.includes("الخريطة"),
-  );
+  assert.ok(SYNC_PIPELINE_STEPS[0]?.title.includes("الحساب"));
+  assert.ok(SYNC_PIPELINE_STEPS[1]?.title.includes("السجل"));
+  assert.ok(SYNC_PIPELINE_STEPS[2]?.title.includes("الخطة"));
+  assert.equal(SYNC_PIPELINE_STEPS[3]?.title, "جاهز");
 });
 
 test("Audio Mute Control: toggles and persists mute preference reliably", () => {
@@ -96,8 +79,7 @@ test("Audio Mute Control: toggles and persists mute preference reliably", () => 
   assert.equal(isAudioMuted(), false);
 });
 
-test("Login Sync Architecture: verifies simultaneous pipeline and runner co-existence without interruption", () => {
-  // Ensure steps provide brief descriptors suitable for co-presence with runner canvas
+test("Login Sync Architecture: keeps real synchronization steps concise", () => {
   for (const step of SYNC_PIPELINE_STEPS) {
     assert.ok(
       step.shortDesc.length <= 40,

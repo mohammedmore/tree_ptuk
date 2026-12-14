@@ -1,5 +1,6 @@
 import React from "react";
-import { Calendar, Sparkles, ArrowLeftRight } from "lucide-react";
+import { Calendar, LayoutGrid, ArrowLeftRight } from "lucide-react";
+import { UI_COPY } from "../../constants/uiCopy";
 import type { ScheduleEntry } from "../../data";
 import type { MultiBlockScheduleEntry } from "../../core/sectionSwap";
 import { BaseModal } from "../../components/common/BaseModal";
@@ -130,8 +131,8 @@ export const SectionDetailsModal: React.FC<SectionDetailsModalProps> = ({
               }}
               className="w-full min-h-[var(--control-h)] px-4 bg-[var(--accent)] text-[var(--text-on-accent)] hover:opacity-90 font-medium text-[14px] rounded-[var(--r-control)] transition-opacity cursor-pointer flex items-center justify-center gap-2"
             >
-              <Sparkles size={16} aria-hidden="true" />
-              <span>تغيير الشعبة عبر المولد الذكي</span>
+              <LayoutGrid size={16} aria-hidden="true" />
+              <span>{UI_COPY.changeSectionViaGenerator}</span>
             </button>
             <button
               type="button"

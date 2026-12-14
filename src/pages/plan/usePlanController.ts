@@ -83,7 +83,6 @@ export function usePlanController(props: PlanPageProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [showCategoryBreakdown, setShowCategoryBreakdown] = useState(false);
-  const [isSyncBannerDismissed, setIsSyncBannerDismissed] = useState(false);
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth < 768 : false,
   );
@@ -310,8 +309,6 @@ export function usePlanController(props: PlanPageProps) {
     searchInputRef,
     showCategoryBreakdown,
     setShowCategoryBreakdown,
-    isSyncBannerDismissed,
-    setIsSyncBannerDismissed,
     isMobile,
     coursesById: metrics.coursesById,
     categories: metrics.categories,

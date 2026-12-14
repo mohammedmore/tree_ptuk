@@ -136,7 +136,11 @@ export const tests: E2ETestCase[] = [
         const dialog = session.page.locator('[role="dialog"]:visible').last();
         await dialog.waitFor({ state: "visible", timeout: 10000 });
 
-        const aiOption = dialog.getByText("الذكاء الاصطناعي").first();
+        const aiOption = dialog
+          .locator("button")
+          .filter({ hasText: "الذكاء الاصطناعي" })
+          .filter({ hasText: "2024" })
+          .first();
         await aiOption.waitFor({ state: "visible", timeout: 10000 });
         await aiOption.click();
         await waitForUiSettled(session.page, 400);

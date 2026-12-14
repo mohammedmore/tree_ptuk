@@ -19,6 +19,18 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes("node_modules")) {
             if (
+              id.includes("node_modules/react/") ||
+              id.includes("node_modules/react-dom/") ||
+              id.includes("node_modules\\react\\") ||
+              id.includes("node_modules\\react-dom\\") ||
+              id.includes("scheduler")
+            ) {
+              return "vendor-react";
+            }
+            if (id.includes("motion") || id.includes("framer-motion")) {
+              return "vendor-motion";
+            }
+            if (
               id.includes("@xyflow") ||
               id.includes("@reactflow") ||
               id.includes("zustand")

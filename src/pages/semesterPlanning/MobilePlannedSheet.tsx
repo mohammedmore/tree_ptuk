@@ -5,7 +5,6 @@ import {
   ChevronRight,
   Clock,
   Lock,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -130,7 +129,7 @@ export const MobilePlannedSheet: React.FC<MobilePlannedSheetProps> = ({
               className="h-[38px] px-3.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] font-semibold text-[12px] rounded-[var(--r-control)] transition-colors cursor-pointer flex items-center gap-1 shrink-0"
             >
               <span>الانتقال للتخطيط</span>
-              <Sparkles size={14} />
+              <ChevronLeft size={14} />
             </button>
           </>
         ) : (
@@ -191,7 +190,7 @@ export const MobilePlannedSheet: React.FC<MobilePlannedSheetProps> = ({
             : `مواد ${activeSemester}`
         }
         overlayClassName="items-end justify-center p-0"
-        className="rounded-t-2xl rounded-b-none max-h-[80vh] pb-16"
+        className="rounded-t-[var(--r-surface)] rounded-b-none max-h-[80vh] pb-16"
         bodyClassName="flex flex-col flex-1 min-h-0 overflow-hidden"
       >
         <div className="w-12 h-1 bg-[var(--line-control)] rounded-full mx-auto my-2 shrink-0" />
@@ -325,8 +324,8 @@ export const MobilePlannedSheet: React.FC<MobilePlannedSheetProps> = ({
                         {c.name}
                       </span>
                       {bInfo && bInfo.isBottleneck && (
-                        <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20">
-                          ⚡ {bInfo.badgeLabel}
+                        <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)]/30">
+                          {bInfo.badgeLabel}
                         </span>
                       )}
                     </div>

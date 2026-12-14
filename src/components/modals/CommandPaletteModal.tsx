@@ -480,7 +480,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
       maxWidth="max-w-xl"
       hideCloseButton
       initialFocusRef={inputRef}
-      className="rounded-2xl max-h-[80vh]"
+      className="rounded-[var(--r-surface)] max-h-[80vh]"
       bodyClassName="flex flex-col flex-1 min-h-0 overflow-hidden"
     >
       {/* Search Input Bar */}

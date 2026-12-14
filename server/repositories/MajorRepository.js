@@ -32,8 +32,21 @@ function isValidListedMajor(m) {
   const id = String(m.id).toLowerCase();
   if (!m.cohortYear || m.cohortYear === "m.m.") return false;
   if (LEGACY_DUMMY_MAJOR_IDS.has(id)) return false;
-  if (id.includes("هندسة-أنظمة-الحاسوب_")) return false;
   if (!Array.isArray(m.courses) || m.courses.length < 10) return false;
+  if (
+    typeof m.totalCredits === "number" &&
+    m.totalCredits > 0 &&
+    m.totalCredits < 60
+  ) {
+    return false;
+  }
+  const hasStructuredPlanMetadata =
+    typeof m.totalCredits === "number" &&
+    m.totalCredits >= 60 &&
+    m.categoryRequirements &&
+    typeof m.categoryRequirements === "object" &&
+    Object.keys(m.categoryRequirements).length >= 3;
+  if (m.courses.length < 25 && !hasStructuredPlanMetadata) return false;
   if (isCorruptedNonCseMajor(m)) return false;
   return true;
 }
@@ -41,21 +54,26 @@ function isValidListedMajor(m) {
 export class MajorRepository {
   getMajors() {
     const rawMajors = sqliteGetMajors();
-    const list = rawMajors.filter(isValidListedMajor).map((m) => ({
-      id: m.id,
-      code: m.code || m.id,
-      name: m.name,
-      cohortYear: m.cohortYear,
-      displayName:
-        m.displayName ||
-        (m.cohortYear ? `${m.name} - دفعة ${m.cohortYear}` : m.name),
-      college: m.college || "كلية الهندسة والتكنولوجيا",
-      degree: m.degree || "بكالوريوس",
-      totalCredits: m.totalCredits || 0,
-      categoryRequirements: m.categoryRequirements || {},
-      description: m.description,
-      coursesCount: Array.isArray(m.courses) ? m.courses.length : 0,
-    }));
+    const list = rawMajors
+      .filter(isValidListedMajor)
+      .sort((a, b) =>
+        String(b.cohortYear || "").localeCompare(String(a.cohortYear || "")),
+      )
+      .map((m) => ({
+        id: m.id,
+        code: m.code || m.id,
+        name: m.name,
+        cohortYear: m.cohortYear,
+        displayName:
+          m.displayName ||
+          (m.cohortYear ? `${m.name} - دفعة ${m.cohortYear}` : m.name),
+        college: m.college || "كلية الهندسة والتكنولوجيا",
+        degree: m.degree || "بكالوريوس",
+        totalCredits: m.totalCredits || 0,
+        categoryRequirements: m.categoryRequirements || {},
+        description: m.description,
+        coursesCount: Array.isArray(m.courses) ? m.courses.length : 0,
+      }));
 
     if (
       !list.some(

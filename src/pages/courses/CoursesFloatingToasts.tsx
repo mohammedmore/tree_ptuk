@@ -46,7 +46,7 @@ export const CoursesFloatingToasts: React.FC<CoursesFloatingToastsProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-6 right-4 left-4 sm:right-6 sm:left-auto sm:max-w-md z-50 p-4 rounded-2xl bg-[var(--surface)] border border-[var(--line-control)] shadow-2xl text-xs space-y-2.5 animate-in slide-in-from-bottom-5 duration-200 no-print"
+          className="fixed bottom-20 md:bottom-6 right-4 left-4 sm:right-6 sm:left-auto sm:max-w-md z-50 p-4 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line-control)] shadow-2xl text-xs space-y-2.5 animate-in slide-in-from-bottom-5 duration-200 no-print"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -124,7 +124,7 @@ export const CoursesFloatingToasts: React.FC<CoursesFloatingToastsProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-6 right-4 left-4 sm:right-6 sm:left-auto sm:max-w-md z-50 p-4 rounded-2xl bg-emerald-950/95 border border-emerald-500/40 text-emerald-100 shadow-2xl text-xs space-y-2 animate-in slide-in-from-bottom-5 duration-200 no-print"
+          className="fixed bottom-20 md:bottom-6 right-4 left-4 sm:right-6 sm:left-auto sm:max-w-md z-50 p-4 rounded-[var(--r-surface)] bg-emerald-950/95 border border-emerald-500/40 text-emerald-100 shadow-2xl text-xs space-y-2 animate-in slide-in-from-bottom-5 duration-200 no-print"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">

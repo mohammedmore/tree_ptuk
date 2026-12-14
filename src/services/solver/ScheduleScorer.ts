@@ -199,19 +199,24 @@ export class ScheduleScorer {
     );
 
     let tier: ScheduleQualityIndex["tier"] = "good";
-    let badge = "جدول متوازن 👍";
+    let tone: ScheduleQualityIndex["tone"] = "ok";
+    let badge = "جدول متوازن";
     if (totalScore >= 85) {
       tier = "excellent";
-      badge = "جدول ممتاز ومريح ⭐";
+      tone = "ok";
+      badge = "جدول ممتاز ومريح";
     } else if (totalScore >= 70) {
       tier = "good";
-      badge = "جدول متوازن وجيد 👍";
+      tone = "ok";
+      badge = "جدول متوازن وجيد";
     } else if (totalScore >= 55) {
       tier = "fair";
-      badge = "جدول متوسط ⚡";
+      tone = "warn";
+      badge = "جدول متوسط";
     } else {
       tier = "demanding";
-      badge = "جدول مجهد (فراغات كثيرة) ⚠️";
+      tone = "warn";
+      badge = "جدول مجهد (فراغات كثيرة)";
     }
 
     const summary = `${totalScore}/100 • دوام ${numDays} أيام • ${
@@ -221,6 +226,7 @@ export class ScheduleScorer {
     return {
       score: totalScore,
       tier,
+      tone,
       badge,
       summary,
       breakdown: {

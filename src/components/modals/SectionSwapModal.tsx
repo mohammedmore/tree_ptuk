@@ -93,7 +93,7 @@ export const SectionSwapModal: React.FC<SectionSwapModalProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between p-4 sm:p-5 border-b border-[var(--line)] bg-[var(--surface-sunken)]/40 shrink-0">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-500 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-[var(--r-surface)] bg-indigo-500/10 border border-indigo-500/20 text-indigo-500 flex items-center justify-center shrink-0">
             <ArrowLeftRight size={20} />
           </div>
           <div>
@@ -169,7 +169,7 @@ export const SectionSwapModal: React.FC<SectionSwapModalProps> = ({
                 <div
                   key={section.sec}
                   className={cn(
-                    "p-3.5 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3",
+                    "p-3.5 rounded-[var(--r-surface)] border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3",
                     isCurrent
                       ? "bg-[var(--accent-soft)]/40 border-[var(--accent)]/50 ring-1 ring-[var(--accent)]/30"
                       : hasConflict

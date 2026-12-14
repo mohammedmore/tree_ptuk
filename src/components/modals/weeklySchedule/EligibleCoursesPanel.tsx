@@ -32,7 +32,7 @@ export const EligibleCoursesPanel: React.FC<EligibleCoursesPanelProps> = ({
 
   return (
     <div className="mt-3 space-y-3">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)] shadow-2xs">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] shrink-0">
             <GraduationCap size={18} />
@@ -136,7 +136,7 @@ export const EligibleCoursesPanel: React.FC<EligibleCoursesPanelProps> = ({
               <div
                 key={group.id}
                 className={cn(
-                  "p-3 rounded-2xl border space-y-2.5 transition-all",
+                  "p-3 rounded-[var(--r-surface)] border space-y-2.5 transition-all",
                   group.id === "retake-priority"
                     ? "bg-amber-500/5 dark:bg-amber-950/20 border-amber-500/40 shadow-xs"
                     : "bg-[var(--surface)] border-[var(--line)]",
@@ -148,7 +148,7 @@ export const EligibleCoursesPanel: React.FC<EligibleCoursesPanelProps> = ({
                       className={cn(
                         "w-2 h-2 rounded-full shrink-0",
                         group.id === "retake-priority"
-                          ? "bg-amber-500 animate-pulse"
+                          ? "bg-amber-500"
                           : "bg-[var(--accent)]",
                       )}
                     />

@@ -150,7 +150,7 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
       </div>
 
       {totalMatchingCourses === 0 && filteredCourseIds && (
-        <div className="py-12 px-4 rounded-2xl bg-[var(--surface)] border border-[var(--line)] text-center space-y-2">
+        <div className="py-12 px-4 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)] text-center space-y-2">
           <p className="text-sm font-semibold text-[var(--text)]">
             لا توجد مواد مطابقة للبحث والتصفية
           </p>
@@ -183,7 +183,7 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
         return (
           <div
             key={header.column}
-            className="border border-[var(--line)] rounded-2xl bg-[var(--surface)] overflow-hidden shadow-2xs"
+            className="border border-[var(--line)] rounded-[var(--r-surface)] bg-[var(--surface)] overflow-hidden shadow-2xs"
           >
             {/* Header Accordion Button */}
             <button
@@ -288,7 +288,7 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
                           {isCompleted ? (
                             <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 flex items-center gap-0.5">
                               <Check size={9} strokeWidth={3} />
-                              منجزة ✔
+                              منجزة
                             </span>
                           ) : isPlanned ? (
                             <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-sky-500/15 text-sky-800 dark:text-sky-200 border border-sky-500/25 flex items-center gap-0.5">
@@ -297,7 +297,7 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
                                 strokeWidth={2.5}
                                 className="fill-current text-sky-700 dark:text-sky-300"
                               />
-                              مخططة ⭕
+                              مخططة
                             </span>
                           ) : (
                             <span className="text-[10px] px-1.5 py-0.5 rounded-md font-medium text-[var(--text-2)] bg-[var(--sunken)] border border-[var(--line-control)] flex items-center gap-0.5">

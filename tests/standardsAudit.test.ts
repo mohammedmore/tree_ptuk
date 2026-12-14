@@ -776,4 +776,103 @@ describe("Global Standards Verification Suite (Milestone M2)", () => {
       );
     });
   });
+
+  describe("6. Editorial UI and copy standards", () => {
+    test("source does not import decorative Sparkles icons", () => {
+      const sourceFiles = walkFiles(SRC_DIR, (filePath) =>
+        /\.(ts|tsx)$/.test(filePath),
+      );
+      const offenders = sourceFiles
+        .filter((filePath) =>
+          /\bSparkles\b/.test(fs.readFileSync(filePath, "utf8")),
+        )
+        .map((filePath) => path.relative(SRC_DIR, filePath));
+
+      assert.deepEqual(offenders, [], "Remove Sparkles icon usage from src/");
+    });
+
+    test("page, component, and schedule-solver copy contains no emoji", () => {
+      const uiDirectories = [
+        path.join(SRC_DIR, "pages"),
+        path.join(SRC_DIR, "components"),
+        path.join(SRC_DIR, "services", "solver"),
+      ];
+      const emojiPattern = /\p{Extended_Pictographic}/u;
+      const offenders = uiDirectories
+        .flatMap((directory) =>
+          walkFiles(directory, (filePath) => /\.(ts|tsx)$/.test(filePath)),
+        )
+        .filter((filePath) =>
+          emojiPattern.test(fs.readFileSync(filePath, "utf8")),
+        )
+        .map((filePath) => path.relative(SRC_DIR, filePath));
+
+      assert.deepEqual(offenders, [], "Remove emoji from UI and solver copy");
+    });
+
+    test("surface styling uses radius tokens instead of rounded-2xl", () => {
+      const sourceFiles = walkFiles(SRC_DIR, (filePath) =>
+        /\.(ts|tsx)$/.test(filePath),
+      );
+      const remainingUses = sourceFiles.reduce(
+        (count, filePath) =>
+          count +
+          (fs.readFileSync(filePath, "utf8").match(/\brounded-2xl\b/g) ?? [])
+            .length,
+        0,
+      );
+
+      assert.ok(
+        remainingUses <= 10,
+        `Expected <= 10 rounded-2xl classes after radius normalization, found ${remainingUses}`,
+      );
+    });
+
+    test("marketing-style smart labels are absent from visible interface copy", () => {
+      const userFacingFiles = [
+        ...walkFiles(path.join(SRC_DIR, "pages"), (filePath) =>
+          /\.(ts|tsx)$/.test(filePath),
+        ),
+        ...walkFiles(path.join(SRC_DIR, "components"), (filePath) =>
+          /\.(ts|tsx)$/.test(filePath),
+        ),
+      ];
+      const marketingCopyPattern =
+        /المرشد الأكاديمي الذكي|المولد الذكي|المولّد الذكي|الجدول الدراسي الذكي|خيارات التوزيع الذكي|توزيع ذكي/;
+      const offenders = userFacingFiles
+        .filter((filePath) =>
+          marketingCopyPattern.test(fs.readFileSync(filePath, "utf8")),
+        )
+        .map((filePath) => path.relative(SRC_DIR, filePath));
+
+      assert.deepEqual(offenders, [], "Replace AI-marketing interface copy");
+    });
+
+    test("course explanations use only official descriptions", () => {
+      const explanationSource = fs.readFileSync(
+        path.join(SRC_DIR, "core", "courseExplanations.ts"),
+        "utf8",
+      );
+
+      assert.match(explanationSource, /Object\.hasOwn\(DESCRIPTIONS, id\)/);
+      assert.match(
+        explanationSource,
+        /\? \(DESCRIPTIONS\[id\] \?\? null\)\s*:\s*null;/,
+      );
+    });
+
+    test("student-facing registration diagnostics are gated to admins or development", () => {
+      const registrationHeader = fs.readFileSync(
+        path.join(SRC_DIR, "pages", "registration", "RegistrationHeader.tsx"),
+        "utf8",
+      );
+
+      assert.match(
+        registrationHeader,
+        /isAdmin \|\| \(typeof import\.meta !== "undefined" && import\.meta\.env\?\.DEV\)/,
+      );
+      assert.match(registrationHeader, /البوابة متاحة/);
+      assert.match(registrationHeader, /البوابة غير متاحة/);
+    });
+  });
 });

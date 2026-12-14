@@ -6,7 +6,6 @@
 @import "./themes.css";
 
 @theme inline {
-  --color-*: initial;
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-sunken: var(--sunken);
@@ -184,6 +183,19 @@ select {
     color var(--dur-1) var(--ease);
 }
 
+/* Editorial section rule (replaces boxed cards for page sections) */
+.section-ruled {
+  border-block-start: var(--rule);
+  padding-block-start: var(--s-4);
+}
+
+/* Hide keyboard shortcut badges on touch / coarse-pointer devices */
+@media (pointer: coarse) {
+  .kbd-desktop-only {
+    display: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -286,18 +298,7 @@ select {
   }
 }
 
-/* Point 45: Accessibility Preferences (Reduced Motion & High Contrast) */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
+/* Point 45: Accessibility Preferences (High Contrast) */
 @media (prefers-contrast: high) {
   :root {
     --line: #000000 !important;

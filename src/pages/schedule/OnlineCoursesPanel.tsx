@@ -21,7 +21,7 @@ export const OnlineCoursesPanel: React.FC<OnlineCoursesPanelProps> = ({
     <div className="mx-4 sm:mx-6 mb-6 bg-[var(--surface)] border border-[var(--line)] rounded-[var(--r-surface)] p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+          <span className="w-2 h-2 rounded-full bg-emerald-600" />
           <h3 className="text-[14px] font-bold text-[var(--text)] m-0">
             المحاضرات الإلكترونية والمسجلة (بدون تعارض قاعات وجاهية)
           </h3>
