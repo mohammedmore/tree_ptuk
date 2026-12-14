@@ -168,6 +168,16 @@ export function getOfficialTuitionRate(majorName = "") {
   if (
     norm.includes("برمجيات") ||
     norm.includes("علم الحاسوب") ||
+    norm.includes("أنظمة معلومات")
+  ) {
+    return {
+      hourlyRateJOD: 20,
+      faculty: "كلية تكنولوجيا المعلومات والذكاء الاصطناعي",
+    };
+  }
+  if (
+    norm.includes("برمجيات") ||
+    norm.includes("علم الحاسوب") ||
     norm.includes("انظمه معلومات") ||
     norm.includes("انظمه المعلومات") ||
     norm.includes("تكنولوجيا المعلومات") ||
