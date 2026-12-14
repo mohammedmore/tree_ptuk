@@ -10,6 +10,13 @@ import type { Course } from "../../data";
 import type { CourseNodeData } from "../../components/planner/CourseNode";
 import type { ActivePathDetails, MobileSemestersData } from "./types";
 
+export function resolveActivePathFocusId(
+  pinnedCourseId: string | null,
+  hoveredCourseId: string | null,
+): string | null {
+  return pinnedCourseId || hoveredCourseId;
+}
+
 export function computeCourseDependencies(
   focusId: string,
   coursesById: Map<string, Course>,
@@ -241,7 +248,7 @@ export function buildCanvasNodes(params: {
           isCompleted,
           isPlanned,
           isAvailable,
-          isSelected,
+          isSelected: isSelected && !pinnedCourseId,
           isPinned,
           isFocused: isFocusNode,
           isPrerequisite: isPrereqNode,

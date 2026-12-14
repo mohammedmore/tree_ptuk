@@ -305,6 +305,7 @@ export function usePlanController(props: PlanPageProps) {
     setSelectedCourseId,
     pinnedCourseId,
     setPinnedCourseId,
+    hoveredCourseId,
     setHoveredCourseId,
     searchInputRef,
     showCategoryBreakdown,

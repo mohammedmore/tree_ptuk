@@ -197,50 +197,52 @@ export const PlanFilterBar: React.FC<PlanFilterBarProps> = ({
             </div>
           </div>
 
-          <select
-            aria-label="تصفية حسب السنة الدراسية"
-            value={yearFilter}
-            onChange={(e) => setYearFilter(e.target.value)}
-            className="h-8 px-2 text-[12px] bg-[var(--surface)] border border-[var(--line-control)] rounded-[var(--r-control)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] cursor-pointer hidden sm:block"
-          >
-            <option value="all">جميع السنوات</option>
-            <option value="1">السنة الأولى</option>
-            <option value="2">السنة الثانية</option>
-            {maxDegreeYear >= 3 && <option value="3">السنة الثالثة</option>}
-            {maxDegreeYear >= 4 && <option value="4">السنة الرابعة</option>}
-            {maxDegreeYear >= 5 && <option value="5">السنة الخامسة</option>}
-          </select>
+          <div className="hidden sm:contents">
+            <select
+              aria-label="تصفية حسب السنة الدراسية"
+              value={yearFilter}
+              onChange={(e) => setYearFilter(e.target.value)}
+              className="h-8 px-2 text-[12px] bg-[var(--surface)] border border-[var(--line-control)] rounded-[var(--r-control)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] cursor-pointer hidden sm:block"
+            >
+              <option value="all">جميع السنوات</option>
+              <option value="1">السنة الأولى</option>
+              <option value="2">السنة الثانية</option>
+              {maxDegreeYear >= 3 && <option value="3">السنة الثالثة</option>}
+              {maxDegreeYear >= 4 && <option value="4">السنة الرابعة</option>}
+              {maxDegreeYear >= 5 && <option value="5">السنة الخامسة</option>}
+            </select>
 
-          <select
-            aria-label="تصفية حسب التصنيف"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="h-8 px-2 text-[12px] bg-[var(--surface)] border border-[var(--line-control)] rounded-[var(--r-control)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] cursor-pointer max-w-[160px] truncate hidden sm:block"
-          >
-            <option value="all">جميع المتطلبات</option>
-            {categories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
+            <select
+              aria-label="تصفية حسب التصنيف"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="h-8 px-2 text-[12px] bg-[var(--surface)] border border-[var(--line-control)] rounded-[var(--r-control)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] cursor-pointer max-w-[160px] truncate hidden sm:block"
+            >
+              <option value="all">جميع المتطلبات</option>
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
 
-          <select
-            aria-label="تصفية حسب موسم الطرح"
-            value={seasonFilter}
-            onChange={(e) =>
-              setSeasonFilter(
-                e.target.value as "all" | "first" | "second" | "summer",
-              )
-            }
-            className="h-8 px-2 text-[12px] bg-[var(--surface)] border border-[var(--line-control)] rounded-[var(--r-control)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] cursor-pointer hidden sm:block"
-            title="تصفية حسب موسم الطرح (فصل أول / ثاني / صيفي)"
-          >
-            <option value="all">جميع الفصول المطروحة</option>
-            <option value="first">فصل أول (خريف)</option>
-            <option value="second">فصل ثاني (ربيع)</option>
-            <option value="summer">فصل صيفي</option>
-          </select>
+            <select
+              aria-label="تصفية حسب موسم الطرح"
+              value={seasonFilter}
+              onChange={(e) =>
+                setSeasonFilter(
+                  e.target.value as "all" | "first" | "second" | "summer",
+                )
+              }
+              className="h-8 px-2 text-[12px] bg-[var(--surface)] border border-[var(--line-control)] rounded-[var(--r-control)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] cursor-pointer hidden sm:block"
+              title="تصفية حسب موسم الطرح (فصل أول / ثاني / صيفي)"
+            >
+              <option value="all">جميع الفصول المطروحة</option>
+              <option value="first">فصل أول (خريف)</option>
+              <option value="second">فصل ثاني (ربيع)</option>
+              <option value="summer">فصل صيفي</option>
+            </select>
+          </div>
 
           {hasActiveFilters && (
             <div className="flex items-center gap-1.5 shrink-0">
@@ -258,6 +260,60 @@ export const PlanFilterBar: React.FC<PlanFilterBarProps> = ({
           )}
         </div>
       </div>
+
+      <details className="sm:hidden rounded-[var(--r-control)] border border-[var(--line)] bg-[var(--surface)]">
+        <summary className="cursor-pointer px-3 py-2 text-[12px] font-semibold text-[var(--text-2)]">
+          فلاتر إضافية
+          {hasActiveFilters && (
+            <span className="mr-1 text-[var(--accent)]">
+              ({filteredCount} مساق)
+            </span>
+          )}
+        </summary>
+        <div className="grid grid-cols-1 gap-2 border-t border-[var(--line)] p-2">
+          <select
+            aria-label="تصفية حسب السنة الدراسية"
+            value={yearFilter}
+            onChange={(e) => setYearFilter(e.target.value)}
+            className="h-9 w-full px-2 text-[12px] bg-[var(--surface)] border border-[var(--line-control)] rounded-[var(--r-control)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] cursor-pointer"
+          >
+            <option value="all">جميع السنوات</option>
+            <option value="1">السنة الأولى</option>
+            <option value="2">السنة الثانية</option>
+            {maxDegreeYear >= 3 && <option value="3">السنة الثالثة</option>}
+            {maxDegreeYear >= 4 && <option value="4">السنة الرابعة</option>}
+            {maxDegreeYear >= 5 && <option value="5">السنة الخامسة</option>}
+          </select>
+          <select
+            aria-label="تصفية حسب التصنيف"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="h-9 w-full px-2 text-[12px] bg-[var(--surface)] border border-[var(--line-control)] rounded-[var(--r-control)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] cursor-pointer"
+          >
+            <option value="all">جميع المتطلبات</option>
+            {categories.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="تصفية حسب موسم الطرح"
+            value={seasonFilter}
+            onChange={(e) =>
+              setSeasonFilter(
+                e.target.value as "all" | "first" | "second" | "summer",
+              )
+            }
+            className="h-9 w-full px-2 text-[12px] bg-[var(--surface)] border border-[var(--line-control)] rounded-[var(--r-control)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] cursor-pointer"
+          >
+            <option value="all">جميع الفصول المطروحة</option>
+            <option value="first">فصل أول (خريف)</option>
+            <option value="second">فصل ثاني (ربيع)</option>
+            <option value="summer">فصل صيفي</option>
+          </select>
+        </div>
+      </details>
 
       {activeCriticalPathId && (
         <div className="flex items-center gap-2 p-2 bg-amber-500/10 border border-amber-500/30 rounded-[var(--r-control)] text-[12px] overflow-x-auto no-scrollbar">

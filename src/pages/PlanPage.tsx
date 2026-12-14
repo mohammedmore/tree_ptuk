@@ -179,7 +179,9 @@ function PlanFlowContent(props: PlanPageProps) {
             availableCoursesList={vm.availableCoursesList}
             filteredCourseIds={vm.filteredCourseIds}
             searchQuery={vm.searchQuery}
+            onSearchQueryChange={vm.setSearchQuery}
             onSelectCourseId={vm.setSelectedCourseId}
+            onFocusCourse={vm.handleFocusCourse}
             onToggleComplete={onToggleComplete}
             onPlanCourse={onPlanCourse}
             courses={courses}
@@ -188,6 +190,10 @@ function PlanFlowContent(props: PlanPageProps) {
             pinnedCourseId={vm.pinnedCourseId}
             setPinnedCourseId={vm.setPinnedCourseId}
             pinnedPath={vm.pinnedPath}
+            hoveredCourseId={vm.hoveredCourseId}
+            setHoveredCourseId={vm.setHoveredCourseId}
+            hoveredPath={vm.hoveredPath}
+            onFitPlan={vm.handleFitPlan}
             selectedElectives={selectedElectives}
             setSelectedElectives={setSelectedElectives}
             completedCreditsPerCategory={vm.completedCreditsPerCategory}

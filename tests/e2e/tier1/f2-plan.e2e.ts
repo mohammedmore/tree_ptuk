@@ -156,6 +156,132 @@ export const tests: E2ETestCase[] = [
     },
   },
   {
+    id: "T1-F2-06",
+    tier: 1,
+    feature: "F2",
+    title:
+      "Pinned plan path remains fixed across hover and exposes focused map controls",
+    tags: ["tier1", "f2", "plan", "path-focus"],
+    run: async (env) => {
+      const session = await openRouteAsGuest(env, "plan", {
+        seedOverrides: {
+          activeMajorId: "cse-2023",
+          activeMajorName: "هندسة أنظمة الحاسوب",
+          completedCourses: [],
+        },
+      });
+      try {
+        const firstCourse = session.page.locator('[data-course-id="15010101"]');
+        const secondCourse = session.page.locator(
+          '[data-course-id="15010102"]',
+        );
+        await firstCourse.waitFor({ state: "visible", timeout: 10000 });
+        await firstCourse.focus();
+        const originalFocusId =
+          await firstCourse.getAttribute("data-course-id");
+        for (const direction of [
+          "ArrowRight",
+          "ArrowDown",
+          "ArrowLeft",
+          "ArrowUp",
+        ]) {
+          await session.page.keyboard.press(direction);
+          const focusedId = await session.page.evaluate(() =>
+            document.activeElement?.getAttribute("data-course-id"),
+          );
+          if (focusedId && focusedId !== originalFocusId) break;
+        }
+        const keyboardFocusedId = await session.page.evaluate(() =>
+          document.activeElement?.getAttribute("data-course-id"),
+        );
+        assert.ok(
+          keyboardFocusedId && keyboardFocusedId !== originalFocusId,
+          "Arrow keys should move focus between course nodes",
+        );
+        const pathGuide = session.page.getByRole("complementary", {
+          name: "دليل مسارات المتطلبات",
+        });
+        await pathGuide.getByText(/معاينة:/).waitFor({ state: "visible" });
+
+        await firstCourse
+          .getByRole("button", { name: "تثبيت مسار هذه المادة" })
+          .click();
+
+        await pathGuide.getByText(/مسار مثبت:/).waitFor({ state: "visible" });
+        const pinnedPathLabel = await pathGuide
+          .locator("p")
+          .first()
+          .innerText();
+
+        await secondCourse.hover();
+        assert.equal(
+          await pathGuide.locator("p").first().innerText(),
+          pinnedPathLabel,
+          "Hovering another course must not replace the pinned path",
+        );
+
+        await pathGuide
+          .getByRole("button", { name: "إلغاء تثبيت المسار" })
+          .click();
+        await pathGuide
+          .getByText("مرّر على مساق لمعاينة مساره")
+          .waitFor({ state: "visible" });
+        await secondCourse.hover();
+        await pathGuide.getByText("المتطلبات المباشرة (1)").waitFor({
+          state: "visible",
+        });
+        assert.ok((await pathGuide.innerText()).includes("تفاضل وتكامل (1)"));
+        assert.match(await pathGuide.innerText(), /تفتح مباشرة \(\d+\)/);
+        await pathGuide
+          .getByRole("button", { name: "إظهار الخطة كاملة" })
+          .click();
+
+        await session.page.setViewportSize({ width: 390, height: 844 });
+        await session.page
+          .getByRole("button", { name: "فتح جميع الفصول" })
+          .click();
+        const mobileCourse = session.page.locator(
+          '[data-course-id="15010102"]',
+        );
+        await mobileCourse.waitFor({ state: "visible" });
+        assert.ok(
+          (await mobileCourse.innerText()).includes("المتطلبات المباشرة (1)"),
+        );
+        assert.ok((await mobileCourse.innerText()).includes("تفتح مباشرة ("));
+        await mobileCourse
+          .locator("details")
+          .first()
+          .locator("summary")
+          .click();
+        await mobileCourse
+          .getByRole("button", { name: /تفاضل وتكامل.*15010101/ })
+          .click();
+        await session.page.keyboard.press("Escape");
+
+        await session.page.getByRole("tab", { name: "كل المساقات" }).click();
+        const directorySearch = session.page.getByRole("searchbox", {
+          name: "بحث في جميع المساقات",
+        });
+        await directorySearch.fill("15010102");
+        const directoryCourse = session.page.locator(
+          '[data-course-id="15010102"]',
+        );
+        await directoryCourse.waitFor({ state: "visible" });
+        assert.ok((await directoryCourse.innerText()).includes("تفاضل"));
+        const mobileFilters = session.page
+          .locator("details")
+          .filter({ hasText: "فلاتر إضافية" });
+        await mobileFilters.locator("summary").click();
+        await mobileFilters
+          .locator('select[aria-label="تصفية حسب التصنيف"]')
+          .waitFor({ state: "visible" });
+        assertStrictAppClean(session);
+      } finally {
+        await session.close();
+      }
+    },
+  },
+  {
     id: "T1-F2-05",
     tier: 1,
     feature: "F2",

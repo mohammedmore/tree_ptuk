@@ -13,6 +13,7 @@ import {
   buildCanvasEdges,
   buildCanvasNodes,
   computeCourseDependencies,
+  resolveActivePathFocusId,
 } from "./planHelpers";
 
 interface UsePlanGraphParams {
@@ -80,7 +81,10 @@ export function usePlanGraph(params: UsePlanGraphParams) {
     };
   }, []);
 
-  const activeFocusId = hoveredCourseId || pinnedCourseId || selectedCourseId;
+  const activeFocusId = resolveActivePathFocusId(
+    pinnedCourseId,
+    hoveredCourseId,
+  );
 
   const activePathDetails = useMemo(() => {
     if (!activeFocusId) return null;
@@ -98,6 +102,17 @@ export function usePlanGraph(params: UsePlanGraphParams) {
       isPinned: activeFocusId === pinnedCourseId,
     };
   }, [activeFocusId, coursesById, pinnedCourseId]);
+
+  const hoveredPath = useMemo(() => {
+    if (!hoveredCourseId || activePathDetails?.focusId !== hoveredCourseId) {
+      return null;
+    }
+    return {
+      ancestors: activePathDetails.ancestors,
+      descendants: activePathDetails.descendants,
+      allPathNodeIds: activePathDetails.allPathCourseIds,
+    };
+  }, [hoveredCourseId, activePathDetails]);
 
   const pinnedPath = useMemo(() => {
     if (!pinnedCourseId) return null;
@@ -288,13 +303,18 @@ export function usePlanGraph(params: UsePlanGraphParams) {
 
   const handleTogglePin = useCallback(
     (courseId: string) => {
+      if (hoverTimeoutRef.current) {
+        window.clearTimeout(hoverTimeoutRef.current);
+        hoverTimeoutRef.current = null;
+      }
+      setHoveredCourseId(null);
       setPinnedCourseId((prev) => {
         const next = prev === courseId ? null : courseId;
         if (next) setActiveCriticalPathId(null);
         return next;
       });
     },
-    [setPinnedCourseId, setActiveCriticalPathId],
+    [setPinnedCourseId, setHoveredCourseId, setActiveCriticalPathId],
   );
 
   const handleNodeMouseEnter = useCallback(
@@ -330,9 +350,67 @@ export function usePlanGraph(params: UsePlanGraphParams) {
     [setHoveredCourseId],
   );
 
+  const handleCourseFocus = useCallback(
+    (courseId: string | null) => setHoveredCourseId(courseId),
+    [setHoveredCourseId],
+  );
+
+  const handleNavigateCourse = useCallback(
+    (
+      courseId: string,
+      direction: "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight",
+    ) => {
+      const current = baseLayout.nodes.find((node) => node.id === courseId);
+      if (!current) return;
+
+      const candidates = baseLayout.nodes
+        .filter((node) => node.id !== courseId)
+        .map((node) => {
+          const dx = node.position.x - current.position.x;
+          const dy = node.position.y - current.position.y;
+          const primary =
+            direction === "ArrowRight"
+              ? dx
+              : direction === "ArrowLeft"
+                ? -dx
+                : direction === "ArrowDown"
+                  ? dy
+                  : -dy;
+          const cross = Math.abs(
+            direction === "ArrowRight" || direction === "ArrowLeft" ? dy : dx,
+          );
+          return { node, primary, cross };
+        })
+        .filter(({ primary }) => primary > 0)
+        .sort((a, b) => a.primary + a.cross * 2 - (b.primary + b.cross * 2));
+      const next = candidates[0]?.node;
+      if (!next) return;
+
+      document
+        .querySelectorAll<HTMLElement>("[data-course-id]")
+        .forEach((element) => {
+          if (element.dataset.courseId === next.id) {
+            element.focus({ preventScroll: true });
+          }
+        });
+      fitView({ nodes: [next], duration: 250, padding: 0.55 });
+    },
+    [baseLayout.nodes, fitView],
+  );
+
   const handleSelectCourseDetails = useCallback(
     (id: string) => setSelectedCourseId(id),
     [setSelectedCourseId],
+  );
+
+  const handleFocusCourse = useCallback(
+    (id: string) => {
+      const node = baseLayout.nodes.find((candidate) => candidate.id === id);
+      if (!node) return;
+      setSelectedCourseId(id);
+      fitView({ nodes: [node], duration: 350, padding: 0.55 });
+    },
+    [baseLayout.nodes, fitView, setSelectedCourseId],
   );
 
   const handleNodeClick = useCallback(
@@ -343,13 +421,30 @@ export function usePlanGraph(params: UsePlanGraphParams) {
     [setSelectedCourseId],
   );
 
+  const handleFitPlan = useCallback(() => {
+    fitView({
+      padding: 0.12,
+      minZoom: 0.3,
+      maxZoom: 0.8,
+      duration: 350,
+    });
+  }, [fitView]);
+
   const plannerActions = useMemo<PlannerNodeActions>(
     () => ({
       onToggleComplete,
       onSelectDetails: handleSelectCourseDetails,
       onTogglePin: handleTogglePin,
+      onNavigateCourse: handleNavigateCourse,
+      onFocusCourse: handleCourseFocus,
     }),
-    [onToggleComplete, handleSelectCourseDetails, handleTogglePin],
+    [
+      onToggleComplete,
+      handleSelectCourseDetails,
+      handleTogglePin,
+      handleNavigateCourse,
+      handleCourseFocus,
+    ],
   );
 
   const canvasNodes = useMemo(
@@ -407,10 +502,13 @@ export function usePlanGraph(params: UsePlanGraphParams) {
   return {
     totalColumns: baseLayout.totalColumns,
     pinnedPath,
+    hoveredPath,
     handleTogglePin,
     handleNodeMouseEnter,
     handleNodeMouseLeave,
     handleNodeClick,
+    handleFocusCourse,
+    handleFitPlan,
     plannerActions,
     canvasNodes,
     canvasEdges,

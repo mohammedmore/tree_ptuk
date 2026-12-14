@@ -95,6 +95,24 @@ const CourseNodeComponent = ({
     }
   };
 
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return;
+    if (
+      event.key === "ArrowUp" ||
+      event.key === "ArrowDown" ||
+      event.key === "ArrowLeft" ||
+      event.key === "ArrowRight"
+    ) {
+      event.preventDefault();
+      actions?.onNavigateCourse(id, event.key);
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      handleDetails();
+    }
+  };
+
   const isDimmed = data.isDimmed || (opacity !== undefined && opacity < 0.8);
   const isLocked = !isCompleted && !isAvailable;
 
@@ -145,11 +163,19 @@ const CourseNodeComponent = ({
       role="button"
       tabIndex={0}
       data-course-id={id}
+      aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Enter Space"
       aria-label={`مساق ${label}، رمز ${id}، ${credits} ساعات معتمدة، الحالة: ${statusLabel}`}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          handleDetails();
+      onKeyDown={handleKeyDown}
+      onFocus={() => {
+        actions?.onFocusCourse(id);
+      }}
+      onBlur={(event) => {
+        if (
+          !event.currentTarget.contains(
+            event.relatedTarget as globalThis.Node | null,
+          )
+        ) {
+          actions?.onFocusCourse(null);
         }
       }}
       className={cn(
@@ -161,11 +187,12 @@ const CourseNodeComponent = ({
           "border-amber-500 ring-2 ring-amber-500/70 bg-amber-500/10",
         isPrerequisite && "ring-1 ring-blue-500/50",
         isDependent && "ring-1 ring-emerald-500/50",
-        isDimmed &&
-          "opacity-25 grayscale-[60%] transition-opacity duration-200",
+        isDimmed && "opacity-30 grayscale-[45%] transition-all duration-200",
         !isDimmed && "opacity-100",
         isHighlighted &&
           "ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg)]",
+        isFocused &&
+          "z-20 shadow-[0_0_22px_rgba(59,130,246,0.35)] scale-[1.025]",
         !isHighlighted &&
           !isInActiveCriticalPath &&
           !isPrerequisite &&
@@ -303,10 +330,7 @@ const CourseNodeComponent = ({
       {/* Hover/Focus Action Controls (always kept in keyboard Tab order) */}
       <div
         className={cn(
-          "absolute left-1.5 top-1.5 flex items-center gap-0.5 rounded-[var(--r-control)] bg-[var(--surface)]/95 border border-[var(--line)] p-0.5 transition-opacity",
-          isPinned || isSelected
-            ? "opacity-100"
-            : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100",
+          "absolute left-1.5 top-1.5 flex items-center gap-0.5 rounded-[var(--r-control)] bg-[var(--surface)]/95 border border-[var(--line)] p-0.5",
         )}
       >
         <button
@@ -314,8 +338,9 @@ const CourseNodeComponent = ({
           onClick={handlePin}
           title={isPinned ? "إلغاء تثبيت المسار" : "تثبيت مسار هذه المادة"}
           aria-label={isPinned ? "إلغاء تثبيت المسار" : "تثبيت مسار هذه المادة"}
+          aria-pressed={Boolean(isPinned)}
           className={cn(
-            "w-5 h-5 rounded flex items-center justify-center transition-colors cursor-pointer",
+            "w-6 h-6 rounded flex items-center justify-center transition-colors cursor-pointer",
             isPinned
               ? "text-[var(--accent)] bg-[var(--accent-soft)]"
               : "text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)]",
@@ -348,7 +373,7 @@ const CourseNodeComponent = ({
                   : "تحديد كمنجزة"
           }
           className={cn(
-            "w-5 h-5 rounded flex items-center justify-center transition-colors cursor-pointer",
+            "w-5 h-5 rounded flex items-center justify-center transition-opacity opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 cursor-pointer",
             isCompleted
               ? "bg-emerald-700 text-white dark:bg-emerald-500"
               : isPlanned

@@ -38,6 +38,8 @@ interface ListViewCourseCardProps {
   pinnedCourseId: string | null;
   setPinnedCourseId: React.Dispatch<React.SetStateAction<string | null>>;
   pinnedPath: CoursePath | null;
+  hoveredCourseId?: string | null;
+  setHoveredCourseId?: React.Dispatch<React.SetStateAction<string | null>>;
   hoveredPath?: CoursePath | null;
   selectedElectives: Record<string, string>;
   setSelectedElectives: React.Dispatch<
@@ -62,6 +64,8 @@ export const ListViewCourseCard: React.FC<ListViewCourseCardProps> = ({
   pinnedCourseId,
   setPinnedCourseId,
   pinnedPath,
+  hoveredCourseId,
+  setHoveredCourseId,
   hoveredPath,
   selectedElectives,
   setSelectedElectives,
@@ -94,10 +98,9 @@ export const ListViewCourseCard: React.FC<ListViewCourseCardProps> = ({
     });
 
   const isPinned = pinnedCourseId === course.id;
-  const isAncestor = pinnedPath?.ancestors.has(course.id) || false;
-  const isDescendant = pinnedPath?.descendants.has(course.id) || false;
   const isPinnedPathNode = pinnedPath?.allPathNodeIds.has(course.id) || false;
   const isHoveredPathNode = hoveredPath?.allPathNodeIds.has(course.id) || false;
+  const isHovered = hoveredCourseId === course.id;
 
   let statusBadgeColor =
     "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-700";
@@ -156,19 +159,21 @@ export const ListViewCourseCard: React.FC<ListViewCourseCardProps> = ({
     );
   }
 
-  if (pinnedCourseId && pinnedPath) {
-    if (isPinned) {
+  const activePath = pinnedCourseId ? pinnedPath : hoveredPath;
+  if (activePath) {
+    const isActivePathNode = activePath.allPathNodeIds.has(course.id);
+    if (isPinned || (!pinnedCourseId && isHovered)) {
       cardBorder =
         "border-amber-500 bg-amber-50/25 ring-2 ring-amber-500 z-[2]";
-    } else if (isAncestor) {
+    } else if (activePath.ancestors.has(course.id)) {
+      cardBorder = "border-blue-500 bg-blue-50/15 ring-1 ring-blue-400";
+    } else if (activePath.descendants.has(course.id)) {
       cardBorder =
         "border-emerald-500 bg-emerald-50/15 ring-1 ring-emerald-400";
-    } else if (isDescendant) {
-      cardBorder = "border-purple-500 bg-purple-50/15 ring-1 ring-purple-400";
-    } else if (isPinnedPathNode) {
+    } else if (isActivePathNode) {
       cardBorder = "border-amber-300 bg-amber-50/10 ring-1 ring-amber-200";
     } else {
-      cardOpacity = 0.45;
+      cardOpacity = 0.35;
     }
   }
 
@@ -179,6 +184,20 @@ export const ListViewCourseCard: React.FC<ListViewCourseCardProps> = ({
       data-course-id={course.id}
       role="button"
       tabIndex={0}
+      onMouseEnter={() => setHoveredCourseId?.(course.id)}
+      onMouseLeave={() =>
+        setHoveredCourseId?.((current) =>
+          current === course.id ? null : current,
+        )
+      }
+      onFocus={() => setHoveredCourseId?.(course.id)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setHoveredCourseId?.((current) =>
+            current === course.id ? null : current,
+          );
+        }
+      }}
       onClick={() => onOpenDetails(course.id)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -188,7 +207,7 @@ export const ListViewCourseCard: React.FC<ListViewCourseCardProps> = ({
       }}
       aria-label={`تفاصيل مساق ${course.name}`}
       className={cn(
-        "course-list-card cv-auto bg-[var(--surface)] text-[var(--text)] p-3 rounded-xl border transition-colors duration-150 flex flex-col gap-2 relative group cursor-pointer",
+        "course-list-card cv-auto bg-[var(--surface)] text-[var(--text)] p-3 rounded-xl border transition-all duration-200 flex flex-col gap-2 relative group cursor-pointer",
         cardBorder,
       )}
       style={{ opacity: cardOpacity }}
@@ -300,9 +319,13 @@ export const ListViewCourseCard: React.FC<ListViewCourseCardProps> = ({
               "min-h-8 min-w-8 sm:min-h-0 sm:min-w-0 p-1.5 sm:p-1 rounded border transition-colors cursor-pointer",
               isPinned
                 ? "bg-amber-600 text-white border-amber-700"
-                : isHoveredPathNode && !pinnedCourseId
-                  ? "bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800"
-                  : "bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line-control)] hover:text-[var(--text)]",
+                : pinnedCourseId
+                  ? isPinnedPathNode
+                    ? "bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800"
+                    : "bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line-control)] hover:text-[var(--text)]"
+                  : isHoveredPathNode
+                    ? "bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800"
+                    : "bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line-control)] hover:text-[var(--text)]",
             )}
             title="تثبيت المسار"
           >

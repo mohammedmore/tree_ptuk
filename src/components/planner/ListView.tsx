@@ -53,6 +53,8 @@ function ListView({
   pinnedCourseId,
   setPinnedCourseId,
   pinnedPath,
+  hoveredCourseId,
+  setHoveredCourseId,
   searchQuery,
   toggleCourseCompletion,
   onOpenDetails,
@@ -321,6 +323,8 @@ function ListView({
                         pinnedCourseId={pinnedCourseId}
                         setPinnedCourseId={setPinnedCourseId}
                         pinnedPath={pinnedPath}
+                        hoveredCourseId={hoveredCourseId}
+                        setHoveredCourseId={setHoveredCourseId}
                         hoveredPath={hoveredPath}
                         selectedElectives={selectedElectives}
                         setSelectedElectives={setSelectedElectives}
@@ -359,6 +363,8 @@ function ListView({
                         pinnedCourseId={pinnedCourseId}
                         setPinnedCourseId={setPinnedCourseId}
                         pinnedPath={pinnedPath}
+                        hoveredCourseId={hoveredCourseId}
+                        setHoveredCourseId={setHoveredCourseId}
                         hoveredPath={hoveredPath}
                         selectedElectives={selectedElectives}
                         setSelectedElectives={setSelectedElectives}
