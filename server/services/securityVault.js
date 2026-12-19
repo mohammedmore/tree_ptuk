@@ -133,8 +133,14 @@ export function timingSafeEqualStrings(a, b) {
   if (typeof a !== "string" || typeof b !== "string") {
     return false;
   }
-  const hashA = crypto.createHash("sha256").update(a).digest();
-  const hashB = crypto.createHash("sha256").update(b).digest();
+  const hashA = crypto
+    .createHmac("sha256", EPHEMERAL_PROCESS_SECRET)
+    .update(a)
+    .digest();
+  const hashB = crypto
+    .createHmac("sha256", EPHEMERAL_PROCESS_SECRET)
+    .update(b)
+    .digest();
   return crypto.timingSafeEqual(hashA, hashB);
 }
 

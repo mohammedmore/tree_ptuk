@@ -19,6 +19,7 @@ import {
   getCourseDriveLink,
   getCourseRatingSummary,
   getCourseReviews,
+  isValidSafeDriveUrl,
   setCourseDriveLink,
   type CourseReview,
 } from "../../services/courseCommunityService";
@@ -55,6 +56,15 @@ export const CoursePersonalNotes: React.FC<CoursePersonalNotesProps> = ({
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
 
   const isVerifiedStudent = Boolean(cachedStudent?.studentId);
+  const safeDriveUrl = (() => {
+    if (!driveUrl || !isValidSafeDriveUrl(driveUrl)) return null;
+    try {
+      const parsed = new URL(driveUrl);
+      return parsed.protocol === "https:" ? parsed.href : null;
+    } catch {
+      return null;
+    }
+  })();
 
   useEffect(() => {
     const link = getCourseDriveLink(courseId);
@@ -190,9 +200,9 @@ export const CoursePersonalNotes: React.FC<CoursePersonalNotesProps> = ({
               </button>
             </div>
           </form>
-        ) : driveUrl ? (
+        ) : safeDriveUrl ? (
           <a
-            href={driveUrl}
+            href={safeDriveUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center justify-between w-full p-2 bg-[var(--surface)] hover:bg-[var(--line-control)]/30 border border-[var(--line-control)] rounded-[var(--r-control)] text-[12px] text-[var(--text)] font-medium transition-colors no-underline group"

@@ -13,6 +13,7 @@ import { syncLimiter } from "../middleware/rateLimiters.js";
 import { authenticateStudentSession } from "../middleware/security.js";
 import { timingSafeEqualStrings } from "../services/securityVault.js";
 import { validateBody, syncPtukSchema } from "../validators.js";
+import { extractBearerToken } from "../utils/extractBearerToken.js";
 
 const router = express.Router();
 
@@ -32,14 +33,6 @@ router.get("/status", (req, res) => {
     return res.status(500).json({ error: "فشل في استعلام حالة المزامنة." });
   }
 });
-
-function extractBearerToken(headerValue) {
-  if (typeof headerValue !== "string") return null;
-  const match = headerValue.match(/^Bearer\s+(.+)$/i);
-  if (!match) return null;
-  const token = match[1].trim();
-  return token || null;
-}
 
 function verifySyncAuth(req, res, next) {
   if (req.studentSession && req.studentSession.role === "admin") {

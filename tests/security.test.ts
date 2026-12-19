@@ -8,6 +8,7 @@ import {
   sanitizeSafeHttpUrl,
   normalizeSharedScheduleSnapshot,
 } from "../src/core/sharedSchedules.js";
+import { extractBearerToken } from "../server/utils/extractBearerToken.js";
 
 const tempDir = mkdtempSync(join(os.tmpdir(), "ptuk-security-test-"));
 const tempSqlitePath = join(tempDir, "planner.sqlite");
@@ -131,6 +132,14 @@ test("securityVault timingSafeEqualStrings prevents timing attacks", () => {
   );
   assert.equal(timingSafeEqualStrings("abc", undefined as any), false);
   assert.equal(timingSafeEqualStrings(null as any, "abc"), false);
+});
+
+test("extractBearerToken accepts case-insensitive schemes and rejects malformed headers", () => {
+  assert.equal(extractBearerToken("Bearer token-value"), "token-value");
+  assert.equal(extractBearerToken("bEaReR\t token-value  "), "token-value");
+  assert.equal(extractBearerToken("BearerX token-value"), null);
+  assert.equal(extractBearerToken("Bearer   "), null);
+  assert.equal(extractBearerToken(null as any), null);
 });
 
 test("securityVault signSessionToken and verifySessionToken HMAC-SHA256 lifecycle", () => {

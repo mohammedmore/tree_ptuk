@@ -13,6 +13,7 @@ import {
   verifySessionToken,
 } from "../services/securityVault.js";
 import { isSafeOutboundUrl } from "../utils/ssrfGuard.js";
+import { extractBearerToken } from "../utils/extractBearerToken.js";
 
 /**
  * Prevents HTTP Parameter Pollution:
@@ -57,17 +58,6 @@ export function sanitizeBody(req, res, next) {
     }
   }
   next();
-}
-
-/**
- * Extracts a bearer token strictly from an Authorization header value.
- */
-function extractBearerToken(headerValue) {
-  if (typeof headerValue !== "string") return null;
-  const match = headerValue.match(/^Bearer\s+(.+)$/i);
-  if (!match) return null;
-  const token = match[1].trim();
-  return token || null;
 }
 
 function getMimeEssence(contentType) {

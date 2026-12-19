@@ -252,8 +252,9 @@ export async function executeRegistrationBatch({
       } catch (err) {
         edugateCircuitBreaker.recordFailure(err);
         console.error(
-          `❌ Live Edugate registration failed (${maskStudentId(studentId)}):`,
-          err.message || err,
+          "❌ Live Edugate registration failed",
+          maskStudentId(studentId),
+          err?.name || "RegistrationError",
         );
         throw err;
       }

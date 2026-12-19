@@ -223,7 +223,8 @@ router.post(
       return res.json(result);
     } catch (err) {
       console.error(
-        `Prewarm session error (${maskStudentId(cleanId)}):`,
+        "Prewarm session error",
+        maskStudentId(cleanId),
         err?.name || "PrewarmError",
       );
       const status =
@@ -275,7 +276,8 @@ router.post(
       });
     } catch (err) {
       console.error(
-        `Portal status check error (${maskStudentId(cleanId)}):`,
+        "Portal status check error",
+        maskStudentId(cleanId),
         err?.name || "PortalStatusError",
       );
       return res.status(500).json({
@@ -384,7 +386,8 @@ router.post(
         releaseIdempotencyLock(scopedKey);
       }
       console.error(
-        `Registration batch execution error (${maskStudentId(cleanId)}):`,
+        "Registration batch execution error",
+        maskStudentId(cleanId),
         err?.name || "ExecutionError",
       );
       const status =
@@ -445,7 +448,8 @@ router.post(
       });
     } catch (err) {
       console.error(
-        `Test registration request error (${maskStudentId(cleanId)}):`,
+        "Test registration request error",
+        maskStudentId(cleanId),
         err?.name || "TestRequestError",
       );
       const status =
@@ -599,7 +603,8 @@ router.post(
       });
     } catch (err) {
       console.error(
-        `Seat sniper check error (${maskStudentId(studentId)}):`,
+        "Seat sniper check error",
+        maskStudentId(studentId),
         err?.name || "SnipeCheckError",
       );
       const status =

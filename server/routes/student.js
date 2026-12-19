@@ -19,16 +19,9 @@ import {
   studentLoginSchema,
   studentParamSchema,
 } from "../validators.js";
+import { extractBearerToken } from "../utils/extractBearerToken.js";
 
 const router = express.Router();
-
-function extractBearerToken(headerValue) {
-  if (typeof headerValue !== "string") return null;
-  const match = headerValue.match(/^Bearer\s+(.+)$/i);
-  if (!match) return null;
-  const token = match[1].trim();
-  return token || null;
-}
 
 /**
  * POST /api/student/sync
@@ -131,7 +124,8 @@ router.post(
       }
 
       console.error(
-        `Student sync error (${maskStudentId(rawStudentId)}):`,
+        "Student sync error",
+        maskStudentId(rawStudentId),
         err?.name || "SyncError",
       );
       const isForbidden =
@@ -251,7 +245,8 @@ router.get(
       return res.json({ success: true, data: clientSafeRecord });
     } catch (err) {
       console.error(
-        `Get student record error (${maskStudentId(req.params?.studentId)}):`,
+        "Get student record error",
+        maskStudentId(req.params?.studentId),
         err?.name || "ReadStudentError",
       );
       return res.status(500).json({ error: "فشل في قراءة بيانات الطالب." });
