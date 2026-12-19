@@ -230,7 +230,7 @@ export const RegistrationPage: React.FC<RegistrationPageProps> = ({
         hourlyRate: tuitionConfig.hourlyRate,
         selectedSemester,
         hasAcademicWarning,
-        gpa: cachedProfile?.gpa,
+        gpa: cachedProfile?.gpa ?? undefined,
       }),
     [
       currentPlan,

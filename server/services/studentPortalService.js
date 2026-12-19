@@ -476,11 +476,6 @@ const EDUGATE_LOGIN_URLS = [
   "https://edugate.ptuk.edu.ps/faces/ui/login.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/guest/login.xhtml",
 ];
-const EDUGATE_STUDENT_URLS = [
-  "https://edugate.ptuk.edu.ps/faces/ui/pages/student/index.xhtml",
-  "https://edugate.ptuk.edu.ps/faces/ui/pages/stu/index.xhtml",
-  "https://edugate.ptuk.edu.ps/student",
-];
 const EDUGATE_TRANSCRIPT_URLS = [
   "https://edugate.ptuk.edu.ps/student/transcript",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/transcript/index.xhtml",
@@ -1127,8 +1122,6 @@ export async function authenticateAndSyncStudent(
   if (!normId) {
     throw new Error("يرجى إدخال الرقم الجامعي للطالب.");
   }
-
-  const cohortYear = extractStudentCohortYear(normId);
 
   // Demo plans are available only when explicitly requested.
   if (options.demoMode || normId === "demo" || normId.startsWith("demo_")) {
@@ -1903,8 +1896,6 @@ export async function authenticateAndSyncStudent(
       const semCourses = [];
       for (const row of semTable.rows) {
         const { code, name, credits, grade, statusText } = row;
-        const rowStr = `${statusText} ${grade !== null ? grade : ""}`;
-
         const isExplicitPass =
           /(ناجح|محتسب|معادل|معفى|معفاة|اجتياز|pass|exempt|cr)/i.test(
             statusText,
@@ -2659,7 +2650,7 @@ export async function authenticateAndSyncStudent(
             if (matchedCat && !scrapedCategoryRequirements[matchedCat]) {
               const m =
                 headerText.match(
-                  /(?:ساعات|ساعة|المعتمدة|المطلوبة|س\.م|عدد\s*الساعات)\s*[:：\(\[\s]*(\d{1,3})/i,
+                  /(?:ساعات|ساعة|المعتمدة|المطلوبة|س\.م|عدد\s*الساعات)\s*(?:[:：]|\(|\[|\s)*(\d{1,3})/i,
                 ) ||
                 headerText.match(/\((\d{1,3})\s*(?:ساعة|ساعات|س\.م)?\)/) ||
                 headerText.match(/\b(\d{1,3})\s*(?:ساعة|ساعات|س\.م)\b/);

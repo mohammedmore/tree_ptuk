@@ -251,7 +251,7 @@ test("parseExemptionExamRows ignores course names without an explicit exempted-c
 
 test("DOM-TRANSCRIPT-1: TranscriptParser overwrites prior failing grade (including 0) with -1 on ungraded passing retake while preserving prior passing grades", async () => {
   const { TranscriptParser } =
-    await import("../server/services/studentPortalService.js");
+    await import("../server/services/portal/TranscriptParser.js");
   const parser = new TranscriptParser();
 
   // 1. Failed numeric grade (35) followed by ungraded passing retake -> -1 and gpa 0

@@ -255,7 +255,7 @@ export function App() {
                   completedCourses={academic.completedCourses}
                   plannedCourses={academic.plannedCourses}
                   courseGrades={academic.courseGrades}
-                  currentGpa={currentStudent?.gpa}
+                  currentGpa={currentStudent?.gpa ?? undefined}
                   currentPlanningSemester={academic.currentPlanningSemester}
                   categoryRequirements={academic.categoryRequirements}
                   onNavigate={navigateTo}
