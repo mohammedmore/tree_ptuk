@@ -8,7 +8,8 @@ import {
 } from "../src/utils";
 
 test("cn merges class names and tailwind conflict overrides", () => {
-  const result = cn("p-4", "text-sm", false && "hidden", "p-2");
+  const showHidden = false;
+  const result = cn("p-4", "text-sm", showHidden && "hidden", "p-2");
   assert.equal(result, "text-sm p-2");
 });
 

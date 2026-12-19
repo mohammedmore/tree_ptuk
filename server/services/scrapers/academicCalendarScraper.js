@@ -2,7 +2,7 @@ import axios from "axios";
 import * as cheerio from "cheerio";
 import https from "node:https";
 
-const httpsAgent = new https.Agent({ rejectUnauthorized: false });
+const httpsAgent = new https.Agent({ keepAlive: true });
 const CALENDAR_URL = "https://ptuk.edu.ps/ar/academic-calendar.php";
 
 /**
@@ -607,7 +607,7 @@ export async function scrapeAcademicCalendar() {
       console.warn(
         "⚠️ لم يتم العثور على جداول في موقع خضوري، استخدام التقويم الأكاديمي المعتمد المخزن.",
       );
-      return AUTHENTIC_FALLBACK_CALENDAR;
+      return structuredClone(AUTHENTIC_FALLBACK_CALENDAR);
     }
 
     const semesters = [];
@@ -734,7 +734,7 @@ export async function scrapeAcademicCalendar() {
     });
 
     if (semesters.length === 0) {
-      return AUTHENTIC_FALLBACK_CALENDAR;
+      return structuredClone(AUTHENTIC_FALLBACK_CALENDAR);
     }
 
     // Reorder: Semester 1, Semester 2, Summer
@@ -752,6 +752,6 @@ export async function scrapeAcademicCalendar() {
       "⚠️ تعذر جلب التقويم حياً من موقع الجامعة، استخدام التقويم المعتمد المخزن:",
       error.message,
     );
-    return AUTHENTIC_FALLBACK_CALENDAR;
+    return structuredClone(AUTHENTIC_FALLBACK_CALENDAR);
   }
 }

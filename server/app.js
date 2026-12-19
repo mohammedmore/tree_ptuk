@@ -2,6 +2,9 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import dotenv from "dotenv";
+import { existsSync } from "node:fs";
+import { dirname, extname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import coursesRouter from "./routes/courses.js";
 import majorsRouter from "./routes/majors.js";
 import studentRouter from "./routes/student.js";
@@ -9,10 +12,14 @@ import syncRouter from "./routes/sync.js";
 import registrationRouter from "./routes/registration.js";
 import calendarRouter from "./routes/calendar.js";
 import { startScheduler } from "./services/scheduler.js";
-import { getSyncStatus } from "./db.js";
+import * as db from "./db.js";
 import { getSqliteDb, getSqliteMetrics } from "./sqliteDb.js";
 import { edugateCircuitBreaker } from "./utils/circuitBreaker.js";
-import { openApiSpec } from "./openapi.js";
+import { openApiSpec, renderOpenApiHtml } from "./openapi.js";
+import {
+  getMetricsSummary,
+  toPrometheusFormat,
+} from "./services/observability.js";
 import {
   sanitizeQuery,
   sanitizeBody,
@@ -20,6 +27,8 @@ import {
   additionalSecurityHeaders,
   verifyCsrfOrigin,
   extractClientIdentity,
+  authenticateStudentSession,
+  requireAdminAuth,
 } from "./middleware/security.js";
 import {
   globalLimiter,
@@ -65,7 +74,10 @@ app.use(
         baseUri: ["'self'"],
         formAction: ["'self'"],
         upgradeInsecureRequests:
-          process.env.NODE_ENV === "production" ? [] : null,
+          process.env.NODE_ENV === "production" &&
+          process.env.FORCE_HTTPS === "true"
+            ? []
+            : null,
       },
     },
     crossOriginEmbedderPolicy: false,
@@ -147,6 +159,7 @@ app.use(
       "X-API-Key",
       "X-Idempotency-Key",
       "X-Auth-Token",
+      "X-Requested-With",
     ],
     credentials: true,
   }),
@@ -160,7 +173,6 @@ app.use(responseCompression);
 
 // ─── Body Parsing (strictly capped to 1 MB to prevent memory overflow DoS) ─
 app.use(express.json({ limit: "1mb" }));
-app.use(express.urlencoded({ extended: false, limit: "1mb" }));
 
 // ─── Request Sanitization & Identity Extraction Middleware ───────────────
 app.use(sanitizeQuery);
@@ -175,6 +187,12 @@ app.use(globalLimiter);
 app.use(verifyCsrfOrigin(allowedOrigins));
 
 export { authLimiter, syncLimiter, registrationLimiter, globalLimiter };
+
+// ─── Prometheus Metrics Endpoint ──────────────────────────────────────────
+app.get("/metrics", (req, res) => {
+  res.setHeader("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
+  return res.send(toPrometheusFormat());
+});
 
 // ─── Health & Metrics Endpoint ──────────────────────────────────────────
 app.get("/api/health", (req, res) => {
@@ -208,14 +226,66 @@ app.get("/api/health", (req, res) => {
   if (!isProduction) {
     response.uptimeSeconds = Math.round(process.uptime());
     response.memory = process.memoryUsage();
-    response.sync = getSyncStatus();
+    response.sync = db.getSyncStatus();
   }
 
   return res.json(response);
 });
 
+// ─── Kubernetes/Container Liveness Probe ──────────────────────────────────
+app.get("/api/health/live", (req, res) => {
+  return res.status(200).json({
+    status: "ok",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// ─── Readiness Probe ──────────────────────────────────────────────────────
+app.get("/api/health/ready", (req, res) => {
+  let sqliteHealthy = false;
+  try {
+    const sqlite = getSqliteDb();
+    sqlite.prepare("SELECT 1").get();
+    sqliteHealthy = true;
+  } catch {}
+
+  const circuitStatus = edugateCircuitBreaker.getStatus();
+  const isReady = sqliteHealthy && circuitStatus.state !== "OPEN";
+
+  return res.status(isReady ? 200 : 503).json({
+    status: isReady ? "ready" : "not_ready",
+    timestamp: new Date().toISOString(),
+    sqliteHealthy,
+    circuitState: circuitStatus.state,
+  });
+});
+
+// ─── Live Observability Telemetry API (Admin Only) ────────────────────────
+app.get(
+  "/api/observability/stats",
+  authenticateStudentSession,
+  requireAdminAuth,
+  (req, res) => {
+    return res.json(getMetricsSummary());
+  },
+);
+
 // ─── OpenAPI Documentation ────────────────────────────────────────────────
 app.get("/api/docs", (req, res) => {
+  const accept = req.headers.accept || "";
+  if (accept.includes("text/html") && !req.query.json) {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    return res.send(renderOpenApiHtml(openApiSpec));
+  }
+  return res.json(openApiSpec);
+});
+
+app.get("/api/docs/ui", (req, res) => {
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  return res.send(renderOpenApiHtml(openApiSpec));
+});
+
+app.get("/api/docs/json", (req, res) => {
   return res.json(openApiSpec);
 });
 
@@ -238,9 +308,35 @@ app.post("/api/sync-ptuk", (req, res, next) => {
   return syncRouter(req, res, next);
 });
 
+// ─── API 404 Handler (always JSON, never SPA HTML) ────────────────────────
+app.use("/api", (req, res) => {
+  return res.status(404).json({
+    error: "نقطة النهاية المطلوبة غير موجودة.",
+  });
+});
+
+// ─── Conditional Production Static Serving & SPA Fallback ─────────────────
+const __appDir = dirname(fileURLToPath(import.meta.url));
+const distDir = join(__appDir, "..", "dist");
+const distIndexPath = join(distDir, "index.html");
+
+if (existsSync(distIndexPath)) {
+  app.use(express.static(distDir, { index: "index.html" }));
+  app.get("*", (req, res, next) => {
+    if (
+      req.path.startsWith("/api") ||
+      req.path === "/metrics" ||
+      extname(req.path) !== ""
+    ) {
+      return next();
+    }
+    return res.sendFile(distIndexPath);
+  });
+}
+
 // ─── Centralized Error Handler ────────────────────────────────────────────
 // Never leak internal error details or stack traces in production
-app.use((err, req, res, next) => {
+app.use((err, req, res, _next) => {
   console.error("❌ Unhandled server error:", err.message || err);
   const isProduction = process.env.NODE_ENV === "production";
   const status = err.status || 500;
@@ -281,13 +377,17 @@ export function validateProductionSecurityEnvironment({
   return errors.length === 0;
 }
 
-export function startServer(port = process.env.PORT || 3001) {
+export async function startServer(port = process.env.PORT || 3001) {
   const isSecure = validateProductionSecurityEnvironment();
   if (process.env.NODE_ENV === "production" && !isSecure) {
     console.error(
       "🛑 Server start aborted due to production security violations.",
     );
     process.exit(1);
+  }
+
+  if (typeof db.initDatabaseStore === "function") {
+    await db.initDatabaseStore();
   }
 
   const server = app.listen(port, () => {

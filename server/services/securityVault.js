@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { promisify } from "node:util";
 import {
   sqliteRevokeToken,
   sqliteGetRevokedTokens,
@@ -8,14 +9,19 @@ import {
   sqlitePruneExpiredSecurityState,
 } from "../sqliteDb.js";
 
+const scryptAsync = promisify(crypto.scrypt);
+
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12; // 96 bits for GCM
 const TAG_LENGTH = 16;
 const HKDF_SALT = Buffer.from("ptuk-secure-planner-salt-v1", "utf8");
-const HKDF_INFO = Buffer.from("ptuk-vault-encryption-key", "utf8");
+const LEGACY_HKDF_INFO = Buffer.from("ptuk-vault-encryption-key", "utf8");
+const SESSION_HKDF_INFO = Buffer.from("ptuk-session-signing-key-v1", "utf8");
 
 // Ephemeral fallback key generated once at process start if no secret is configured
 const EPHEMERAL_PROCESS_SECRET = crypto.randomBytes(32).toString("hex");
+let warnedMissingVaultSecret = false;
+let warnedMissingSessionSecret = false;
 
 /**
  * Redacts student IDs for privacy compliance in logs and telemetry (e.g. 202110123 -> 20211****).
@@ -29,25 +35,91 @@ export function maskStudentId(id) {
   return str.slice(0, 5) + "*".repeat(Math.max(1, str.length - 5));
 }
 
-/**
- * Derives a cryptographically strong 32-byte key using HKDF (SHA-256).
- */
-function getEncryptionKey(version = "v1") {
-  const rawSecret =
-    process.env.SESSION_SECRET ||
-    process.env.SYNC_API_KEY ||
-    (process.env.NODE_ENV === "production"
-      ? EPHEMERAL_PROCESS_SECRET
-      : "ptuk-planner-vault-secure-key-2026");
+function normalizeKeyVersion(version = "v2") {
+  const cleaned = String(version || "v2")
+    .trim()
+    .replace(/:+$/, "")
+    .toLowerCase();
+  return cleaned || "v2";
+}
 
-  if (!process.env.SESSION_SECRET && process.env.NODE_ENV === "production") {
+function getVaultSecret(normVersion) {
+  const versionedSecret =
+    normVersion === "v1"
+      ? process.env.VAULT_KEY_V1
+      : normVersion === "v2"
+        ? process.env.VAULT_KEY_V2
+        : process.env[`VAULT_KEY_${normVersion.toUpperCase()}`];
+
+  const rawSecret =
+    versionedSecret ||
+    process.env.VAULT_KEY ||
+    process.env.VAULT_ENCRYPTION_KEY ||
+    process.env.SESSION_SECRET ||
+    EPHEMERAL_PROCESS_SECRET;
+
+  if (
+    !versionedSecret &&
+    !process.env.VAULT_KEY &&
+    !process.env.VAULT_ENCRYPTION_KEY &&
+    !process.env.SESSION_SECRET &&
+    process.env.NODE_ENV === "production" &&
+    !warnedMissingVaultSecret
+  ) {
+    warnedMissingVaultSecret = true;
     console.warn(
-      "⚠️ [SECURITY WARNING] SESSION_SECRET is not set in production. Using ephemeral in-memory secret.",
+      "⚠️ [SECURITY WARNING] VAULT_KEY/SESSION_SECRET is not set in production. Using ephemeral in-memory secret.",
     );
   }
 
-  // Derive 32 bytes using HKDF-SHA256
-  return crypto.hkdfSync("sha256", rawSecret, HKDF_SALT, HKDF_INFO, 32);
+  return rawSecret;
+}
+
+/**
+ * Derives a cryptographically strong, version-scoped 32-byte AES key using HKDF (SHA-256).
+ * @param {string} [version="v2"]
+ * @returns {Buffer}
+ */
+export function getEncryptionKey(version = "v2") {
+  const normVersion = normalizeKeyVersion(version);
+  const rawSecret = getVaultSecret(normVersion);
+  const info = Buffer.from(`ptuk-vault-encryption-key:${normVersion}`, "utf8");
+  return Buffer.from(crypto.hkdfSync("sha256", rawSecret, HKDF_SALT, info, 32));
+}
+
+function getLegacyEncryptionKey() {
+  const rawSecret = getVaultSecret("v1");
+  return Buffer.from(
+    crypto.hkdfSync("sha256", rawSecret, HKDF_SALT, LEGACY_HKDF_INFO, 32),
+  );
+}
+
+/**
+ * Derives an isolated 32-byte HMAC signing key for student/admin session JWTs.
+ * Strictly separated from vault encryption keys and SYNC_API_KEY.
+ * @returns {Buffer}
+ */
+function getSessionSigningKey() {
+  const rawSecret =
+    process.env.STUDENT_AUTH_SECRET ||
+    process.env.SESSION_SECRET ||
+    EPHEMERAL_PROCESS_SECRET;
+
+  if (
+    !process.env.STUDENT_AUTH_SECRET &&
+    !process.env.SESSION_SECRET &&
+    process.env.NODE_ENV === "production" &&
+    !warnedMissingSessionSecret
+  ) {
+    warnedMissingSessionSecret = true;
+    console.warn(
+      "⚠️ [SECURITY WARNING] STUDENT_AUTH_SECRET/SESSION_SECRET is not set in production. Using ephemeral session signing secret.",
+    );
+  }
+
+  return Buffer.from(
+    crypto.hkdfSync("sha256", rawSecret, HKDF_SALT, SESSION_HKDF_INFO, 32),
+  );
 }
 
 /**
@@ -67,26 +139,26 @@ export function timingSafeEqualStrings(a, b) {
 }
 
 /**
- * Hashes a student password securely with a salt for local fast authentication caching.
- * Uses crypto.scryptSync with 32 bytes derived key.
+ * Hashes a student password securely with a random 16-byte salt for local fast authentication caching.
+ * Uses async crypto.scrypt with 32 bytes derived key so the event loop is never blocked.
  * Format: "salt:hash"
  * @param {string} password
- * @returns {string}
+ * @returns {Promise<string>}
  */
-export function hashStudentPassword(password) {
+export async function hashStudentPassword(password) {
   if (typeof password !== "string" || !password) return "";
   const salt = crypto.randomBytes(16).toString("hex");
-  const hash = crypto.scryptSync(password, salt, 32).toString("hex");
-  return `${salt}:${hash}`;
+  const derived = await scryptAsync(password, salt, 32);
+  return `${salt}:${Buffer.from(derived).toString("hex")}`;
 }
 
 /**
- * Verifies a student password against a stored hashed password.
+ * Verifies a student password against a stored hashed password asynchronously.
  * @param {string} password
  * @param {string} storedHash
- * @returns {boolean}
+ * @returns {Promise<boolean>}
  */
-export function verifyStudentPassword(password, storedHash) {
+export async function verifyStudentPassword(password, storedHash) {
   if (
     typeof password !== "string" ||
     !password ||
@@ -98,8 +170,10 @@ export function verifyStudentPassword(password, storedHash) {
   const parts = storedHash.split(":");
   if (parts.length !== 2) return false;
   const [salt, expectedHash] = parts;
+  if (!salt || !expectedHash) return false;
   try {
-    const computedHash = crypto.scryptSync(password, salt, 32).toString("hex");
+    const derived = await scryptAsync(password, salt, 32);
+    const computedHash = Buffer.from(derived).toString("hex");
     return timingSafeEqualStrings(computedHash, expectedHash);
   } catch {
     return false;
@@ -108,14 +182,20 @@ export function verifyStudentPassword(password, storedHash) {
 
 /**
  * Encrypts sensitive payload using AES-256-GCM.
+ * Returns 3 colon-separated hex segments (iv:tag:ciphertext).
  * @param {string|object} data
+ * @param {string} [version="v2"]
  * @returns {string} Hex encoded payload (iv:tag:ciphertext)
  */
-export function encryptPayload(data) {
+export function encryptPayload(data, version = "v2") {
   if (data === undefined || data === null || data === "") return "";
   const text = typeof data === "object" ? JSON.stringify(data) : String(data);
   const iv = crypto.randomBytes(IV_LENGTH);
-  const cipher = crypto.createCipheriv(ALGORITHM, getEncryptionKey(), iv);
+  const cipher = crypto.createCipheriv(
+    ALGORITHM,
+    getEncryptionKey(version),
+    iv,
+  );
 
   let encrypted = cipher.update(text, "utf8", "hex");
   encrypted += cipher.final("hex");
@@ -124,44 +204,57 @@ export function encryptPayload(data) {
   return `${iv.toString("hex")}:${authTag.toString("hex")}:${encrypted}`;
 }
 
+function tryDecryptWithKey(key, iv, authTag, encryptedHex) {
+  const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
+  decipher.setAuthTag(authTag);
+  let decrypted = decipher.update(encryptedHex, "hex", "utf8");
+  decrypted += decipher.final("utf8");
+  return decrypted;
+}
+
 /**
  * Decrypts AES-256-GCM payload.
+ * Supports explicit "v1:"/"v2:" prefixes as well as unprefixed 3-part payloads across v2, v1, and legacy keys.
  * @param {string} encryptedString
  * @returns {string|null} Decrypted plaintext or null if compromised/invalid
  */
 export function decryptPayload(encryptedString) {
   if (!encryptedString || typeof encryptedString !== "string") return null;
   let raw = encryptedString;
-  let version = "v1";
+  let explicitVersion = null;
   if (raw.startsWith("v1:") || raw.startsWith("v2:")) {
     const colonIdx = raw.indexOf(":");
-    version = raw.slice(0, colonIdx);
+    explicitVersion = raw.slice(0, colonIdx);
     raw = raw.slice(colonIdx + 1);
   }
   const parts = raw.split(":");
   if (parts.length !== 3) return null;
 
-  try {
-    const [ivHex, tagHex, encryptedHex] = parts;
-    const iv = Buffer.from(ivHex, "hex");
-    const authTag = Buffer.from(tagHex, "hex");
-    if (iv.length !== IV_LENGTH || authTag.length !== TAG_LENGTH) {
-      return null;
-    }
-
-    const decipher = crypto.createDecipheriv(
-      ALGORITHM,
-      getEncryptionKey(version),
-      iv,
-    );
-    decipher.setAuthTag(authTag);
-
-    let decrypted = decipher.update(encryptedHex, "hex", "utf8");
-    decrypted += decipher.final("utf8");
-    return decrypted;
-  } catch {
+  const [ivHex, tagHex, encryptedHex] = parts;
+  const iv = Buffer.from(ivHex, "hex");
+  const authTag = Buffer.from(tagHex, "hex");
+  if (iv.length !== IV_LENGTH || authTag.length !== TAG_LENGTH) {
     return null;
   }
+
+  const candidateKeys = explicitVersion
+    ? explicitVersion === "v1"
+      ? [getEncryptionKey("v1"), getLegacyEncryptionKey()]
+      : [getEncryptionKey(explicitVersion)]
+    : [
+        getEncryptionKey("v2"),
+        getEncryptionKey("v1"),
+        getLegacyEncryptionKey(),
+      ];
+
+  for (const key of candidateKeys) {
+    try {
+      return tryDecryptWithKey(key, iv, authTag, encryptedHex);
+    } catch {
+      // Try next candidate version/key
+    }
+  }
+  return null;
 }
 
 /**
@@ -206,7 +299,7 @@ export function hydrateSecurityStateFromDb() {
         lockedUntil: row.locked_until,
       });
     }
-  } catch (err) {
+  } catch (_err) {
     // Graceful fallback during early migration/test setup
   }
 }
@@ -322,7 +415,7 @@ export function recordFailedLogin(studentId) {
   if (state.attempts >= MAX_FAILED_ATTEMPTS) {
     state.lockedUntil = now + LOCKOUT_DURATION_MS;
     console.warn(
-      `🚨 [SECURITY LOCKOUT] Account (${normId}) locked for 15 minutes after ${state.attempts} failed login attempts.`,
+      `🚨 [SECURITY LOCKOUT] Account (${maskStudentId(normId)}) locked for 15 minutes after ${state.attempts} failed login attempts.`,
     );
   }
 
@@ -387,7 +480,7 @@ export function signSessionToken(payload, expiresInSeconds = 7 * 24 * 3600) {
   const encodedPayload = base64url(JSON.stringify(fullPayload));
   const message = `${encodedHeader}.${encodedPayload}`;
 
-  const hmac = crypto.createHmac("sha256", getEncryptionKey());
+  const hmac = crypto.createHmac("sha256", getSessionSigningKey());
   hmac.update(message);
   const signature = base64url(hmac.digest());
 
@@ -412,7 +505,7 @@ export function verifySessionToken(token) {
   const [encodedHeader, encodedPayload, signature] = parts;
   const message = `${encodedHeader}.${encodedPayload}`;
 
-  const hmac = crypto.createHmac("sha256", getEncryptionKey());
+  const hmac = crypto.createHmac("sha256", getSessionSigningKey());
   hmac.update(message);
   const expectedSignature = base64url(hmac.digest());
 

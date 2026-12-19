@@ -33,11 +33,11 @@ export function formatUserError(rawError: unknown): FormattedError {
     lower.includes("اسم المستخدم") ||
     lower.includes("غير صالحة") ||
     lower.includes("غير صحيحة") ||
-    lower.includes("auth") ||
+    /\bauth\b/.test(lower) ||
     lower.includes("password") ||
     lower.includes("جلسة") ||
-    lower.includes("401") ||
-    lower.includes("403") ||
+    /\b401\b/.test(lower) ||
+    /\b403\b/.test(lower) ||
     lower.includes("غير مصرح") ||
     lower.includes("unauthorized")
   ) {
@@ -54,7 +54,7 @@ export function formatUserError(rawError: unknown): FormattedError {
   // 2. Rate Limiting / Throttle Errors
   if (
     lower.includes("محاولات كثيرة") ||
-    lower.includes("429") ||
+    /\b429\b/.test(lower) ||
     lower.includes("rate limit") ||
     lower.includes("too many")
   ) {
@@ -98,10 +98,7 @@ export function formatUserError(rawError: unknown): FormattedError {
     lower.includes("backend_offline") ||
     lower.includes("خادم المزامنة") ||
     lower.includes("port 3001") ||
-    lower.includes("502") ||
-    lower.includes("503") ||
-    lower.includes("504") ||
-    lower.includes("500")
+    /\b50[0234]\b/.test(lower)
   ) {
     return {
       type: "network",

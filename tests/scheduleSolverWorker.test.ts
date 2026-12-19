@@ -23,7 +23,7 @@ test("generateSchedulesAsync resolves without errors (fallback to main thread in
   const schedules = await generateSchedulesAsync(mockCourses as any, {});
   assert.equal(Array.isArray(schedules), true);
   assert.equal(schedules.length, 1);
-  assert.equal(schedules[0][0].section.sec, "1");
+  assert.equal(schedules[0]?.[0]?.section.sec, "1");
 });
 
 test("explainConflictsAsync resolves conflict analysis", async () => {

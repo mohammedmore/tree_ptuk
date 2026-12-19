@@ -1,7 +1,7 @@
 /**
- * Course Community Service
- * Manages verified course reviews (logged-in students with University ID only)
- * and Google Drive study materials/summaries per course.
+ * Personal Course Notes & Study Links Service (Local Device Storage)
+ * Re-scoped from community sharing to personal local notes/links ("ملاحظاتي وروابطي الشخصية")
+ * stored exclusively in the student's browser localStorage without backend broadcast.
  */
 
 export interface CourseReview {
@@ -15,10 +15,13 @@ export interface CourseReview {
   createdAt: string;
 }
 
+export const COURSE_NOTES_SCOPE_TITLE = "ملاحظاتي وروابطي الشخصية";
+export const COURSE_NOTES_SCOPE_DESCRIPTION =
+  "تُحفظ هذه الملاحظات وروابط الدراسة محلياً على جهازك للاستخدام الشخصي ولا تُنشر للطلبة الآخرين.";
+
 const STORAGE_DRIVE_LINKS_KEY = "ptuk_course_drive_links_v1";
 const STORAGE_REVIEWS_KEY = "ptuk_course_reviews_v1";
 
-// Curated Drive Links repository (community-verified links only)
 const DEFAULT_DRIVE_LINKS: Record<string, string> = {};
 
 /**
@@ -52,7 +55,7 @@ export function isValidSafeDriveUrl(url: string): boolean {
 }
 
 /**
- * Read all stored drive links with safe fallback and protocol sanitization
+ * Read all stored personal drive links with safe fallback and protocol sanitization
  */
 export function getAllCourseDriveLinks(): Record<string, string> {
   if (typeof window === "undefined" || !window.localStorage) {
@@ -65,7 +68,6 @@ export function getAllCourseDriveLinks(): Record<string, string> {
     if (typeof parsed !== "object" || parsed === null)
       return { ...DEFAULT_DRIVE_LINKS };
 
-    // Sanitize any stored links against XSS vectors and purge legacy placeholder links
     const safeLinks: Record<string, string> = { ...DEFAULT_DRIVE_LINKS };
     for (const [id, url] of Object.entries(parsed)) {
       if (
@@ -83,7 +85,7 @@ export function getAllCourseDriveLinks(): Record<string, string> {
 }
 
 /**
- * Get Google Drive folder URL for a specific course (XSS safe)
+ * Get personal Google Drive folder URL for a specific course (XSS safe)
  */
 export function getCourseDriveLink(courseId: string): string | null {
   if (!courseId) return null;
@@ -93,7 +95,7 @@ export function getCourseDriveLink(courseId: string): string | null {
 }
 
 /**
- * Save/update Google Drive folder URL for a course with validation
+ * Save/update personal Google Drive folder URL for a course with validation
  */
 export function setCourseDriveLink(
   courseId: string,
@@ -128,7 +130,7 @@ export function setCourseDriveLink(
 }
 
 /**
- * Read all course reviews from storage
+ * Read all personal course notes/reviews from local storage
  */
 export function getAllReviews(): CourseReview[] {
   if (typeof window === "undefined" || !window.localStorage) return [];
@@ -143,7 +145,7 @@ export function getAllReviews(): CourseReview[] {
 }
 
 /**
- * Get reviews for a specific course
+ * Get personal notes/reviews for a specific course
  */
 export function getCourseReviews(courseId: string): CourseReview[] {
   if (!courseId) return [];
@@ -157,7 +159,7 @@ export function getCourseReviews(courseId: string): CourseReview[] {
 }
 
 /**
- * Calculate course average rating & difficulty distribution
+ * Calculate personal course rating & difficulty summary
  */
 export function getCourseRatingSummary(courseId: string): {
   averageRating: number;
@@ -193,8 +195,7 @@ export function getCourseRatingSummary(courseId: string): {
 }
 
 /**
- * Add a verified student review.
- * Strictly prevents guests from adding reviews.
+ * Add or update a personal course note/rating saved locally for the signed-in student.
  */
 export function addVerifiedCourseReview(params: {
   courseId: string;
@@ -209,7 +210,7 @@ export function addVerifiedCourseReview(params: {
     return {
       success: false,
       message:
-        "التعليق والتقييم متاح فقط للطلبة المسجلين بالرقم الجامعي. يرجى تسجيل الدخول أولاً.",
+        "حفظ الملاحظات والتقييمات الشخصية متاح فقط بعد تسجيل الدخول بالرقم الجامعي.",
     };
   }
 
@@ -217,11 +218,10 @@ export function addVerifiedCourseReview(params: {
   if (cleanComment.length < 3) {
     return {
       success: false,
-      message: "يرجى كتابة نص المراجعة أو نصيحة دراسية لا تقل عن 3 أحرف.",
+      message: "يرجى كتابة ملاحظة أو خلاصة دراسية لا تقل عن 3 أحرف.",
     };
   }
 
-  // Sanitize comment to prevent any HTML/script injection
   const sanitizedComment = cleanComment.replace(/[<>]/g, "").slice(0, 500);
 
   const safeRating = Math.max(1, Math.min(5, Math.round(params.rating || 5)));
@@ -240,7 +240,6 @@ export function addVerifiedCourseReview(params: {
 
   try {
     const current = getAllReviews();
-    // Replace any previous review from this student for this course
     const filtered = current.filter(
       (r) =>
         !(r.courseId === params.courseId && r.studentId === cleanStudentId),
@@ -249,19 +248,19 @@ export function addVerifiedCourseReview(params: {
     window.localStorage.setItem(STORAGE_REVIEWS_KEY, JSON.stringify(filtered));
     return {
       success: true,
-      message: "تم حفظ تقييمك للمساق بنجاح ومشاركته مع زملائك.",
+      message: "تم حفظ تقييمك وملاحظاتك الشخصية للمساق محلياً على هذا الجهاز.",
       review: newReview,
     };
-  } catch (err: unknown) {
+  } catch {
     return {
       success: false,
-      message: "تعذر حفظ التقييم محلياً.",
+      message: "تعذر حفظ الملاحظة محلياً.",
     };
   }
 }
 
 /**
- * Delete a review (only by its owner)
+ * Delete a personal note/review (only by its owner)
  */
 export function deleteCourseReview(
   reviewId: string,

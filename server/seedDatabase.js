@@ -2,14 +2,12 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  initDatabaseStore,
   upsertCatalogCourses,
-  upsertMajor,
-  getSyncStatus,
   updateSyncStatus,
   saveAcademicCalendar,
 } from "./db.js";
 import { AUTHENTIC_FALLBACK_CALENDAR } from "./services/scrapers/academicCalendarScraper.js";
-import { INITIAL_MAJORS } from "./majorsData.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -110,116 +108,9 @@ function extractConstants() {
   return { commonNames, recommendedSemesters };
 }
 
-// Generate realistic lecture and lab schedule sections
-function generateStandardSections(course) {
-  const isLab = course.name.includes("مختبر") || course.name.includes("عملي");
-  const instructors = [
-    "د. محمد إبراهيم",
-    "د. أحمد عمر",
-    "أ. فاطمة سعيد",
-    "د. سامر خليل",
-    "أ. ليلى حسن",
-  ];
-  const rooms = ["B201", "B204", "E105", "C302", "Lab-3", "Lab-4", "D101"];
-
-  const instIndex = Math.abs(hashCode(course.id)) % instructors.length;
-  const roomIndex = Math.abs(hashCode(course.id)) % rooms.length;
-
-  if (isLab) {
-    return [
-      {
-        sec: "1",
-        instructor: instructors[instIndex],
-        room: `Lab-${(roomIndex % 5) + 1}`,
-        building: "مبنى الهندسة",
-        status: "مفتوحة",
-        blocks: [
-          {
-            days: ["الأحد"],
-            start: 11,
-            end: 14,
-            rawTime: "11:00 - 14:00",
-          },
-        ],
-      },
-      {
-        sec: "2",
-        instructor: instructors[(instIndex + 1) % instructors.length],
-        room: `Lab-${((roomIndex + 1) % 5) + 1}`,
-        building: "مبنى الهندسة",
-        status: "مفتوحة",
-        blocks: [
-          {
-            days: ["الثلاثاء"],
-            start: 14,
-            end: 17,
-            rawTime: "14:00 - 17:00",
-          },
-        ],
-      },
-    ];
-  }
-
-  return [
-    {
-      sec: "1",
-      instructor: instructors[instIndex],
-      room: rooms[roomIndex],
-      building: "مبنى الهندسة والتكنولوجيا",
-      status: "مفتوحة",
-      blocks: [
-        {
-          days: ["الأحد", "الثلاثاء", "الخميس"],
-          start: 8.5,
-          end: 9.5,
-          rawTime: "08:30 - 09:30",
-        },
-      ],
-    },
-    {
-      sec: "2",
-      instructor: instructors[(instIndex + 1) % instructors.length],
-      room: rooms[(roomIndex + 1) % rooms.length],
-      building: "مبنى الهندسة والتكنولوجيا",
-      status: "مفتوحة",
-      blocks: [
-        {
-          days: ["الاثنين", "الأربعاء"],
-          start: 9.5,
-          end: 11,
-          rawTime: "09:30 - 11:00",
-        },
-      ],
-    },
-    {
-      sec: "3",
-      instructor: instructors[(instIndex + 2) % instructors.length],
-      room: rooms[(roomIndex + 2) % rooms.length],
-      building: "مبنى الهندسة والتكنولوجيا",
-      status: "مفتوحة",
-      blocks: [
-        {
-          days: ["الأحد", "الثلاثاء", "الخميس"],
-          start: 12.5,
-          end: 13.5,
-          rawTime: "12:30 - 13:30",
-        },
-      ],
-    },
-  ];
-}
-
-function hashCode(str) {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash << 5) - hash + str.charCodeAt(i);
-    hash |= 0;
-  }
-  return hash;
-}
-
 export async function seedDatabase() {
   console.log("🌱 Seeding database from curricula and constants...");
+  await initDatabaseStore();
   const cseCourses = extractCoursesFromDataTs();
   const { commonNames, recommendedSemesters } = extractConstants();
 
@@ -241,21 +132,22 @@ export async function seedDatabase() {
     })),
   );
 
-  // Update sync status
+  // Update sync status with accurate persisted totals
   updateSyncStatus({
     lastSyncTime: new Date().toISOString(),
     lastSyncStatus: "success",
     totalCourses: catalogResult.totalCourses,
-    totalSections: catalogResult.insertedSections,
-    totalBlocks: catalogResult.insertedSections * 2,
+    totalSections:
+      catalogResult.totalSections ?? catalogResult.insertedSections,
+    totalBlocks: catalogResult.totalBlocks ?? 0,
     durationSeconds: 1.2,
   });
 
   // Seed official PTUK Academic Calendar
-  saveAcademicCalendar(AUTHENTIC_FALLBACK_CALENDAR);
+  saveAcademicCalendar(structuredClone(AUTHENTIC_FALLBACK_CALENDAR));
 
   console.log(
-    `✅ Seeded ${catalogResult.totalCourses} courses with sections into catalog db.json and initialized academic calendar.`,
+    `✅ Seeded ${catalogResult.totalCourses} courses into SQLite catalog and initialized academic calendar.`,
   );
 }
 

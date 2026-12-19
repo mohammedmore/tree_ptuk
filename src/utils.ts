@@ -73,6 +73,7 @@ export function getDoctorSignificantTokens(normalizedName: string): string[] {
   let words = normalizedName.split(" ").filter(Boolean);
   while (
     words.length > 1 &&
+    words[0] !== undefined &&
     (TITLE_PREFIXES.has(words[0]) || words[0] === "ا" || words[0] === "د")
   ) {
     words = words.slice(1);
@@ -126,9 +127,9 @@ export function matchDoctorName(
 
   // First & Last Name Match (Highest priority for university students)
   if (filteredQueryTokens.length === 2 && docWords.length >= 2) {
-    const [qFirst, qLast] = filteredQueryTokens;
-    const dFirst = docWords[0];
-    const dLast = docWords[docWords.length - 1];
+    const [qFirst = "", qLast = ""] = filteredQueryTokens;
+    const dFirst = docWords[0] ?? "";
+    const dLast = docWords[docWords.length - 1] ?? "";
 
     const firstMatches = wordsMatch(dFirst, qFirst);
     const lastMatches = wordsMatch(dLast, qLast);
@@ -162,9 +163,11 @@ export function matchDoctorName(
   }
 
   if (isAllMatched) {
-    const isSequential = matchedWordIndices.every(
-      (val, i, arr) => !i || arr[i - 1] < val,
-    );
+    const isSequential = matchedWordIndices.every((val, i, arr) => {
+      if (i === 0) return true;
+      const prev = arr[i - 1];
+      return prev !== undefined && prev < val;
+    });
     const score = isSequential ? 75 : 60;
     return { matches: true, score };
   }

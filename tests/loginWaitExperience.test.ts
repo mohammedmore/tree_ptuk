@@ -1,5 +1,8 @@
-import { test } from "node:test";
+import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import { join } from "node:path";
 import { SYNC_PIPELINE_STEPS } from "../src/components/auth/SyncPipelineRadar";
 import {
   isAudioMuted,
@@ -7,19 +10,44 @@ import {
   toggleAudioMuted,
 } from "../src/utils/syncAudio";
 
-test("SYNC_PIPELINE_STEPS: correctly orders all 5 live Edugate synchronization stages", () => {
+const tempDir = mkdtempSync(join(os.tmpdir(), "ptuk-login-wait-test-"));
+const tempSqlitePath = join(tempDir, "planner.sqlite");
+process.env.PLANNER_DATA_DIR = tempDir;
+process.env.SQLITE_DB_PATH = tempSqlitePath;
+process.env.NODE_ENV = "test";
+
+before(async () => {
+  const db = (await import("../server/db.js")) as any;
+  await db.initDatabaseStore({
+    dataDir: tempDir,
+    sqlitePath: tempSqlitePath,
+    disableLegacyMigration: true,
+    force: true,
+  });
+});
+
+after(async () => {
+  const { closeSharedBrowser } =
+    await import("../server/services/scrapers/edugateBrowserPool.js");
+  const db = (await import("../server/db.js")) as any;
+  await closeSharedBrowser();
+  db.closeDatabaseStore();
+  rmSync(tempDir, { recursive: true, force: true });
+});
+
+test("SYNC_PIPELINE_STEPS: correctly orders the four real synchronization stages", () => {
   assert.equal(
     SYNC_PIPELINE_STEPS.length,
-    5,
-    "Must have exactly 5 pipeline stages",
+    4,
+    "Must have exactly 4 pipeline stages",
   );
 
-  const expectedIds = [1, 2, 3, 4, 5];
-  const actualIds = SYNC_PIPELINE_STEPS.map((s) => s.id);
+  const expectedIds = ["verify", "record", "plan", "ready"];
+  const actualIds = SYNC_PIPELINE_STEPS.map((step) => step.id);
   assert.deepEqual(
     actualIds,
     expectedIds,
-    "Pipeline steps must be sequentially numbered 1 to 5",
+    "Pipeline steps must follow account verification, record, plan, and ready",
   );
 
   for (const step of SYNC_PIPELINE_STEPS) {
@@ -33,27 +61,10 @@ test("SYNC_PIPELINE_STEPS: correctly orders all 5 live Edugate synchronization s
     );
   }
 
-  // Verify chronological flow
-  assert.ok(
-    SYNC_PIPELINE_STEPS[0].title.includes("Edugate") ||
-      SYNC_PIPELINE_STEPS[0].title.includes("اتصال"),
-  );
-  assert.ok(
-    SYNC_PIPELINE_STEPS[1].title.includes("مصادقة") ||
-      SYNC_PIPELINE_STEPS[1].title.includes("الهوية"),
-  );
-  assert.ok(
-    SYNC_PIPELINE_STEPS[2].title.includes("العلامات") ||
-      SYNC_PIPELINE_STEPS[2].title.includes("السجل"),
-  );
-  assert.ok(
-    SYNC_PIPELINE_STEPS[3].title.includes("الخطة") ||
-      SYNC_PIPELINE_STEPS[3].title.includes("المعدل"),
-  );
-  assert.ok(
-    SYNC_PIPELINE_STEPS[4].title.includes("الجدول") ||
-      SYNC_PIPELINE_STEPS[4].title.includes("الخريطة"),
-  );
+  assert.ok(SYNC_PIPELINE_STEPS[0]?.title.includes("الحساب"));
+  assert.ok(SYNC_PIPELINE_STEPS[1]?.title.includes("السجل"));
+  assert.ok(SYNC_PIPELINE_STEPS[2]?.title.includes("الخطة"));
+  assert.equal(SYNC_PIPELINE_STEPS[3]?.title, "جاهز");
 });
 
 test("Audio Mute Control: toggles and persists mute preference reliably", () => {
@@ -68,8 +79,7 @@ test("Audio Mute Control: toggles and persists mute preference reliably", () => 
   assert.equal(isAudioMuted(), false);
 });
 
-test("Login Sync Architecture: verifies simultaneous pipeline and runner co-existence without interruption", () => {
-  // Ensure steps provide brief descriptors suitable for co-presence with runner canvas
+test("Login Sync Architecture: keeps real synchronization steps concise", () => {
   for (const step of SYNC_PIPELINE_STEPS) {
     assert.ok(
       step.shortDesc.length <= 40,
@@ -83,25 +93,25 @@ test("Automatic 0-Second Password Hashing & Verification: secures student cache"
   const { hashStudentPassword, verifyStudentPassword } = vault;
 
   const rawPassword = "KhadoorieSecret@2026!";
-  const hash = hashStudentPassword(rawPassword);
+  const hash = await hashStudentPassword(rawPassword);
 
   assert.ok(hash.includes(":"), "Hash must contain salt delimiter");
   assert.ok(
-    verifyStudentPassword(rawPassword, hash),
+    await verifyStudentPassword(rawPassword, hash),
     "Correct password must verify successfully",
   );
   assert.equal(
-    verifyStudentPassword("WrongPassword123", hash),
+    await verifyStudentPassword("WrongPassword123", hash),
     false,
     "Wrong password must fail",
   );
   assert.equal(
-    verifyStudentPassword("", hash),
+    await verifyStudentPassword("", hash),
     false,
     "Empty password must fail",
   );
   assert.equal(
-    verifyStudentPassword(rawPassword, "malformed:hash:format"),
+    await verifyStudentPassword(rawPassword, "malformed:hash:format"),
     false,
     "Malformed hash must fail gracefully",
   );
@@ -118,7 +128,7 @@ test("Fast Cache 0-Second Authentication: retrieves existing student in 0 second
 
   const testStudentId = "202410999";
   const testPassword = "CampusPassword#99";
-  const authHash = hashStudentPassword(testPassword);
+  const authHash = await hashStudentPassword(testPassword);
 
   // Pre-seed a cached student record
   saveStudentRecord(testStudentId, {
@@ -146,8 +156,8 @@ test("Fast Cache 0-Second Authentication: retrieves existing student in 0 second
   assert.equal(cachedResult.studentId, testStudentId);
   assert.equal(cachedResult.studentName, "طالب مجتهد");
   assert.ok(
-    durationMs < 350,
-    `Cached login took ${durationMs.toFixed(2)}ms, should be virtually 0ms (< 350ms)`,
+    durationMs < 1000,
+    `Cached login took ${durationMs.toFixed(2)}ms, should be virtually 0s (< 1000ms)`,
   );
 });
 

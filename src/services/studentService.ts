@@ -1,4 +1,11 @@
+import {
+  apiClient,
+  readStudentSessionToken,
+  STORAGE_STUDENT_TOKEN_KEY,
+} from "./apiClient";
 import type { Course } from "../data";
+
+export { STORAGE_STUDENT_TOKEN_KEY };
 
 export interface EnrolledCourseBlock {
   days: string[];
@@ -120,31 +127,64 @@ export function hasVerifiedEdugatePlan(
 }
 
 export const STORAGE_STUDENT_KEY = "ptuk_synced_student_profile";
-export const STORAGE_STUDENT_TOKEN_KEY = "ptuk_student_token";
 
-function getBaseApiUrl(): string {
-  const envBase =
-    typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE_URL
-      ? import.meta.env.VITE_API_BASE_URL
-      : "";
+const STUDENT_LOCAL_STORAGE_KEYS = [
+  STORAGE_STUDENT_KEY,
+  STORAGE_STUDENT_TOKEN_KEY,
+  "completed_courses",
+  "failed_course_ids",
+  "planned_courses",
+  "weekly_schedule",
+  "course_grades",
+  "course_marks",
+  "selected_electives_map",
+  "selected_planning_semester",
+  "ptuk_locked_semesters",
+  "locked_semesters",
+  "plan_start_semester",
+  "plan_end_semester",
+  "hide_past_semesters",
+  "ptuk_hourly_rate",
+  "ptuk_active_major_id",
+  "ptuk_active_major_name",
+  "ptuk_tracked_seats_v1",
+  "ptuk_seat_watcher_items_v1",
+  "ptuk_reg_idempotency_key",
+] as const;
 
-  // In browser: use relative URL by default so Vite dev proxy or production reverse proxy routes it seamlessly
-  // without CORS or Cross-Origin-Resource-Policy issues.
-  if (typeof window !== "undefined") {
-    if (
-      envBase &&
-      !envBase.includes("localhost:3001") &&
-      !envBase.includes("127.0.0.1:3001")
-    ) {
-      return envBase.replace(/\/+$/, "");
+const STUDENT_LOCAL_STORAGE_PREFIXES = [
+  "ptuk_registration_plans",
+  "ptuk_registration_autosnap",
+  "ptuk_reg_plan_snapshot_v1_",
+  "ptuk_schedule_drafts_",
+  "ptuk_active_draft_id_",
+] as const;
+
+const STUDENT_SESSION_STORAGE_KEYS = [
+  STORAGE_STUDENT_TOKEN_KEY,
+  "ptuk_reg_idempotency_key",
+] as const;
+
+export function persistStudentSessionToken(
+  token: string | null | undefined,
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) {
+      window.sessionStorage?.setItem(STORAGE_STUDENT_TOKEN_KEY, token);
+    } else {
+      window.sessionStorage?.removeItem(STORAGE_STUDENT_TOKEN_KEY);
     }
-    return "";
+  } catch {
+    // Ignore storage access errors
   }
 
-  if (envBase) {
-    return envBase.replace(/\/+$/, "");
+  // Never keep JWT tokens in localStorage
+  try {
+    window.localStorage?.removeItem(STORAGE_STUDENT_TOKEN_KEY);
+  } catch {
+    // Ignore storage access errors
   }
-  return "http://localhost:3001";
 }
 
 export async function syncStudentProfile(
@@ -158,31 +198,27 @@ export async function syncStudentProfile(
   if (!cleanId) {
     throw new Error("رقم الطالب مطلوب للمتابعة.");
   }
-  const url = `${getBaseApiUrl()}/api/student/sync`;
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify({
+  const result = await apiClient.post<{
+    success: boolean;
+    token?: string;
+    data?: StudentSyncProfile;
+    error?: string;
+  }>(
+    "/api/student/sync",
+    {
       studentId: cleanId,
       password: password ? password.trim() : undefined,
       demoMode,
       forceLive,
-    }),
-    signal,
-  });
+    },
+    {
+      signal,
+      timeoutMs: 90000,
+      skipAuth: true,
+    },
+  );
 
-  if (!response.ok) {
-    const errorJson = await response.json().catch(() => null);
-    throw new Error(
-      errorJson?.error || `فشلت مزامنة الطالب (HTTP ${response.status}).`,
-    );
-  }
-
-  const result = await response.json();
   if (!result.success || !result.data) {
     throw new Error(result.error || "استجابة غير صحيحة من خادم المزامنة.");
   }
@@ -197,45 +233,26 @@ export async function syncStudentProfile(
     );
   }
 
-  // Persist student profile and session token securely
+  // Persist student profile in localStorage and session JWT strictly in sessionStorage
   if (typeof window !== "undefined") {
     try {
-      if (window.localStorage) {
-        window.localStorage.setItem(
-          STORAGE_STUDENT_KEY,
-          JSON.stringify(profile),
-        );
-      }
-      if (result.token) {
-        if (window.sessionStorage) {
-          window.sessionStorage.setItem(
-            STORAGE_STUDENT_TOKEN_KEY,
-            result.token,
-          );
-        }
-        if (window.localStorage) {
-          window.localStorage.setItem(STORAGE_STUDENT_TOKEN_KEY, result.token);
-        }
-      }
-    } catch {}
+      window.localStorage?.setItem(
+        STORAGE_STUDENT_KEY,
+        JSON.stringify(profile),
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+    if (result.token) {
+      persistStudentSessionToken(result.token);
+    }
   }
 
   return profile;
 }
 
 export function getStudentSessionToken(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return (
-      (window.sessionStorage &&
-        window.sessionStorage.getItem(STORAGE_STUDENT_TOKEN_KEY)) ||
-      (window.localStorage &&
-        window.localStorage.getItem(STORAGE_STUDENT_TOKEN_KEY)) ||
-      null
-    );
-  } catch {
-    return null;
-  }
+  return readStudentSessionToken();
 }
 
 export function getCachedStudentProfile(): StudentSyncProfile | null {
@@ -262,35 +279,74 @@ export function getCachedStudentProfile(): StudentSyncProfile | null {
   return null;
 }
 
-export function clearStudentProfile(): void {
-  if (typeof window !== "undefined") {
-    try {
-      if (window.localStorage) {
-        window.localStorage.removeItem(STORAGE_STUDENT_KEY);
-        window.localStorage.removeItem(STORAGE_STUDENT_TOKEN_KEY);
+/**
+ * Clears all student-specific profile, auth token, grades, schedule, planning,
+ * and hourly-rate keys on logout without wiping cached `ptuk_major_plan_*` catalogs.
+ */
+export function clearAllStudentStorageKeys(): void {
+  if (typeof window === "undefined") return;
+
+  try {
+    const ls = window.localStorage;
+    if (ls) {
+      for (const key of STUDENT_LOCAL_STORAGE_KEYS) {
+        ls.removeItem(key);
       }
-      if (window.sessionStorage) {
-        window.sessionStorage.removeItem(STORAGE_STUDENT_TOKEN_KEY);
+
+      if (typeof ls.length === "number" && typeof ls.key === "function") {
+        const dynamicKeysToRemove: string[] = [];
+        for (let i = 0; i < ls.length; i++) {
+          const key = ls.key(i);
+          if (!key || key.startsWith("ptuk_major_plan_")) continue;
+          if (
+            STUDENT_LOCAL_STORAGE_PREFIXES.some((prefix) =>
+              key.startsWith(prefix),
+            )
+          ) {
+            dynamicKeysToRemove.push(key);
+          }
+        }
+        for (const key of dynamicKeysToRemove) {
+          ls.removeItem(key);
+        }
       }
-    } catch {}
+    }
+  } catch {
+    // Ignore storage access errors
   }
+
+  try {
+    const ss = window.sessionStorage;
+    if (ss) {
+      for (const key of STUDENT_SESSION_STORAGE_KEYS) {
+        ss.removeItem(key);
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export function clearStudentProfile(): void {
+  clearAllStudentStorageKeys();
 }
 
 export async function logoutStudent(): Promise<void> {
   const token = getStudentSessionToken();
+  clearAllStudentStorageKeys();
   if (token) {
     try {
-      await fetch(`${getBaseApiUrl()}/api/student/logout`, {
-        method: "POST",
+      await apiClient.post("/api/student/logout", undefined, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
+        skipAuth: true,
+        timeoutMs: 5000,
       });
     } catch {
       // Ignore network errors on logout
     }
   }
-  clearStudentProfile();
 }
 
 export async function fetchStudentRecord(
@@ -300,24 +356,11 @@ export async function fetchStudentRecord(
   if (!cleanId) {
     throw new Error("رقم الطالب مطلوب للمتابعة.");
   }
-  const url = `${getBaseApiUrl()}/api/student/${encodeURIComponent(cleanId)}`;
-  const token = getStudentSessionToken();
-  const headers: Record<string, string> = {
-    Accept: "application/json",
-  };
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
 
-  const response = await fetch(url, { headers });
-  if (!response.ok) {
-    const errorJson = await response.json().catch(() => null);
-    throw new Error(
-      errorJson?.error || `فشل جلب بيانات الطالب (${response.status})`,
-    );
-  }
-  const result = await response.json();
-  const profile = result.data as StudentSyncProfile;
+  const result = await apiClient.get<{ data: StudentSyncProfile }>(
+    `/api/student/${encodeURIComponent(cleanId)}`,
+  );
+  const profile = result.data;
   if (!profile.isDemo && !hasVerifiedEdugatePlan(profile)) {
     throw new Error(
       "لا توجد خطة موثقة من بوابة الجامعة لهذا السجل؛ أعد المزامنة.",

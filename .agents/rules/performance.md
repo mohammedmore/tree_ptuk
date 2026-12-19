@@ -6,9 +6,12 @@ This project enforces strict performance standards based on Vercel React Best Pr
 
 After any code modification, always execute and confirm:
 
-1. `npm run lint` (`tsc --noEmit`) - 0 errors.
-2. `npm test` - All 53 unit/integration tests must pass with 0 failures.
-3. `npm run build` - Production bundle must build cleanly with optimal chunk sizes.
+1. `npm run format:check` (`prettier --check .`) - 0 unformatted files.
+2. `npx eslint . --max-warnings=0` - 0 errors and 0 warnings.
+3. `npm run lint` (`tsc --noEmit`) and `npx tsc --noEmit --noUncheckedIndexedAccess` - 0 errors.
+4. `npm test` (`audit-illusions.js` + `node --test`) - 0 illusions and 100% unit/integration pass (0 failures).
+5. `npm run build` (`vite build`) - Production bundle builds cleanly with optimal chunk sizes.
+6. `node --import tsx tests/e2e/run.ts` (or `--smoke` for focused edits) - 0 E2E failures.
 
 ## 2. Component Memoization & Stable References
 

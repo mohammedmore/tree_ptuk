@@ -4,28 +4,56 @@ import { scrapeAcademicCalendar } from "../services/scrapers/academicCalendarScr
 import {
   OFFICIAL_TUITION_RATES,
   OFFICIAL_FIXED_FEES,
-  getOfficialTuitionRate,
   calculateSemesterTuition,
 } from "../services/tuitionFeesService.js";
+import { syncLimiter } from "../middleware/rateLimiters.js";
+import {
+  authenticateStudentSession,
+  requireAdminAuth,
+} from "../middleware/security.js";
+import { validateQuery, tuitionFeesQuerySchema } from "../validators.js";
 
 const router = express.Router();
 
 /**
- * Computes active semester, current week, and upcoming milestones based on today's date
+ * Formats a Date into YYYY-MM-DD in PTUK's local timezone (Asia/Hebron).
+ * @param {Date} referenceDate
+ * @returns {string}
  */
-function enrichCalendarWithActiveMilestones(calendarData) {
+function formatPalestineDate(referenceDate = new Date()) {
+  const safeDate =
+    referenceDate instanceof Date && !Number.isNaN(referenceDate.getTime())
+      ? referenceDate
+      : new Date();
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Hebron",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(safeDate);
+}
+
+/**
+ * Computes active semester, current week, and upcoming milestones based on today's date in Asia/Hebron.
+ * Deep-clones the input object so module-level fallback constants are never mutated.
+ */
+export function enrichCalendarWithActiveMilestones(
+  calendarData,
+  referenceDate = new Date(),
+) {
   if (!calendarData || !Array.isArray(calendarData.semesters)) {
     return calendarData;
   }
 
-  const todayStr = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
-  const today = new Date(todayStr);
+  const clonedCalendar = structuredClone(calendarData);
+  const todayStr = formatPalestineDate(referenceDate);
+  const today = new Date(`${todayStr}T00:00:00Z`);
 
   let activeSemester = null;
   let nextUpcomingEvent = null;
   let minDaysDiff = Infinity;
 
-  for (const sem of calendarData.semesters) {
+  for (const sem of clonedCalendar.semesters) {
     const isOngoing =
       sem.startDate &&
       sem.endDate &&
@@ -40,11 +68,20 @@ function enrichCalendarWithActiveMilestones(calendarData) {
 
     // Scan events for upcoming milestones
     for (const event of sem.events || []) {
-      if (!event.date || !/^\d{4}-\d{2}-\d{2}$/.test(event.date)) continue;
+      if (!event.date || !/^\d{4}-\d{2}-\d{2}$/.test(event.date)) {
+        delete event.isToday;
+        continue;
+      }
 
-      const eventDate = new Date(event.date);
+      const eventDate = new Date(`${event.date}T00:00:00Z`);
       const diffTime = eventDate.getTime() - today.getTime();
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+      if (event.date === todayStr) {
+        event.isToday = true;
+      } else {
+        delete event.isToday;
+      }
 
       if (diffDays >= 0 && diffDays < minDaysDiff && event.activity) {
         minDaysDiff = diffDays;
@@ -55,19 +92,15 @@ function enrichCalendarWithActiveMilestones(calendarData) {
           isToday: diffDays === 0,
         };
       }
-
-      if (event.date === todayStr) {
-        event.isToday = true;
-      }
     }
   }
 
   // Fallback: if today is between semesters, find nearest semester
-  if (!activeSemester && calendarData.semesters.length > 0) {
-    const upcoming = calendarData.semesters.find(
+  if (!activeSemester && clonedCalendar.semesters.length > 0) {
+    const upcoming = clonedCalendar.semesters.find(
       (s) => s.startDate && s.startDate > todayStr,
     );
-    activeSemester = upcoming || calendarData.semesters[0];
+    activeSemester = upcoming || clonedCalendar.semesters[0];
   }
 
   // Current week detection in active semester
@@ -81,7 +114,7 @@ function enrichCalendarWithActiveMilestones(calendarData) {
   }
 
   return {
-    ...calendarData,
+    ...clonedCalendar,
     today: todayStr,
     activeSemesterId: activeSemester?.id || null,
     activeSemesterName: activeSemester?.termName || null,
@@ -96,14 +129,14 @@ function enrichCalendarWithActiveMilestones(calendarData) {
  */
 router.get("/", async (req, res) => {
   try {
-    let calendarData = getAcademicCalendar();
+    let calendarData = await getAcademicCalendar();
 
     if (!calendarData) {
       console.log(
         "🌐 التقويم الأكاديمي غير مخزن، جاري سحبه حياً من موقع الجامعة...",
       );
       calendarData = await scrapeAcademicCalendar();
-      saveAcademicCalendar(calendarData);
+      await saveAcademicCalendar(calendarData);
     }
 
     const enriched = enrichCalendarWithActiveMilestones(calendarData);
@@ -116,7 +149,9 @@ router.get("/", async (req, res) => {
     return res.status(500).json({
       success: false,
       error: "تعذر استرجاع التقويم الأكاديمي.",
-      message: err.message,
+      ...(process.env.NODE_ENV === "production"
+        ? {}
+        : { message: err.message }),
     });
   }
 });
@@ -124,59 +159,74 @@ router.get("/", async (req, res) => {
 /**
  * POST /api/calendar/sync
  * Forces a fresh re-scrape of the academic calendar from PTUK official site.
+ * Protected by sync rate limiter and admin authentication.
  */
-router.post("/sync", async (req, res) => {
-  try {
-    console.log("🔄 جاري تحديث التقويم الأكاديمي من موقع خضوري الرسمي...");
-    const freshCalendar = await scrapeAcademicCalendar();
-    saveAcademicCalendar(freshCalendar);
-    const enriched = enrichCalendarWithActiveMilestones(freshCalendar);
+router.post(
+  "/sync",
+  syncLimiter,
+  authenticateStudentSession,
+  requireAdminAuth,
+  async (req, res) => {
+    try {
+      console.log("🔄 جاري تحديث التقويم الأكاديمي من موقع خضوري الرسمي...");
+      const freshCalendar = await scrapeAcademicCalendar();
+      await saveAcademicCalendar(freshCalendar);
+      const enriched = enrichCalendarWithActiveMilestones(freshCalendar);
 
-    return res.json({
-      success: true,
-      message: "تم تحديث التقويم الأكاديمي بنجاح من خضوري.",
-      ...enriched,
-    });
-  } catch (err) {
-    console.error("❌ فشل تحديث التقويم الأكاديمي:", err.message);
-    return res.status(500).json({
-      success: false,
-      error: "فشل تحديث التقويم الأكاديمي من موقع الجامعة.",
-      message: err.message,
-    });
-  }
-});
+      return res.json({
+        success: true,
+        message: "تم تحديث التقويم الأكاديمي بنجاح من خضوري.",
+        ...enriched,
+      });
+    } catch (err) {
+      console.error("❌ فشل تحديث التقويم الأكاديمي:", err.message);
+      return res.status(500).json({
+        success: false,
+        error: "فشل تحديث التقويم الأكاديمي من موقع الجامعة.",
+        ...(process.env.NODE_ENV === "production"
+          ? {}
+          : { message: err.message }),
+      });
+    }
+  },
+);
 
 /**
  * GET /api/calendar/tuition-fees
  * Returns official university tuition rates and fee breakdown calculator.
  */
-router.get("/tuition-fees", (req, res) => {
-  try {
-    const { major = "", credits = 18, freshman = "false" } = req.query;
+router.get(
+  "/tuition-fees",
+  validateQuery(tuitionFeesQuerySchema),
+  (req, res) => {
+    try {
+      const { major, credits, freshman, exchangeRate } = req.query;
 
-    const isFreshman = freshman === "true" || freshman === "1";
-    const creditHours = Math.max(1, Math.min(30, parseInt(credits, 10) || 18));
+      const isFreshman = freshman === "true" || freshman === "1";
 
-    const calculation = calculateSemesterTuition({
-      majorName: major,
-      credits: creditHours,
-      isFreshman,
-    });
+      const calculation = calculateSemesterTuition({
+        majorName: major,
+        credits,
+        isFreshman,
+        customExchangeRate: exchangeRate ?? null,
+      });
 
-    return res.json({
-      success: true,
-      officialFixedFees: OFFICIAL_FIXED_FEES,
-      ratesByMajor: OFFICIAL_TUITION_RATES,
-      calculation,
-    });
-  } catch (err) {
-    return res.status(500).json({
-      success: false,
-      error: "تعذر حساب الرسوم الدراسية.",
-      message: err.message,
-    });
-  }
-});
+      return res.json({
+        success: true,
+        officialFixedFees: OFFICIAL_FIXED_FEES,
+        ratesByMajor: OFFICIAL_TUITION_RATES,
+        calculation,
+      });
+    } catch (err) {
+      return res.status(500).json({
+        success: false,
+        error: "تعذر حساب الرسوم الدراسية.",
+        ...(process.env.NODE_ENV === "production"
+          ? {}
+          : { message: err.message }),
+      });
+    }
+  },
+);
 
 export default router;

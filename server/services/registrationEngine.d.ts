@@ -15,6 +15,8 @@ export function executeRegistrationBatch(params: {
   studentId: string;
   password?: string;
   plans: any;
+  semester?: string;
+  idempotencyKey?: string;
   options?: any;
 }): Promise<{
   status: "completed" | "partial" | "failed";
@@ -78,6 +80,6 @@ export function testRegistrationRequest(params: {
     credits?: number;
     isValid: boolean;
     message: string;
-    seatsAvailable?: number;
+    seatsAvailable?: number | null;
   }>;
 }>;

@@ -7,26 +7,35 @@
 import {
   generateAllSchedules,
   explainScheduleConflicts,
+  type CatalogCourse,
+  type CatalogScheduleFilters,
 } from "../services/scheduleSolver";
 
 export interface SolverWorkerRequest {
   id: string;
   type: "GENERATE_SCHEDULES" | "EXPLAIN_CONFLICTS";
-  courses: any[];
-  filters: any;
+  courses: CatalogCourse[];
+  filters: CatalogScheduleFilters;
 }
 
 export interface SolverWorkerResponse {
   id: string;
   type: "SCHEDULES_GENERATED" | "CONFLICTS_EXPLAINED" | "ERROR";
-  result?: any;
+  result?: unknown;
   error?: string;
 }
 
 self.onmessage = (event: MessageEvent<SolverWorkerRequest>) => {
-  const { id, type, courses, filters } = event.data;
+  const payload = event?.data;
+  const id = typeof payload?.id === "string" ? payload.id : "unknown";
 
   try {
+    if (!payload || typeof payload !== "object") {
+      throw new Error("Invalid worker request payload");
+    }
+
+    const { type, courses, filters } = payload;
+
     if (type === "GENERATE_SCHEDULES") {
       const schedules = generateAllSchedules(courses, filters);
       const response: SolverWorkerResponse = {
@@ -41,6 +50,13 @@ self.onmessage = (event: MessageEvent<SolverWorkerRequest>) => {
         id,
         type: "CONFLICTS_EXPLAINED",
         result: explanation,
+      };
+      self.postMessage(response);
+    } else {
+      const response: SolverWorkerResponse = {
+        id,
+        type: "ERROR",
+        error: `Unsupported solver worker message type: ${String(type)}`,
       };
       self.postMessage(response);
     }

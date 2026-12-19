@@ -11,6 +11,7 @@ import {
   AcademicCalendarResponse,
   getEnrichedAcademicCalendar,
 } from "../data/ptukAcademicCalendar";
+import { apiClient } from "./apiClient";
 
 export type {
   CalendarEvent,
@@ -21,67 +22,52 @@ export type {
 
 const STORAGE_CALENDAR_CACHE = "ptuk_academic_calendar_cache";
 
-function getBaseApiUrl(): string {
-  const envBase =
-    typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE_URL
-      ? import.meta.env.VITE_API_BASE_URL
-      : "";
-
-  if (typeof window !== "undefined") {
-    if (
-      envBase &&
-      !envBase.includes("localhost:3001") &&
-      !envBase.includes("127.0.0.1:3001")
-    ) {
-      return envBase.replace(/\/+$/, "");
-    }
-    return "";
-  }
-  return envBase ? envBase.replace(/\/+$/, "") : "http://localhost:3001";
-}
-
 /**
- * Fetches academic calendar. First checks cache/live API,
- * guaranteed to return authentic PTUK calendar with active milestones.
+ * Fetches academic calendar. Checks live API first, then local cache,
+ * then authentic pre-scraped PTUK calendar.
  */
 export async function fetchAcademicCalendar(): Promise<AcademicCalendarResponse> {
-  const baseUrl = getBaseApiUrl();
-  const url = `${baseUrl}/api/calendar`;
-
   try {
-    const res = await fetch(url);
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
-    const data = await res.json();
+    const data = await apiClient.get<
+      AcademicCalendarResponse & { error?: string }
+    >("/api/calendar", { timeoutMs: 6000, skipAuth: true });
     if (
       data.success &&
       Array.isArray(data.semesters) &&
       data.semesters.length > 0
     ) {
       try {
-        localStorage.setItem(STORAGE_CALENDAR_CACHE, JSON.stringify(data));
-      } catch {}
+        if (typeof window !== "undefined" && window.localStorage) {
+          window.localStorage.setItem(
+            STORAGE_CALENDAR_CACHE,
+            JSON.stringify(data),
+          );
+        }
+      } catch {
+        // Ignore storage errors
+      }
       return data;
     }
     throw new Error(data.error || "Failed to load calendar");
-  } catch (_err) {
-    // Attempt cache fallback
+  } catch {
     try {
-      const cached = localStorage.getItem(STORAGE_CALENDAR_CACHE);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (
-          parsed &&
-          Array.isArray(parsed.semesters) &&
-          parsed.semesters.length > 0
-        ) {
-          return parsed;
+      if (typeof window !== "undefined" && window.localStorage) {
+        const cached = window.localStorage.getItem(STORAGE_CALENDAR_CACHE);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (
+            parsed &&
+            Array.isArray(parsed.semesters) &&
+            parsed.semesters.length > 0
+          ) {
+            return parsed;
+          }
         }
       }
-    } catch {}
+    } catch {
+      // Ignore cache read error
+    }
 
-    // Solid fallback to authentic pre-scraped PTUK calendar
     return getEnrichedAcademicCalendar();
   }
 }
@@ -90,27 +76,26 @@ export async function fetchAcademicCalendar(): Promise<AcademicCalendarResponse>
  * Forces a fresh re-scrape of the academic calendar from PTUK official site.
  */
 export async function syncAcademicCalendar(): Promise<AcademicCalendarResponse> {
-  const baseUrl = getBaseApiUrl();
-  const url = `${baseUrl}/api/calendar/sync`;
+  const data = await apiClient.post<
+    AcademicCalendarResponse & { error?: string }
+  >("/api/calendar/sync", undefined, { timeoutMs: 15000 });
 
-  try {
-    const res = await fetch(url, { method: "POST" });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+  if (
+    data.success &&
+    Array.isArray(data.semesters) &&
+    data.semesters.length > 0
+  ) {
+    try {
+      if (typeof window !== "undefined" && window.localStorage) {
+        window.localStorage.setItem(
+          STORAGE_CALENDAR_CACHE,
+          JSON.stringify(data),
+        );
+      }
+    } catch {
+      // Ignore storage errors
     }
-    const data = await res.json();
-    if (
-      data.success &&
-      Array.isArray(data.semesters) &&
-      data.semesters.length > 0
-    ) {
-      try {
-        localStorage.setItem(STORAGE_CALENDAR_CACHE, JSON.stringify(data));
-      } catch {}
-      return data;
-    }
-    throw new Error(data.error || "Sync failed");
-  } catch (_err) {
-    return getEnrichedAcademicCalendar();
+    return data;
   }
+  throw new Error(data.error || "تعذر تحديث التقويم الأكاديمي من الخادم.");
 }

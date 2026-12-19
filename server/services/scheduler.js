@@ -24,7 +24,7 @@ let cronJob = null;
  * @param {object} [options]
  * @param {boolean} [options.manual=false]
  */
-export async function runSyncCycle(options = {}) {
+export async function runSyncCycle(_options = {}) {
   // Check Circuit Breaker before initiating sync cycle
   const circuitCheck = edugateCircuitBreaker.canExecute();
   if (!circuitCheck.allowed) {
@@ -101,13 +101,14 @@ export async function runSyncCycle(options = {}) {
       lastSyncTime: nowIso,
       lastSyncStatus: "success",
       totalCourses: upsertStats.totalCourses,
-      totalSections: upsertStats.insertedSections,
+      totalSections: upsertStats.totalSections ?? upsertStats.insertedSections,
+      totalBlocks: upsertStats.totalBlocks ?? 0,
       durationSeconds,
       lastErrorMessage: null,
     });
 
     console.log(
-      `✅ تمت المزامنة بنجاح خلال ${durationSeconds} ثانية! (إجمالي المواد: ${upsertStats.totalCourses}، إجمالي الشعب: ${upsertStats.insertedSections})`,
+      `✅ تمت المزامنة بنجاح خلال ${durationSeconds} ثانية! (إجمالي المواد: ${upsertStats.totalCourses}، إجمالي الشعب: ${upsertStats.totalSections ?? upsertStats.insertedSections})`,
     );
 
     edugateCircuitBreaker.recordSuccess();

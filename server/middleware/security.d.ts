@@ -10,4 +10,5 @@ export function validateSsrfTarget(
 ): RequestHandler;
 export const requireAdminAuth: RequestHandler;
 export const authenticateStudentSession: RequestHandler;
+export const requireStudentSession: RequestHandler;
 export const extractClientIdentity: RequestHandler;

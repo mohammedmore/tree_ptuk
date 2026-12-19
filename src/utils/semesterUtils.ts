@@ -4,6 +4,7 @@ import {
   REGULAR_SEMESTERS,
   getRecommendedSemesterOfCourse,
 } from "../constants";
+import { isPrerequisiteSatisfied } from "../core/courseProgress";
 
 /**
  * Standardize Arabic and Persian numeral characters to standard western digits.
@@ -30,7 +31,7 @@ export function parseSemesterWeight(title: string): number {
 
   // Extract academic year: e.g. 2023/2024 -> 2023, or 2024 -> 2024
   const yearMatch = clean.match(/\b(20\d{2})\b/);
-  const startYear = yearMatch ? parseInt(yearMatch[1], 10) : 2020;
+  const startYear = yearMatch?.[1] ? parseInt(yearMatch[1], 10) : 2020;
 
   let termWeight = 1;
   if (
@@ -73,13 +74,13 @@ export function parseYearPattern(str: string): number | null {
   const s = normalizeDigits(String(str)).trim();
   // 1. Starts with 20xx (e.g. "202310123" or "2023")
   const startYearMatch = s.match(/^(20\d{2})/);
-  if (startYearMatch) return parseInt(startYearMatch[1], 10);
-  // 2. Starts with PTUK 12x (e.g. "12214050" -> 2022, "12301234" -> 2023, "123" -> 2023)
-  const ptukMatch = s.match(/^1(2\d)/);
-  if (ptukMatch) return 2000 + parseInt(ptukMatch[1], 10);
+  if (startYearMatch?.[1]) return parseInt(startYearMatch[1], 10);
+  // 2. Starts with PTUK 11x / 12x (e.g. "11914050" -> 2019, "12214050" -> 2022, "12301234" -> 2023)
+  const ptukMatch = s.match(/^1([12]\d)/);
+  if (ptukMatch?.[1]) return 2000 + parseInt(ptukMatch[1], 10);
   // 3. Isolated 20xx in text (e.g. "الفصل الأول 2023/2024")
   const wordMatch = s.match(/\b(20\d{2})\b/);
-  if (wordMatch) return parseInt(wordMatch[1], 10);
+  if (wordMatch?.[1]) return parseInt(wordMatch[1], 10);
   return null;
 }
 
@@ -143,6 +144,7 @@ export function resolveAcademicSemester(
   title: string,
   cohortYear?: string | number | null,
   fallbackIndex?: number,
+  maxYears = 5,
 ): string {
   if (!title) {
     if (
@@ -150,9 +152,9 @@ export function resolveAcademicSemester(
       fallbackIndex >= 0 &&
       fallbackIndex < REGULAR_SEMESTERS.length
     ) {
-      return REGULAR_SEMESTERS[fallbackIndex];
+      return REGULAR_SEMESTERS[fallbackIndex] ?? REGULAR_SEMESTERS[0] ?? "";
     }
-    return REGULAR_SEMESTERS[0];
+    return REGULAR_SEMESTERS[0] ?? "";
   }
 
   // If already an exact match in SEMESTERS, return as-is
@@ -180,19 +182,25 @@ export function resolveAcademicSemester(
       ? "الفصل الثاني"
       : "الفصل الأول";
 
-  // Determine academic year level (1 to 5)
+  // Determine academic year level (1 to maxYears)
   const yearMatch = clean.match(/\b(20\d{2})\b/);
   let yearNum = 1;
 
   // Extract proper 4-digit cohort year
   const numCohort = cohortYear ? parseYearPattern(String(cohortYear)) : null;
 
-  if (yearMatch && numCohort && !isNaN(numCohort)) {
+  if (yearMatch?.[1] && numCohort && !isNaN(numCohort)) {
     const calendarStartYear = parseInt(yearMatch[1], 10);
-    yearNum = Math.max(1, Math.min(5, calendarStartYear - numCohort + 1));
+    yearNum = Math.max(
+      1,
+      Math.min(maxYears, calendarStartYear - numCohort + 1),
+    );
   } else if (fallbackIndex !== undefined && fallbackIndex >= 0) {
     // If fallbackIndex is provided: regular semester progression
-    yearNum = Math.max(1, Math.min(5, Math.floor(fallbackIndex / 2) + 1));
+    yearNum = Math.max(
+      1,
+      Math.min(maxYears, Math.floor(fallbackIndex / 2) + 1),
+    );
   }
 
   const yearWords: Record<number, string> = {
@@ -224,8 +232,14 @@ export function determineUpcomingSemester(
   } | null,
   completedCourses?: Set<string>,
   courses?: Course[],
+  options?: {
+    maxYears?: number;
+    activeMajorId?: string;
+  },
 ): string {
   const cohort = extractCohortYear(student);
+  const maxYears = options?.maxYears || 5;
+  const availableSemesters = REGULAR_SEMESTERS.slice(0, maxYears * 2);
 
   // 1. Check if student has registered / in-progress courses in their transcript or profile.
   // Rule: "دائما اذا مسجل مواد يعني الفصل الحالي يعني لازم يخطط للفصل الي بعده"
@@ -270,6 +284,7 @@ export function determineUpcomingSemester(
         latestSem?.title || student.currentSemester || "",
         cohort,
         regularCountBeforeLatest,
+        maxYears,
       );
 
       return getNextPlanningSemester(currentEnrolledSem);
@@ -284,10 +299,16 @@ export function determineUpcomingSemester(
         !s.title.toLowerCase().includes("summer"),
     ).length;
 
-    if (completedRegularCount < REGULAR_SEMESTERS.length) {
-      return REGULAR_SEMESTERS[completedRegularCount];
+    if (completedRegularCount < availableSemesters.length) {
+      return (
+        availableSemesters[completedRegularCount] ?? REGULAR_SEMESTERS[0] ?? ""
+      );
     }
-    return REGULAR_SEMESTERS[REGULAR_SEMESTERS.length - 1];
+    return (
+      availableSemesters[availableSemesters.length - 1] ??
+      REGULAR_SEMESTERS[0] ??
+      ""
+    );
   }
 
   // 3. Fallback when student has currentSemester string from portal profile
@@ -299,7 +320,12 @@ export function determineUpcomingSemester(
       student.currentSemester.toLowerCase().includes("summer");
 
     if (!isSummerPortal) {
-      const resolved = resolveAcademicSemester(student.currentSemester, cohort);
+      const resolved = resolveAcademicSemester(
+        student.currentSemester,
+        cohort,
+        undefined,
+        maxYears,
+      );
       if (SEMESTERS.includes(resolved)) {
         if (
           Array.isArray(student.registeredCourses) &&
@@ -322,8 +348,12 @@ export function determineUpcomingSemester(
     let maxRegularIndex = -1;
     for (const c of courses) {
       if (completedCourses.has(c.id)) {
-        const rec = getRecommendedSemesterOfCourse(c);
-        const idx = REGULAR_SEMESTERS.indexOf(rec as any);
+        const rec = getRecommendedSemesterOfCourse(
+          c,
+          options?.activeMajorId,
+          maxYears,
+        );
+        const idx = availableSemesters.indexOf(rec as any);
         if (idx > maxRegularIndex) {
           maxRegularIndex = idx;
         }
@@ -332,13 +362,15 @@ export function determineUpcomingSemester(
 
     if (
       maxRegularIndex >= 0 &&
-      maxRegularIndex + 1 < REGULAR_SEMESTERS.length
+      maxRegularIndex + 1 < availableSemesters.length
     ) {
-      return REGULAR_SEMESTERS[maxRegularIndex + 1];
+      return (
+        availableSemesters[maxRegularIndex + 1] ?? REGULAR_SEMESTERS[0] ?? ""
+      );
     }
   }
 
-  return REGULAR_SEMESTERS[0];
+  return availableSemesters[0] || REGULAR_SEMESTERS[0] || "";
 }
 
 /**
@@ -347,19 +379,19 @@ export function determineUpcomingSemester(
  * Summer semesters advance to the next regular fall semester.
  */
 export function getNextPlanningSemester(currentSem: string): string {
-  if (!currentSem) return REGULAR_SEMESTERS[0];
+  if (!currentSem) return REGULAR_SEMESTERS[0] ?? "";
 
   const isSummer = currentSem.includes("صيفي");
   if (!isSummer) {
     const regIdx = REGULAR_SEMESTERS.indexOf(currentSem as any);
     if (regIdx >= 0 && regIdx + 1 < REGULAR_SEMESTERS.length) {
-      return REGULAR_SEMESTERS[regIdx + 1];
+      return REGULAR_SEMESTERS[regIdx + 1] ?? currentSem;
     }
   } else {
     // Advancing from a summer semester goes to next regular semester
     const sIdx = SEMESTERS.indexOf(currentSem);
     if (sIdx >= 0 && sIdx + 1 < SEMESTERS.length) {
-      return SEMESTERS[sIdx + 1];
+      return SEMESTERS[sIdx + 1] ?? currentSem;
     }
   }
 
@@ -376,10 +408,22 @@ export function autoPopulateUpcomingSemester(
   passedSet: Set<string>,
   existingPlanned: Record<string, string>,
   registeredIds?: string[],
+  options?: {
+    maxYears?: number;
+    activeMajorId?: string;
+    creditLimit?: number;
+  },
 ): Record<string, string> {
   const next = { ...existingPlanned };
   const isSummer = targetSemester.includes("صيفي");
-  const creditLimit = isSummer ? 10 : 19;
+  const creditLimit =
+    typeof options?.creditLimit === "number" &&
+    Number.isFinite(options.creditLimit) &&
+    options.creditLimit > 0
+      ? options.creditLimit
+      : isSummer
+        ? 10
+        : 19;
 
   const registeredSet = new Set<string>(registeredIds || []);
 
@@ -407,17 +451,68 @@ export function autoPopulateUpcomingSemester(
   const recommendedForSemester = courses.filter((c) => {
     if (passedSet.has(c.id) || registeredSet.has(c.id) || next[c.id])
       return false;
-    const rec = getRecommendedSemesterOfCourse(c);
+    const rec = getRecommendedSemesterOfCourse(
+      c,
+      options?.activeMajorId,
+      options?.maxYears,
+    );
     return rec === targetSemester;
   });
 
+  const isElectiveCategory = (cat?: string) =>
+    cat === "متطلب جامعة اختياري" ||
+    cat === "متطلب كلية اختياري" ||
+    cat === "متطلب تخصص اختياري";
+
+  // Count how many electives are already planned in this semester
+  let plannedElectivesCount = Object.entries(next)
+    .filter(([, s]) => s === targetSemester)
+    .filter(([id]) => isElectiveCategory(coursesById.get(id)?.category)).length;
+
+  // Build dependency unlock map to prioritize bottleneck prerequisite courses
+  const unlockCount = new Map<string, number>();
+  for (const c of courses) {
+    for (const p of c.prerequisites || []) {
+      const pIds = String(p)
+        .split(/[/|]|\s+OR\s+/i)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      for (const pId of pIds) {
+        unlockCount.set(pId, (unlockCount.get(pId) || 0) + 1);
+      }
+    }
+  }
+
+  const getAcademicPriority = (cat: string) => {
+    if (cat === "متطلب استدراكي إجباري") return 0;
+    if (cat === "متطلب تخصص إجباري" || cat === "متطلب كلية إجباري") return 1;
+    if (cat === "متطلب جامعة إجباري") return 2;
+    if (cat === "متطلب تخصص اختياري") return 3;
+    return 4; // متطلب جامعة/كلية اختياري
+  };
+
+  recommendedForSemester.sort((a, b) => {
+    const pA = getAcademicPriority(a.category);
+    const pB = getAcademicPriority(b.category);
+    if (pA !== pB) return pA - pB;
+    const uA = unlockCount.get(a.id) || 0;
+    const uB = unlockCount.get(b.id) || 0;
+    return uB - uA;
+  });
+
   for (const course of recommendedForSemester) {
+    const isElective = isElectiveCategory(course.category);
+    if (isElective && plannedElectivesCount >= 1 && !isSummer) {
+      continue;
+    }
+
     const prereqsMet = (course.prerequisites || []).every((p) =>
-      satisfiedPrereqs.has(p),
+      isPrerequisiteSatisfied(String(p), satisfiedPrereqs),
     );
     if (prereqsMet && currentHours + course.credits <= creditLimit) {
       next[course.id] = targetSemester;
       currentHours += course.credits;
+      if (isElective) plannedElectivesCount++;
     }
   }
 
@@ -433,14 +528,18 @@ export function autoPopulateUpcomingSemester(
           c.category !== "متطلب كلية إجباري"
         )
           return false;
-        const rec = getRecommendedSemesterOfCourse(c);
+        const rec = getRecommendedSemesterOfCourse(
+          c,
+          options?.activeMajorId,
+          options?.maxYears,
+        );
         const recIdx = REGULAR_SEMESTERS.indexOf(rec as any);
         return recIdx >= 0 && recIdx < targetIdx;
       });
 
       for (const course of earlierMissing) {
         const prereqsMet = (course.prerequisites || []).every((p) =>
-          satisfiedPrereqs.has(p),
+          isPrerequisiteSatisfied(String(p), satisfiedPrereqs),
         );
         if (prereqsMet && currentHours + course.credits <= creditLimit) {
           next[course.id] = targetSemester;

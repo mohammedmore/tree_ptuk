@@ -58,7 +58,7 @@ export const isCourseAvailableInSemester = (
 export const getSemesterType = (semesterName: string): SemesterType | null => {
   const semesterIndex = SEMESTERS.indexOf(semesterName);
   if (semesterIndex < 0) return null;
-  return SEMESTER_TYPES[semesterIndex % SEMESTER_TYPES.length];
+  return SEMESTER_TYPES[semesterIndex % SEMESTER_TYPES.length] ?? null;
 };
 
 /**
@@ -95,5 +95,5 @@ export const formatOfferings = (
   if (translated.length === 2) {
     return `${translated[0]} و${translated[1]}`;
   }
-  return translated[0];
+  return translated[0] ?? "غير محدد";
 };

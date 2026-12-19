@@ -15,7 +15,17 @@ export function lazyWithRetry<T extends ComponentType<any>>(
       new Promise<{ default: T }>((resolve, reject) => {
         const attempt = (retriesLeft: number) => {
           factory()
-            .then(resolve)
+            .then((mod) => {
+              if (typeof window !== "undefined") {
+                try {
+                  const storageKey = `retry_chunk_${window.location.pathname}_${window.location.hash}`;
+                  window.sessionStorage.removeItem(storageKey);
+                } catch {
+                  // Ignore storage access restrictions
+                }
+              }
+              resolve(mod);
+            })
             .catch((error: unknown) => {
               const errorMsg =
                 error instanceof Error ? error.message : String(error);
@@ -24,7 +34,9 @@ export function lazyWithRetry<T extends ComponentType<any>>(
                   "Failed to fetch dynamically imported module",
                 ) ||
                 errorMsg.includes("Loading chunk") ||
-                errorMsg.includes("dynamically imported");
+                errorMsg.includes("dynamically imported") ||
+                errorMsg.includes("Importing a module script failed") ||
+                errorMsg.includes("ChunkLoadError");
 
               if (retriesLeft > 0) {
                 setTimeout(() => attempt(retriesLeft - 1), interval);
@@ -34,14 +46,19 @@ export function lazyWithRetry<T extends ComponentType<any>>(
               // In browser environments: stale chunk hashes or dev server restarts can be recovered
               // with a single hard page reload before giving up to the ErrorBoundary.
               if (isChunkError && typeof window !== "undefined") {
-                const storageKey = `retry_chunk_${window.location.pathname}_${window.location.hash}`;
-                const hasAutoReloaded = sessionStorage.getItem(storageKey);
-                if (!hasAutoReloaded) {
-                  sessionStorage.setItem(storageKey, "true");
-                  window.location.reload();
-                  return;
+                try {
+                  const storageKey = `retry_chunk_${window.location.pathname}_${window.location.hash}`;
+                  const hasAutoReloaded =
+                    window.sessionStorage.getItem(storageKey);
+                  if (!hasAutoReloaded) {
+                    window.sessionStorage.setItem(storageKey, "true");
+                    window.location.reload();
+                    return;
+                  }
+                  window.sessionStorage.removeItem(storageKey);
+                } catch {
+                  // Ignore storage access restrictions
                 }
-                sessionStorage.removeItem(storageKey);
               }
 
               reject(error);

@@ -16,3 +16,8 @@ export function recordFailedLogin(studentId: string): any;
 export function recordSuccessfulLogin(studentId: string): void;
 export function hydrateSecurityStateFromDb(): void;
 export function sanitizeStudentRecordForClient(record: any): any;
+export function hashStudentPassword(password: string): any;
+export function verifyStudentPassword(
+  password: string,
+  storedHash: string,
+): any;

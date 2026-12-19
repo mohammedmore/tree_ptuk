@@ -4,7 +4,7 @@
  * to IndexedDB, preventing UI freezing during searches and schedule solving.
  */
 
-import type { CatalogCourse, CatalogSection } from "./scheduleSolver";
+import type { CatalogCourse } from "./scheduleSolver";
 
 export function normalizeSearchText(value: unknown): string {
   return String(value ?? "")
