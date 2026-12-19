@@ -16,6 +16,7 @@ import {
 } from "../majorsData.js";
 import { hashStudentPassword, verifyStudentPassword } from "./securityVault.js";
 import { edugateCircuitBreaker } from "../utils/circuitBreaker.js";
+import { waitForPrimeFacesIdle } from "./scrapers/edugateSession.js";
 import {
   EDUGATE_PLAN_SOURCE,
   normalizeEdugateMajorPlan,
@@ -2199,7 +2200,7 @@ export async function authenticateAndSyncStudent(
       });
 
       // Expand all collapsed accordions and tree togglers on the study plan page and force visibility
-      await page
+      const clickedShow = await page
         .evaluate(() => {
           document
             .querySelectorAll(
@@ -2231,22 +2232,92 @@ export async function authenticateAndSyncStudent(
               t.click();
             } catch {}
           });
-          const showBtn = Array.from(
-            document.querySelectorAll(
-              "button, input[type='submit'], .ui-button",
-            ),
-          ).find((b) => {
-            const t = (b.textContent || b.innerText || b.value || "").trim();
-            return t === "عرض" || t === "بحث" || t.includes("عرض الخطة");
-          });
-          if (showBtn) {
+          const clickableSelector =
+            "a, button, input[type='submit'], .ui-button, .ui-commandlink, [onclick], [role='button']";
+          const labelsForOtherCards = ["المواد المجتازة", "المواد المتبقية"];
+          const elementText = (element) =>
+            (
+              element.innerText ||
+              element.textContent ||
+              element.value ||
+              element.getAttribute("aria-label") ||
+              element.getAttribute("title") ||
+              ""
+            )
+              .replace(/\s+/g, " ")
+              .trim();
+          const matchesOtherCard = (element) =>
+            labelsForOtherCards.some((label) =>
+              elementText(element).includes(label),
+            );
+          const click = (element) => {
+            if (!element || matchesOtherCard(element)) return false;
             try {
-              showBtn.click();
-            } catch {}
+              element.click();
+              return true;
+            } catch {
+              return false;
+            }
+          };
+          const clickableElements = Array.from(
+            document.querySelectorAll(clickableSelector),
+          );
+          const analyzePlan = clickableElements.find((element) =>
+            elementText(element).includes("تحليل الخطة"),
+          );
+          if (click(analyzePlan)) return true;
+
+          const planHeadings = Array.from(document.querySelectorAll("body *"))
+            .filter(
+              (element) =>
+                elementText(element).includes("تحليل الخطة") &&
+                !matchesOtherCard(element),
+            )
+            .sort(
+              (left, right) =>
+                elementText(left).length - elementText(right).length,
+            );
+          for (const heading of planHeadings) {
+            let container = heading;
+            for (let level = 0; level <= 3 && container; level++) {
+              if (matchesOtherCard(container)) break;
+              if (container.matches(clickableSelector) && click(container)) {
+                return true;
+              }
+              const cardAction = Array.from(
+                container.querySelectorAll(clickableSelector),
+              ).find((element) => !matchesOtherCard(element));
+              if (click(cardAction)) return true;
+              container = container.parentElement;
+            }
           }
+
+          const existingAction = clickableElements.find((element) => {
+            const text = elementText(element);
+            return (
+              text === "عرض" ||
+              text === "بحث" ||
+              text.includes("عرض الخطة") ||
+              text.includes("استعراض")
+            );
+          });
+          if (click(existingAction)) return true;
+          return false;
         })
-        .catch(() => {});
-      await page.waitForTimeout(300);
+        .catch(() => false);
+      if (clickedShow) {
+        await waitForPrimeFacesIdle(page, 12000);
+        await page
+          .waitForFunction(
+            () =>
+              Array.from(document.querySelectorAll("table tr")).some((row) =>
+                /[0-9٠-٩]{6,8}/.test(row.innerText || row.textContent || ""),
+              ),
+            null,
+            { timeout: 10000 },
+          )
+          .catch(() => {});
+      }
 
       const scrapedPlanResult = await page.evaluate(() => {
         function norm(s) {
@@ -2270,8 +2341,18 @@ export async function authenticateAndSyncStudent(
           return norm(clone.textContent || clone.innerText || "").trim();
         }
 
+        function isPureStatusOrLabel(value) {
+          return /^(?:الحالة|status|ناجح(?:ة)?|راسب(?:ة)?|محتسب|معفى|معفاة|معادل(?:ة)?|مسجل(?:ة)?|منسحب|قيد الدراسة|غير مكتمل|حرمان|غياب|اجتياز)$/i.test(
+            value.trim(),
+          );
+        }
+
         function categoryFromText(text) {
-          const mandatory = text.includes("إجباري") || text.includes("إجبارية");
+          const mandatory =
+            text.includes("إجباري") ||
+            text.includes("إجبارية") ||
+            text.includes("اجباري") ||
+            text.includes("اجبارية");
           const elective =
             text.includes("اختياري") || text.includes("اختيارية");
           if (
@@ -2425,7 +2506,8 @@ export async function authenticateAndSyncStudent(
                   c !== code &&
                   c.length > 3 &&
                   !/^\d+(\.\d+)?$/.test(c) &&
-                  !/(ناجح|راسب|محتسب|معفى|معفاة|مسجل|معادل|منسحب|متطلب|إجباري|اختياري)/i.test(
+                  !isPureStatusOrLabel(c) &&
+                  !/(ناجح|راسب|محتسب|معفى|معفاة|مسجل|مسجلة|معادل|معادلة|منسحب|متطلب|إجباري|اختياري)/i.test(
                     c,
                   ),
               );
@@ -2485,12 +2567,17 @@ export async function authenticateAndSyncStudent(
               fullRowText.includes("معفى") ||
               fullRowText.includes("معفاة") ||
               fullRowText.includes("ناجح") ||
+              fullRowText.includes("ناجحة") ||
               fullRowText.includes("محتسب") ||
-              fullRowText.includes("معادل");
+              fullRowText.includes("معادل") ||
+              fullRowText.includes("معادلة");
 
             const isRegistered =
               !isCompleted &&
+              !fullRowText.includes("راسب") &&
+              !fullRowText.includes("راسبة") &&
               (fullRowText.includes("مسجل") ||
+                fullRowText.includes("مسجلة") ||
                 fullRowText.includes("قيد الدراسة"));
 
             results.push({
@@ -2591,6 +2678,13 @@ export async function authenticateAndSyncStudent(
           totalDegreeCredits: scrapedTotalCredits,
         };
       });
+      const scrapedCourseCount =
+        scrapedPlanResult && Array.isArray(scrapedPlanResult.courses)
+          ? scrapedPlanResult.courses.length
+          : 0;
+      console.log(
+        `[majorPlan] clickedShow=${clickedShow} scrapedCourses=${scrapedCourseCount}`,
+      );
 
       if (
         scrapedPlanResult &&
