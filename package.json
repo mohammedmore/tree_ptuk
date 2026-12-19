@@ -15,7 +15,7 @@
     "format:check": "npx prettier --check .",
     "sync": "node scripts/autoSync.js",
     "sync:schedule": "node scripts/localAutoSync.js",
-    "test": "node scripts/audit-illusions.js && node --import tsx --test --test-concurrency=1 tests/*.test.ts"
+    "test": "node scripts/audit-illusions.js && node --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.2",

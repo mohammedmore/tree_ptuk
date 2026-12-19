@@ -10,6 +10,7 @@ import {
 } from "../sqliteDb.js";
 
 const scryptAsync = promisify(crypto.scrypt);
+const SCRYPT_OPTIONS = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12; // 96 bits for GCM
@@ -123,8 +124,7 @@ function getSessionSigningKey() {
 }
 
 /**
- * Constant-time string comparison to prevent timing attacks.
- * Uses SHA-256 hashing to guarantee equal buffer lengths.
+ * Constant-time comparison for equal-length strings to prevent timing attacks.
  * @param {string} a
  * @param {string} b
  * @returns {boolean}
@@ -133,15 +133,10 @@ export function timingSafeEqualStrings(a, b) {
   if (typeof a !== "string" || typeof b !== "string") {
     return false;
   }
-  const hashA = crypto
-    .createHmac("sha256", EPHEMERAL_PROCESS_SECRET)
-    .update(a)
-    .digest();
-  const hashB = crypto
-    .createHmac("sha256", EPHEMERAL_PROCESS_SECRET)
-    .update(b)
-    .digest();
-  return crypto.timingSafeEqual(hashA, hashB);
+  const bufferA = Buffer.from(a);
+  const bufferB = Buffer.from(b);
+  if (bufferA.length !== bufferB.length) return false;
+  return crypto.timingSafeEqual(bufferA, bufferB);
 }
 
 /**
@@ -154,7 +149,7 @@ export function timingSafeEqualStrings(a, b) {
 export async function hashStudentPassword(password) {
   if (typeof password !== "string" || !password) return "";
   const salt = crypto.randomBytes(16).toString("hex");
-  const derived = await scryptAsync(password, salt, 32);
+  const derived = await scryptAsync(password, salt, 32, SCRYPT_OPTIONS);
   return `${salt}:${Buffer.from(derived).toString("hex")}`;
 }
 
@@ -178,7 +173,7 @@ export async function verifyStudentPassword(password, storedHash) {
   const [salt, expectedHash] = parts;
   if (!salt || !expectedHash) return false;
   try {
-    const derived = await scryptAsync(password, salt, 32);
+    const derived = await scryptAsync(password, salt, 32, SCRYPT_OPTIONS);
     const computedHash = Buffer.from(derived).toString("hex");
     return timingSafeEqualStrings(computedHash, expectedHash);
   } catch {
