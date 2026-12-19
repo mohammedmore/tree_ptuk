@@ -303,20 +303,24 @@ export function App() {
               )}
 
               {currentRoute === "registration" && (
-                <RegistrationPage
-                  courses={academic.courses}
-                  selectedSemester={activeSem}
-                  isAdmin={shell.isAdmin}
-                  currentWeeklySchedule={
-                    schedule.weeklySchedule[activeSem] || {}
-                  }
-                  onApplyRegisteredSchedule={(sch) => {
-                    schedule.adoptSemesterSchedule(activeSem, sch);
-                    shell.showAppToast("تم تطبيق الجدول الدراسي المسجل بنجاح.");
-                  }}
-                  onNavigateToSchedule={() => navigateTo("schedule")}
-                  onOpenCalendarModal={() => ui.setCalendarModalOpen(true)}
-                />
+                <div data-feature-tour="registration-status">
+                  <RegistrationPage
+                    courses={academic.courses}
+                    selectedSemester={activeSem}
+                    isAdmin={shell.isAdmin}
+                    currentWeeklySchedule={
+                      schedule.weeklySchedule[activeSem] || {}
+                    }
+                    onApplyRegisteredSchedule={(sch) => {
+                      schedule.adoptSemesterSchedule(activeSem, sch);
+                      shell.showAppToast(
+                        "تم تطبيق الجدول الدراسي المسجل بنجاح.",
+                      );
+                    }}
+                    onNavigateToSchedule={() => navigateTo("schedule")}
+                    onOpenCalendarModal={() => ui.setCalendarModalOpen(true)}
+                  />
+                </div>
               )}
 
               {currentRoute === "login" && (

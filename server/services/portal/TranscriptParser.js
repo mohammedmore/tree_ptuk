@@ -331,6 +331,7 @@ export class TranscriptParser {
     parsedGpa = null,
     scrapedExams = [],
     scrapedPlanCourses = [],
+    parsedExemptionData = null,
   } = {}) {
     const passedCourseIds = new Set();
     const registeredCourseIds = new Set();
@@ -454,7 +455,7 @@ export class TranscriptParser {
     );
 
     const { exemptionExams: parsedExams, passedCourseCodes } =
-      parseExemptionExamRows(scrapedExams);
+      parsedExemptionData || parseExemptionExamRows(scrapedExams);
     const exemptionExams = [...parsedExams];
 
     for (const code of passedCourseCodes) {

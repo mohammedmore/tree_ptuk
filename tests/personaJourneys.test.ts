@@ -1289,7 +1289,7 @@ describe("Milestone 3: 10-Student Persona Multi-Angle Evaluation Suite", () => {
   // Remedial Arabic 13010006 workload/tuition billing vs degree exclusion
   // ==========================================================================
   describe("Persona 7: Ahmad Darwish (Remedial Freshman)", () => {
-    test("P7.1: Tawjihi placement exam exemption rules parse accurately", () => {
+    test("P7.1: Placement exam results without listed course codes do not create exemptions", () => {
       const mockScraped = [
         {
           examName: "امتحان مستوى لغة انجليزية",
@@ -1311,13 +1311,15 @@ describe("Milestone 3: 10-Student Persona Multi-Angle Evaluation Suite", () => {
 
       const { passedCourseCodes } = parseExemptionExamRows(mockScraped);
       assert.ok(passedCourseCodes instanceof Set);
-      assert.ok(
+      assert.equal(
         passedCourseCodes.has("15200099"),
-        "English score 84 exempts Remedial English 15200099",
+        false,
+        "A passing English exam without listed course codes must not infer exemptions",
       );
-      assert.ok(
+      assert.equal(
         passedCourseCodes.has("15200106"),
-        "English score 84 exempts English 1 15200106",
+        false,
+        "A passing English exam without listed course codes must not infer exemptions",
       );
       assert.equal(
         passedCourseCodes.has("13010006"),

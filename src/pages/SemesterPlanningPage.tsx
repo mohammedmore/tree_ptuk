@@ -37,34 +37,36 @@ export const SemesterPlanningPage: React.FC<SemesterPlanningPageProps> = (
         </div>
       )}
 
-      <PlanningHeader
-        onNavigateBackToPlan={props.onNavigateBackToPlan}
-        isTranscriptSemester={vm.isTranscriptSemester}
-        activeTranscriptRecord={vm.activeTranscriptRecord}
-        hasAcademicWarning={vm.hasAcademicWarning}
-        isAutoHighGpaEligible={vm.isAutoHighGpaEligible}
-        localHighGpa={vm.localHighGpa}
-        setLocalHighGpa={vm.setLocalHighGpa}
-        creditLimit={vm.creditLimit}
-        activeSemester={vm.activeSemester}
-        setCurrentPlanningSemester={vm.setCurrentPlanningSemester}
-        scopedSemesters={vm.scopedSemesters}
-        transcriptSemestersMap={vm.transcriptSemestersMap}
-        upcomingPlanningSemester={vm.upcomingPlanningSemester}
-        layoutView={vm.layoutView}
-        setLayoutView={vm.setLayoutView}
-        autoPlanMenuRef={vm.autoPlanMenuRef}
-        showAutoPlanDropdown={vm.showAutoPlanDropdown}
-        setShowAutoPlanDropdown={vm.setShowAutoPlanDropdown}
-        handleAutoPlanToGraduation={vm.handleAutoPlanToGraduation}
-        moreActionsRef={vm.moreActionsRef}
-        showMoreActions={vm.showMoreActions}
-        setShowMoreActions={vm.setShowMoreActions}
-        scenarios={vm.scenarios}
-        activeScenarioId={vm.activeScenarioId}
-        handleSwitchScenario={vm.handleSwitchScenario}
-        handleSaveNewScenario={vm.handleSaveNewScenario}
-      />
+      <div data-feature-tour="semester-select semester-layout semester-auto-plan semester-plan-options">
+        <PlanningHeader
+          onNavigateBackToPlan={props.onNavigateBackToPlan}
+          isTranscriptSemester={vm.isTranscriptSemester}
+          activeTranscriptRecord={vm.activeTranscriptRecord}
+          hasAcademicWarning={vm.hasAcademicWarning}
+          isAutoHighGpaEligible={vm.isAutoHighGpaEligible}
+          localHighGpa={vm.localHighGpa}
+          setLocalHighGpa={vm.setLocalHighGpa}
+          creditLimit={vm.creditLimit}
+          activeSemester={vm.activeSemester}
+          setCurrentPlanningSemester={vm.setCurrentPlanningSemester}
+          scopedSemesters={vm.scopedSemesters}
+          transcriptSemestersMap={vm.transcriptSemestersMap}
+          upcomingPlanningSemester={vm.upcomingPlanningSemester}
+          layoutView={vm.layoutView}
+          setLayoutView={vm.setLayoutView}
+          autoPlanMenuRef={vm.autoPlanMenuRef}
+          showAutoPlanDropdown={vm.showAutoPlanDropdown}
+          setShowAutoPlanDropdown={vm.setShowAutoPlanDropdown}
+          handleAutoPlanToGraduation={vm.handleAutoPlanToGraduation}
+          moreActionsRef={vm.moreActionsRef}
+          showMoreActions={vm.showMoreActions}
+          setShowMoreActions={vm.setShowMoreActions}
+          scenarios={vm.scenarios}
+          activeScenarioId={vm.activeScenarioId}
+          handleSwitchScenario={vm.handleSwitchScenario}
+          handleSaveNewScenario={vm.handleSaveNewScenario}
+        />
+      </div>
 
       {vm.layoutView === "multi" ? (
         <MultiColumnRoadmapView
@@ -103,54 +105,64 @@ export const SemesterPlanningPage: React.FC<SemesterPlanningPageProps> = (
         />
       ) : (
         <div className="flex-1 flex flex-col md:flex-row divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-[var(--line)] overflow-hidden min-h-0">
-          <AvailableCoursesPanel
-            searchQuery={vm.searchQuery}
-            setSearchQuery={vm.setSearchQuery}
-            hourFilter={vm.hourFilter}
-            setHourFilter={vm.setHourFilter}
-            availableCoursesCount={vm.availableCoursesCount}
-            groupedAvailable={vm.groupedAvailable}
-            collapsedCategories={vm.collapsedCategories}
-            setCollapsedCategories={vm.setCollapsedCategories}
-            areAllOpen={vm.areAllOpen}
-            handleToggleAllCategories={vm.handleToggleAllCategories}
-            effectiveCategoryRequirements={vm.effectiveCategoryRequirements}
-            categoryProgress={vm.categoryProgress}
-            activeSemester={vm.activeSemester}
-            currentSemesterPlannedIds={vm.currentSemesterPlannedIds}
-            plannedCourses={props.plannedCourses}
-            lockedSemesters={vm.lockedSemesters}
-            completedCourses={props.completedCourses}
-            allPrev={vm.allPrev}
-            bottleneckMap={vm.bottleneckMap}
-            checkCourseSeasonality={checkCourseSeasonality}
-            checkCoursePrerequisites={vm.checkPrereqsForSemester}
-            handleAddCourse={vm.handleAddCourse}
-            handleRemoveCourse={vm.handleRemoveCourse}
-          />
+          <div
+            data-feature-tour="semester-course-pool semester-course-details"
+            className="flex-1 min-w-0"
+          >
+            <AvailableCoursesPanel
+              searchQuery={vm.searchQuery}
+              setSearchQuery={vm.setSearchQuery}
+              hourFilter={vm.hourFilter}
+              setHourFilter={vm.setHourFilter}
+              availableCoursesCount={vm.availableCoursesCount}
+              groupedAvailable={vm.groupedAvailable}
+              collapsedCategories={vm.collapsedCategories}
+              setCollapsedCategories={vm.setCollapsedCategories}
+              areAllOpen={vm.areAllOpen}
+              handleToggleAllCategories={vm.handleToggleAllCategories}
+              effectiveCategoryRequirements={vm.effectiveCategoryRequirements}
+              categoryProgress={vm.categoryProgress}
+              activeSemester={vm.activeSemester}
+              currentSemesterPlannedIds={vm.currentSemesterPlannedIds}
+              plannedCourses={props.plannedCourses}
+              lockedSemesters={vm.lockedSemesters}
+              completedCourses={props.completedCourses}
+              allPrev={vm.allPrev}
+              bottleneckMap={vm.bottleneckMap}
+              checkCourseSeasonality={checkCourseSeasonality}
+              checkCoursePrerequisites={vm.checkPrereqsForSemester}
+              handleAddCourse={vm.handleAddCourse}
+              handleRemoveCourse={vm.handleRemoveCourse}
+            />
+          </div>
 
-          <PlannedCoursesPanel
-            activeSemester={vm.activeSemester}
-            currentSemesterPlannedIds={vm.currentSemesterPlannedIds}
-            coursesById={vm.coursesById}
-            lockedSemesters={vm.lockedSemesters}
-            scheduleFeasibility={vm.scheduleFeasibility}
-            bottleneckMap={vm.bottleneckMap}
-            checkCoursePrerequisites={vm.checkPrereqsForSemester}
-            checkCourseSeasonality={checkCourseSeasonality}
-            handleToggleLockSemester={vm.handleToggleLockSemester}
-            handleAutoSuggestForActiveSemester={
-              vm.handleAutoSuggestForActiveSemester
-            }
-            handleClearSemester={vm.handleClearSemester}
-            handleRemoveCourse={vm.handleRemoveCourse}
-            handleCommitSemester={vm.handleCommitSemester}
-            currentPlannedCredits={vm.currentPlannedCredits}
-            creditLimit={vm.creditLimit}
-            isOverLimit={vm.isOverLimit}
-            excessCredits={vm.excessCredits}
-            estimatedTuition={vm.estimatedTuition}
-          />
+          <div
+            data-feature-tour="semester-schedule semester-summary"
+            className="flex-1 min-w-0"
+          >
+            <PlannedCoursesPanel
+              activeSemester={vm.activeSemester}
+              currentSemesterPlannedIds={vm.currentSemesterPlannedIds}
+              coursesById={vm.coursesById}
+              lockedSemesters={vm.lockedSemesters}
+              scheduleFeasibility={vm.scheduleFeasibility}
+              bottleneckMap={vm.bottleneckMap}
+              checkCoursePrerequisites={vm.checkPrereqsForSemester}
+              checkCourseSeasonality={checkCourseSeasonality}
+              handleToggleLockSemester={vm.handleToggleLockSemester}
+              handleAutoSuggestForActiveSemester={
+                vm.handleAutoSuggestForActiveSemester
+              }
+              handleClearSemester={vm.handleClearSemester}
+              handleRemoveCourse={vm.handleRemoveCourse}
+              handleCommitSemester={vm.handleCommitSemester}
+              currentPlannedCredits={vm.currentPlannedCredits}
+              creditLimit={vm.creditLimit}
+              isOverLimit={vm.isOverLimit}
+              excessCredits={vm.excessCredits}
+              estimatedTuition={vm.estimatedTuition}
+            />
+          </div>
         </div>
       )}
 

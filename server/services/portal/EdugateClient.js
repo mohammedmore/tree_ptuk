@@ -14,6 +14,8 @@ import {
 } from "./TranscriptParser.js";
 import { CurriculumBuilder } from "./CurriculumBuilder.js";
 import { DemoProfileGenerator } from "./DemoProfileGenerator.js";
+import { normalizeEdugateMajorPlan } from "../majorPlanParser.js";
+import { parseExemptionExamRows } from "../exemptionExamParser.js";
 import {
   domExtractLandingMetadata,
   parseLandingTextMetadata,
@@ -745,21 +747,15 @@ export class EdugateClient {
               domExtractMajorPlanData,
             );
 
-            if (
-              scrapedPlanResult &&
-              typeof scrapedPlanResult === "object" &&
-              !Array.isArray(scrapedPlanResult)
-            ) {
-              scrapedPlanCourses = scrapedPlanResult.courses || [];
-              scrapedMajorCategoryRequirements =
-                scrapedPlanResult.categoryRequirements || {};
-              scrapedMajorTotalCredits =
-                scrapedPlanResult.totalDegreeCredits || 0;
-            } else {
-              scrapedPlanCourses = Array.isArray(scrapedPlanResult)
-                ? scrapedPlanResult
-                : [];
-            }
+            const normalizedPlan = normalizeEdugateMajorPlan(
+              Array.isArray(scrapedPlanResult)
+                ? { courses: scrapedPlanResult }
+                : scrapedPlanResult,
+            );
+            scrapedPlanCourses = normalizedPlan.courses;
+            scrapedMajorCategoryRequirements =
+              normalizedPlan.categoryRequirements;
+            scrapedMajorTotalCredits = normalizedPlan.totalDegreeCredits;
           } catch (planErr) {
             console.warn(`⚠️ تعذر جلب صفحة الخطة الدراسية: ${planErr.message}`);
           }
@@ -769,6 +765,7 @@ export class EdugateClient {
             parsedGpa,
             scrapedExams,
             scrapedPlanCourses,
+            parsedExemptionData: parseExemptionExamRows(scrapedExams),
           });
 
           const {

@@ -296,28 +296,30 @@ export const WeeklySchedulePage: React.FC<WeeklySchedulePageProps> = ({
       dir="rtl"
       className="w-full min-h-[calc(100dvh-var(--topbar-h))] bg-[var(--bg)] flex flex-col text-[var(--text)]"
     >
-      <ScheduleHeader
-        syncTimeText={syncTimeText}
-        scheduledCount={scheduledList.length}
-        gapStats={gapStats}
-        selectedSemester={selectedSemester}
-        onChangeSemester={setSelectedSemester}
-        onOpenSolver={handleOpenSolver}
-        isExportingPng={isExportingPng}
-        onExportPng={handleExportPng}
-        onExportICal={() =>
-          exportScheduleToICal(currentSchedule, selectedSemester, coursesById)
-        }
-        onPrint={() => window.print()}
-        onShareSchedule={onShareSchedule}
-        drafts={drafts}
-        activeDraftId={activeDraftId}
-        onSelectDraft={handleSelectDraft}
-        onCreateNewDraft={handleCreateNewDraft}
-        onDuplicateDraft={handleDuplicateDraft}
-        onDeleteDraft={handleDeleteDraft}
-        onRenameDraft={handleRenameDraft}
-      />
+      <div data-feature-tour="schedule-semester schedule-export-share schedule-drafts">
+        <ScheduleHeader
+          syncTimeText={syncTimeText}
+          scheduledCount={scheduledList.length}
+          gapStats={gapStats}
+          selectedSemester={selectedSemester}
+          onChangeSemester={setSelectedSemester}
+          onOpenSolver={handleOpenSolver}
+          isExportingPng={isExportingPng}
+          onExportPng={handleExportPng}
+          onExportICal={() =>
+            exportScheduleToICal(currentSchedule, selectedSemester, coursesById)
+          }
+          onPrint={() => window.print()}
+          onShareSchedule={onShareSchedule}
+          drafts={drafts}
+          activeDraftId={activeDraftId}
+          onSelectDraft={handleSelectDraft}
+          onCreateNewDraft={handleCreateNewDraft}
+          onDuplicateDraft={handleDuplicateDraft}
+          onDeleteDraft={handleDeleteDraft}
+          onRenameDraft={handleRenameDraft}
+        />
+      </div>
 
       {conflictCount > 0 && (
         <div
@@ -351,25 +353,32 @@ export const WeeklySchedulePage: React.FC<WeeklySchedulePageProps> = ({
         </div>
       )}
 
-      <ScheduleMobileAgenda
-        mobileDayIdx={mobileDayIdx}
-        onChangeMobileDayIdx={setMobileDayIdx}
-        scheduledList={scheduledList}
-        courseColorIndexMap={courseColorIndexMap}
-        onSelectEntry={setSelectedEntryDetails}
-        onOpenSwapModal={setSwapCourseTarget}
-      />
+      <div data-feature-tour="schedule-view">
+        <ScheduleMobileAgenda
+          mobileDayIdx={mobileDayIdx}
+          onChangeMobileDayIdx={setMobileDayIdx}
+          scheduledList={scheduledList}
+          courseColorIndexMap={courseColorIndexMap}
+          onSelectEntry={setSelectedEntryDetails}
+          onOpenSwapModal={setSwapCourseTarget}
+        />
+      </div>
 
-      <ScheduleDesktopGrid
-        scheduledList={scheduledList}
-        scheduleGaps={scheduleGaps}
-        courseColorIndexMap={courseColorIndexMap}
-        currentDayIdx={currentDayIdx}
-        currentMinutesFrom8={currentMinutesFrom8}
-        onSelectEntry={setSelectedEntryDetails}
-        onOpenSwapModal={setSwapCourseTarget}
-        onOpenSolver={handleOpenSolver}
-      />
+      <div
+        data-feature-tour="schedule-view schedule-course-actions"
+        className="flex-1 min-h-0"
+      >
+        <ScheduleDesktopGrid
+          scheduledList={scheduledList}
+          scheduleGaps={scheduleGaps}
+          courseColorIndexMap={courseColorIndexMap}
+          currentDayIdx={currentDayIdx}
+          currentMinutesFrom8={currentMinutesFrom8}
+          onSelectEntry={setSelectedEntryDetails}
+          onOpenSwapModal={setSwapCourseTarget}
+          onOpenSolver={handleOpenSolver}
+        />
+      </div>
 
       <OnlineCoursesPanel
         items={unscheduledOrOnlineList}

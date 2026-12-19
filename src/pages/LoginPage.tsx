@@ -284,6 +284,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             </div>
 
             <form
+              data-feature-tour="login-form"
               onSubmit={handleLogin}
               noValidate
               className="space-y-[var(--s-4)]"
@@ -385,7 +386,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div
+                data-feature-tour="login-options"
+                className="flex flex-wrap items-center justify-between gap-2 pt-1"
+              >
                 <div className="flex items-center gap-2">
                   <input
                     id="remember-me"

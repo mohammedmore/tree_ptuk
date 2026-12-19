@@ -288,91 +288,100 @@ export const CoursesPage: React.FC<CoursesPageProps> = ({
         />
       </div>
 
-      <CoursesHeaderFilters
-        syncTimeText={syncTimeText}
-        totalEquivalentCredits={catalogState.totalEquivalentCredits}
-        viewMode={viewMode}
-        onChangeViewMode={setViewMode}
-        activeMajorName={activeMajorName}
-        onSelectMajor={onSelectMajor}
-        searchQuery={searchQuery}
-        onChangeSearchQuery={setSearchQuery}
-        statusFilter={statusFilter}
-        onChangeStatusFilter={setStatusFilter}
-        totalCoursesCount={courses.length}
-        availableCount={catalogState.availableCoursesSet.size}
-        completedCount={completedCourses.size}
-        remainingCount={catalogState.remainingCoursesSet.size}
-        trackedCount={tracking.trackedList.length}
-        seasonalFilter={seasonalFilter}
-        onChangeSeasonalFilter={setSeasonalFilter}
-        allInstructors={catalogState.allInstructors}
-        doctorCourseCountMap={catalogState.doctorCourseCountMap}
-        selectedInstructor={selectedInstructor}
-        onSelectInstructor={setSelectedInstructor}
-        onOpenDoctorSchedule={setDoctorScheduleModalName}
-        categories={catalogState.categories}
-        categoryFilter={categoryFilter}
-        onChangeCategoryFilter={setCategoryFilter}
-        electiveBuckets={catalogState.electiveBuckets}
-      />
+      <div data-feature-tour="courses-view courses-search courses-categories courses-instructors courses-status">
+        <CoursesHeaderFilters
+          syncTimeText={syncTimeText}
+          totalEquivalentCredits={catalogState.totalEquivalentCredits}
+          viewMode={viewMode}
+          onChangeViewMode={setViewMode}
+          activeMajorName={activeMajorName}
+          onSelectMajor={onSelectMajor}
+          searchQuery={searchQuery}
+          onChangeSearchQuery={setSearchQuery}
+          statusFilter={statusFilter}
+          onChangeStatusFilter={setStatusFilter}
+          totalCoursesCount={courses.length}
+          availableCount={catalogState.availableCoursesSet.size}
+          completedCount={completedCourses.size}
+          remainingCount={catalogState.remainingCoursesSet.size}
+          trackedCount={tracking.trackedList.length}
+          seasonalFilter={seasonalFilter}
+          onChangeSeasonalFilter={setSeasonalFilter}
+          allInstructors={catalogState.allInstructors}
+          doctorCourseCountMap={catalogState.doctorCourseCountMap}
+          selectedInstructor={selectedInstructor}
+          onSelectInstructor={setSelectedInstructor}
+          onOpenDoctorSchedule={setDoctorScheduleModalName}
+          categories={catalogState.categories}
+          categoryFilter={categoryFilter}
+          onChangeCategoryFilter={setCategoryFilter}
+          electiveBuckets={catalogState.electiveBuckets}
+        />
+      </div>
 
-      <CoursesCatalogTable
-        viewMode={viewMode}
-        statusFilter={statusFilter}
-        permissionWarning={tracking.permissionWarning}
-        onDismissPermissionWarning={() => tracking.setPermissionWarning(null)}
-        webPushNotice={tracking.webPushNotice}
-        isBrowserNotifActive={isBrowserNotifActive}
-        onEnableWebPush={tracking.handleEnableWebPush}
-        onTestBrowserNotification={tracking.handleTestBrowserNotification}
-        yearGroups={catalogState.yearGroups}
-        collapsedYears={collapsedYears}
-        onToggleYearCollapse={(yearId) =>
-          setCollapsedYears((prev) => ({ ...prev, [yearId]: !prev[yearId] }))
-        }
-        catalogTableRef={catalogTableRef}
-        filteredCourses={catalogState.filteredCourses}
-        virtualItems={virtualItems}
-        paddingTop={paddingTop}
-        paddingBottom={paddingBottom}
-        renderRow={(c) => (
-          <CourseRow
-            key={c.id}
-            course={c}
-            courses={courses}
-            coursesById={catalogState.coursesById}
-            completedCourses={completedCourses}
-            plannedCourses={plannedCourses}
-            courseGrades={courseGrades}
-            fulfilledCategoryCourseIds={catalogState.fulfilledCategoryCourseIds}
-            availableCoursesSet={catalogState.availableCoursesSet}
-            currentDegreeCredits={currentDegreeCredits}
-            expandedCourseId={expandedCourseId}
-            onToggleExpand={(id) =>
-              setExpandedCourseId((prev) => (prev === id ? null : id))
-            }
-            statusFilter={statusFilter}
-            trackedList={tracking.trackedList}
-            trackedMap={tracking.trackedMap}
-            catalogMap={tracking.catalogMap}
-            unlockedCourses={catalogState.unlockedMap[c.id] || []}
-            activeSemesterSchedule={activeSemesterSchedule}
-            activePlanningSem={activePlanningSem}
-            onToggleComplete={onToggleComplete}
-            onToggleEquivalent={onToggleEquivalent}
-            onShowPeek={handleShowPeek}
-            onHidePeek={handleHidePeek}
-            onOpenGpaModal={setGpaModalCourse}
-            onOpenTrackingModal={tracking.setSelectedCourseForTracking}
-            onTogglePlanWithNotice={handleTogglePlanWithNotice}
-            onOpenDoctorSchedule={setDoctorScheduleModalName}
-            onSwapSection={handleSwapSection}
-            onToggleSpecificSection={tracking.handleToggleSpecificSection}
-            isSpecificSectionTracked={tracking.isSpecificSectionTracked}
-          />
-        )}
-      />
+      <div
+        data-feature-tour="courses-actions courses-export"
+        className="flex-1 min-h-0"
+      >
+        <CoursesCatalogTable
+          viewMode={viewMode}
+          statusFilter={statusFilter}
+          permissionWarning={tracking.permissionWarning}
+          onDismissPermissionWarning={() => tracking.setPermissionWarning(null)}
+          webPushNotice={tracking.webPushNotice}
+          isBrowserNotifActive={isBrowserNotifActive}
+          onEnableWebPush={tracking.handleEnableWebPush}
+          onTestBrowserNotification={tracking.handleTestBrowserNotification}
+          yearGroups={catalogState.yearGroups}
+          collapsedYears={collapsedYears}
+          onToggleYearCollapse={(yearId) =>
+            setCollapsedYears((prev) => ({ ...prev, [yearId]: !prev[yearId] }))
+          }
+          catalogTableRef={catalogTableRef}
+          filteredCourses={catalogState.filteredCourses}
+          virtualItems={virtualItems}
+          paddingTop={paddingTop}
+          paddingBottom={paddingBottom}
+          renderRow={(c) => (
+            <CourseRow
+              key={c.id}
+              course={c}
+              courses={courses}
+              coursesById={catalogState.coursesById}
+              completedCourses={completedCourses}
+              plannedCourses={plannedCourses}
+              courseGrades={courseGrades}
+              fulfilledCategoryCourseIds={
+                catalogState.fulfilledCategoryCourseIds
+              }
+              availableCoursesSet={catalogState.availableCoursesSet}
+              currentDegreeCredits={currentDegreeCredits}
+              expandedCourseId={expandedCourseId}
+              onToggleExpand={(id) =>
+                setExpandedCourseId((prev) => (prev === id ? null : id))
+              }
+              statusFilter={statusFilter}
+              trackedList={tracking.trackedList}
+              trackedMap={tracking.trackedMap}
+              catalogMap={tracking.catalogMap}
+              unlockedCourses={catalogState.unlockedMap[c.id] || []}
+              activeSemesterSchedule={activeSemesterSchedule}
+              activePlanningSem={activePlanningSem}
+              onToggleComplete={onToggleComplete}
+              onToggleEquivalent={onToggleEquivalent}
+              onShowPeek={handleShowPeek}
+              onHidePeek={handleHidePeek}
+              onOpenGpaModal={setGpaModalCourse}
+              onOpenTrackingModal={tracking.setSelectedCourseForTracking}
+              onTogglePlanWithNotice={handleTogglePlanWithNotice}
+              onOpenDoctorSchedule={setDoctorScheduleModalName}
+              onSwapSection={handleSwapSection}
+              onToggleSpecificSection={tracking.handleToggleSpecificSection}
+              isSpecificSectionTracked={tracking.isSpecificSectionTracked}
+            />
+          )}
+        />
+      </div>
 
       <GpaImpactModal
         course={gpaModalCourse}

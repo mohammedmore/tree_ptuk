@@ -345,61 +345,67 @@ export const GPAPage: React.FC<GPAPageProps> = ({
       dir="rtl"
       className="w-full max-w-[1200px] mx-auto p-4 sm:p-6 space-y-[var(--s-6)] text-[var(--text)]"
     >
-      <GpaHeaderAndStanding
-        activeMajorName={activeMajorName}
-        onSelectMajor={onSelectMajor}
-        showGradingGuide={showGradingGuide}
-        onToggleGradingGuide={() => setShowGradingGuide((prev) => !prev)}
-        isPrivacyMasked={isPrivacyMasked}
-        onTogglePrivacyMask={togglePrivacyMask}
-        standingInfo={standingInfo}
-        distinctionInfo={distinctionInfo}
-      />
+      <div data-feature-tour="gpa-standing gpa-privacy">
+        <GpaHeaderAndStanding
+          activeMajorName={activeMajorName}
+          onSelectMajor={onSelectMajor}
+          showGradingGuide={showGradingGuide}
+          onToggleGradingGuide={() => setShowGradingGuide((prev) => !prev)}
+          isPrivacyMasked={isPrivacyMasked}
+          onTogglePrivacyMask={togglePrivacyMask}
+          standingInfo={standingInfo}
+          distinctionInfo={distinctionInfo}
+        />
+      </div>
 
-      <GpaToolsAndSummary
-        probationRecoveryAnalysis={probationRecoveryAnalysis}
-        probationPlannedCredits={probationPlannedCredits}
-        onChangeProbationCredits={setProbationPlannedCredits}
-        retakeRecommendations={retakeRecommendations}
-        onAddWhatIfCourse={handleAddWhatIfCourse}
-        targetGPAInput={targetGPAInput}
-        onChangeTargetGPAInput={setTargetGPAInput}
-        onBlurTargetGPAInput={() => {
-          const parsed = Number(targetGPAInput.replace(",", "."));
-          setTargetGPAInput(
-            String(
-              targetGPAInput.trim() !== "" && Number.isFinite(parsed)
-                ? Math.min(95, Math.max(60, parsed))
-                : 80,
-            ),
-          );
-        }}
-        targetAnalysis={targetAnalysis}
-        remainingCredits={remainingCredits}
-        gradedCredits={gradedCredits}
-        cumulativeGPA={cumulativeGPA}
-        projectedGPA={projectedGPA}
-        earnedCredits={earnedCredits}
-        projectedCredits={projectedCredits}
-        effectiveTotalCredits={effectiveTotalCredits}
-      />
+      <div data-feature-tour="gpa-target gpa-retakes gpa-summary">
+        <GpaToolsAndSummary
+          probationRecoveryAnalysis={probationRecoveryAnalysis}
+          probationPlannedCredits={probationPlannedCredits}
+          onChangeProbationCredits={setProbationPlannedCredits}
+          retakeRecommendations={retakeRecommendations}
+          onAddWhatIfCourse={handleAddWhatIfCourse}
+          targetGPAInput={targetGPAInput}
+          onChangeTargetGPAInput={setTargetGPAInput}
+          onBlurTargetGPAInput={() => {
+            const parsed = Number(targetGPAInput.replace(",", "."));
+            setTargetGPAInput(
+              String(
+                targetGPAInput.trim() !== "" && Number.isFinite(parsed)
+                  ? Math.min(95, Math.max(60, parsed))
+                  : 80,
+              ),
+            );
+          }}
+          targetAnalysis={targetAnalysis}
+          remainingCredits={remainingCredits}
+          gradedCredits={gradedCredits}
+          cumulativeGPA={cumulativeGPA}
+          projectedGPA={projectedGPA}
+          earnedCredits={earnedCredits}
+          projectedCredits={projectedCredits}
+          effectiveTotalCredits={effectiveTotalCredits}
+        />
+      </div>
 
-      <WhatIfSimulatorSection
-        whatIfCourses={whatIfCourses}
-        whatIfGrades={whatIfGrades}
-        existingCourses={existingCourses}
-        courseGrades={courseGrades}
-        failedCourseIds={failedCourseIds}
-        onOpenAddPicker={() => {
-          setIsAddPickerOpen(true);
-          setSearchQuery("");
-        }}
-        onResetWhatIf={handleResetWhatIf}
-        onGradeChange={(courseId, val) =>
-          handleGradeChange(courseId, val, true)
-        }
-        onRemoveWhatIfCourse={handleRemoveWhatIfCourse}
-      />
+      <div data-feature-tour="gpa-simulator">
+        <WhatIfSimulatorSection
+          whatIfCourses={whatIfCourses}
+          whatIfGrades={whatIfGrades}
+          existingCourses={existingCourses}
+          courseGrades={courseGrades}
+          failedCourseIds={failedCourseIds}
+          onOpenAddPicker={() => {
+            setIsAddPickerOpen(true);
+            setSearchQuery("");
+          }}
+          onResetWhatIf={handleResetWhatIf}
+          onGradeChange={(courseId, val) =>
+            handleGradeChange(courseId, val, true)
+          }
+          onRemoveWhatIfCourse={handleRemoveWhatIfCourse}
+        />
+      </div>
 
       <WhatIfCoursePickerModal
         isOpen={isAddPickerOpen}
@@ -416,24 +422,26 @@ export const GPAPage: React.FC<GPAPageProps> = ({
         onSelectCourse={handleAddWhatIfCourse}
       />
 
-      <OfficialRecordTable
-        existingCourses={existingCourses}
-        courseGrades={courseGrades}
-        failedCourseIds={failedCourseIds}
-        isEditingOfficialRecord={isEditingOfficialRecord}
-        onToggleEditOfficialRecord={() =>
-          setIsEditingOfficialRecord((prev) => !prev)
-        }
-        onRestoreOriginalGrades={handleRestoreOriginalGrades}
-        resetFeedback={resetFeedback}
-        onGradeChange={(courseId, val) =>
-          handleGradeChange(courseId, val, false)
-        }
-        onSimulateRetake={handleAddWhatIfCourse}
-        earnedCredits={earnedCredits}
-        effectiveTotalCredits={effectiveTotalCredits}
-        cumulativeGPA={cumulativeGPA}
-      />
+      <div data-feature-tour="gpa-record">
+        <OfficialRecordTable
+          existingCourses={existingCourses}
+          courseGrades={courseGrades}
+          failedCourseIds={failedCourseIds}
+          isEditingOfficialRecord={isEditingOfficialRecord}
+          onToggleEditOfficialRecord={() =>
+            setIsEditingOfficialRecord((prev) => !prev)
+          }
+          onRestoreOriginalGrades={handleRestoreOriginalGrades}
+          resetFeedback={resetFeedback}
+          onGradeChange={(courseId, val) =>
+            handleGradeChange(courseId, val, false)
+          }
+          onSimulateRetake={handleAddWhatIfCourse}
+          earnedCredits={earnedCredits}
+          effectiveTotalCredits={effectiveTotalCredits}
+          cumulativeGPA={cumulativeGPA}
+        />
+      </div>
     </main>
   );
 };

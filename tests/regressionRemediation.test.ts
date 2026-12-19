@@ -649,8 +649,17 @@ describe("Tier 1: Feature Coverage — Remediation Verification", () => {
         "academicCalendarScraper.js",
       );
       const content = fs.readFileSync(scraperPath, "utf8");
+      const configuredUrls = content.match(/https:\/\/[^\s"'`]+/g) || [];
+      const targetsOfficialHost = configuredUrls.some((candidate) => {
+        try {
+          const url = new URL(candidate);
+          return url.protocol === "https:" && url.hostname === "ptuk.edu.ps";
+        } catch {
+          return false;
+        }
+      });
       assert.ok(
-        content.includes("https://ptuk.edu.ps"),
+        targetsOfficialHost,
         "Calendar scraper must target https://ptuk.edu.ps",
       );
     });

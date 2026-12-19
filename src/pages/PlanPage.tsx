@@ -58,69 +58,71 @@ function PlanFlowContent(props: PlanPageProps) {
         dir="rtl"
         className="w-full flex-1 min-h-0 md:h-[calc(100dvh-var(--topbar-h))] flex flex-col bg-[var(--bg)] overflow-hidden"
       >
-        <PlanHeader
-          viewMode={vm.viewMode}
-          setViewMode={vm.setViewMode}
-          earnedCredits={vm.earnedCredits}
-          totalDegreeCredits={vm.totalDegreeCredits}
-          progressPercent={vm.progressPercent}
-          remainingCredits={vm.remainingCredits}
-          estimatedSemestersNeeded={vm.estimatedSemestersNeeded}
-          showCategoryBreakdown={vm.showCategoryBreakdown}
-          setShowCategoryBreakdown={vm.setShowCategoryBreakdown}
-          activeMajorName={activeMajorName}
-          activeMajorId={activeMajorId}
-          onSelectMajor={onSelectMajor}
-          searchInputRef={vm.searchInputRef}
-          searchQuery={vm.searchQuery}
-          setSearchQuery={vm.setSearchQuery}
-          optionsMenuRef={vm.optionsMenuRef}
-          isOptionsMenuOpen={vm.isOptionsMenuOpen}
-          setIsOptionsMenuOpen={vm.setIsOptionsMenuOpen}
-          onOpenTransferModal={() => vm.setIsTransferModalOpen(true)}
-          onAddCourse={onAddCourse}
-          onOpenExportModal={() => vm.setIsExportModalOpen(true)}
-          onSharePlanUrl={() => {
-            if (typeof window !== "undefined") {
-              navigator.clipboard?.writeText(window.location.href);
-              vm.showToast("تم نسخ رابط الخطة بنجاح");
-            }
-          }}
-          onSyncFromPortal={vm.handleSyncFromPortal}
-          yearlyProgress={vm.yearlyProgress}
-          effectiveCategoryRequirements={vm.effectiveCategoryRequirements}
-          completedCreditsPerCategory={vm.completedCreditsPerCategory}
-          standingInfo={vm.standingInfo}
-          capstoneThreshold={vm.capstoneThreshold}
-          fieldTrainingThreshold={vm.fieldTrainingThreshold}
-          statusFilter={vm.statusFilter}
-          setStatusFilter={vm.setStatusFilter}
-          availableCount={vm.availableCoursesSet.size}
-          completedCount={completedCourses.size}
-          totalCoursesCount={courses.length}
-          criticalPathResult={vm.criticalPathResult}
-          activeCriticalPathId={vm.activeCriticalPathId}
-          setActiveCriticalPathId={vm.setActiveCriticalPathId}
-          setPinnedCourseId={vm.setPinnedCourseId}
-          setA11yMessage={vm.setA11yMessage}
-          showGrades={vm.showGrades}
-          setShowGrades={vm.setShowGrades}
-          layoutMode={vm.layoutMode}
-          setLayoutMode={vm.setLayoutMode}
-          advisoryPlan={vm.advisoryPlan}
-          yearFilter={vm.yearFilter}
-          setYearFilter={vm.setYearFilter}
-          categoryFilter={vm.categoryFilter}
-          setCategoryFilter={vm.setCategoryFilter}
-          categories={vm.categories}
-          seasonFilter={vm.seasonFilter}
-          setSeasonFilter={vm.setSeasonFilter}
-          hasActiveFilters={vm.hasActiveFilters}
-          filteredCount={vm.filteredCourseIds ? vm.filteredCourseIds.size : 0}
-          clearAllFilters={vm.clearAllFilters}
-          pinnedCourseId={vm.pinnedCourseId}
-          coursesById={vm.coursesById}
-        />
+        <div data-feature-tour="plan-overview plan-major-search plan-view-options plan-filters plan-sync">
+          <PlanHeader
+            viewMode={vm.viewMode}
+            setViewMode={vm.setViewMode}
+            earnedCredits={vm.earnedCredits}
+            totalDegreeCredits={vm.totalDegreeCredits}
+            progressPercent={vm.progressPercent}
+            remainingCredits={vm.remainingCredits}
+            estimatedSemestersNeeded={vm.estimatedSemestersNeeded}
+            showCategoryBreakdown={vm.showCategoryBreakdown}
+            setShowCategoryBreakdown={vm.setShowCategoryBreakdown}
+            activeMajorName={activeMajorName}
+            activeMajorId={activeMajorId}
+            onSelectMajor={onSelectMajor}
+            searchInputRef={vm.searchInputRef}
+            searchQuery={vm.searchQuery}
+            setSearchQuery={vm.setSearchQuery}
+            optionsMenuRef={vm.optionsMenuRef}
+            isOptionsMenuOpen={vm.isOptionsMenuOpen}
+            setIsOptionsMenuOpen={vm.setIsOptionsMenuOpen}
+            onOpenTransferModal={() => vm.setIsTransferModalOpen(true)}
+            onAddCourse={onAddCourse}
+            onOpenExportModal={() => vm.setIsExportModalOpen(true)}
+            onSharePlanUrl={() => {
+              if (typeof window !== "undefined") {
+                navigator.clipboard?.writeText(window.location.href);
+                vm.showToast("تم نسخ رابط الخطة بنجاح");
+              }
+            }}
+            onSyncFromPortal={vm.handleSyncFromPortal}
+            yearlyProgress={vm.yearlyProgress}
+            effectiveCategoryRequirements={vm.effectiveCategoryRequirements}
+            completedCreditsPerCategory={vm.completedCreditsPerCategory}
+            standingInfo={vm.standingInfo}
+            capstoneThreshold={vm.capstoneThreshold}
+            fieldTrainingThreshold={vm.fieldTrainingThreshold}
+            statusFilter={vm.statusFilter}
+            setStatusFilter={vm.setStatusFilter}
+            availableCount={vm.availableCoursesSet.size}
+            completedCount={completedCourses.size}
+            totalCoursesCount={courses.length}
+            criticalPathResult={vm.criticalPathResult}
+            activeCriticalPathId={vm.activeCriticalPathId}
+            setActiveCriticalPathId={vm.setActiveCriticalPathId}
+            setPinnedCourseId={vm.setPinnedCourseId}
+            setA11yMessage={vm.setA11yMessage}
+            showGrades={vm.showGrades}
+            setShowGrades={vm.setShowGrades}
+            layoutMode={vm.layoutMode}
+            setLayoutMode={vm.setLayoutMode}
+            advisoryPlan={vm.advisoryPlan}
+            yearFilter={vm.yearFilter}
+            setYearFilter={vm.setYearFilter}
+            categoryFilter={vm.categoryFilter}
+            setCategoryFilter={vm.setCategoryFilter}
+            categories={vm.categories}
+            seasonFilter={vm.seasonFilter}
+            setSeasonFilter={vm.setSeasonFilter}
+            hasActiveFilters={vm.hasActiveFilters}
+            filteredCount={vm.filteredCourseIds ? vm.filteredCourseIds.size : 0}
+            clearAllFilters={vm.clearAllFilters}
+            pinnedCourseId={vm.pinnedCourseId}
+            coursesById={vm.coursesById}
+          />
+        </div>
 
         {Boolean(currentStudent) &&
           completedCourses.size === 0 &&
@@ -168,7 +170,10 @@ function PlanFlowContent(props: PlanPageProps) {
           ))}
         </div>
 
-        <div className="flex-1 relative flex overflow-hidden min-h-0">
+        <div
+          data-feature-tour="plan-map plan-map-tools"
+          className="flex-1 relative flex overflow-hidden min-h-0"
+        >
           <PlanCanvas
             isMobile={vm.isMobile}
             viewMode={vm.viewMode}

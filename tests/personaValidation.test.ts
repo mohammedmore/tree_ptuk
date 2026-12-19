@@ -1141,9 +1141,8 @@ test("Persona 6 (Hiba): GPA calculation excludes non-numeric transfer credits an
 // Target: Tawjihi placement exam exemption rules, remedial Arabic non-credit exclusion
 // ============================================================================
 
-test("Persona 7 (Ahmad): Tawjihi placement exam exemption rules parse accurately", () => {
-  // Ahmad: English score = 84% (Passed -> Exempts 15200099 and 15200106)
-  // Arabic score = 42% (Failed -> Must enroll in Remedial Arabic 13010006)
+test("Persona 7 (Ahmad): placement exam results without listed course codes do not create exemptions", () => {
+  // Passed/failed labels do not establish course exemptions unless Edugate lists the course codes.
   const mockScraped = [
     {
       examName: "امتحان مستوى لغة انجليزية",
@@ -1166,13 +1165,15 @@ test("Persona 7 (Ahmad): Tawjihi placement exam exemption rules parse accurately
   const { passedCourseCodes } = parseExemptionExamRows(mockScraped);
 
   assert.ok(passedCourseCodes instanceof Set);
-  assert.ok(
+  assert.equal(
     passedCourseCodes.has("15200099"),
-    "English placement score 84 must exempt Remedial English (15200099)",
+    false,
+    "An exam result without listed course codes must not infer Remedial English",
   );
-  assert.ok(
+  assert.equal(
     passedCourseCodes.has("15200106"),
-    "English placement score 84 (>=80) must exempt English 1 (15200106)",
+    false,
+    "An exam result without listed course codes must not infer English 1",
   );
   assert.equal(
     passedCourseCodes.has("13010006"),
