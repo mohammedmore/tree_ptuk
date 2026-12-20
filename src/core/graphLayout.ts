@@ -1,8 +1,8 @@
 import { Position, type Node, type Edge } from "@xyflow/react";
 
-export const NODE_WIDTH = 200;
-export const NODE_HEIGHT = 64;
-export const HORIZONTAL_GAP = 88;
+export const NODE_WIDTH = 220;
+export const NODE_HEIGHT = 76;
+export const HORIZONTAL_GAP = 76;
 export const VERTICAL_GAP = 12;
 export const HEADER_OFFSET_Y = 44;
 
@@ -637,8 +637,8 @@ export function computeGraphLayout(options: LayoutOptions): LayoutResult {
       offset: 12,
     },
     style: {
-      stroke: "var(--line)",
-      strokeWidth: 1,
+      stroke: "var(--edge-default)",
+      strokeWidth: 1.25,
     },
   }));
 

@@ -99,7 +99,7 @@ const SupportModal: React.FC<SupportModalProps> = ({
             href="https://www.facebook.com/mhmd.hdrb.2025"
             target="_blank"
             rel="noopener noreferrer"
-            className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors group flex flex-col justify-between h-28 cursor-pointer text-right active:scale-[0.98]"
+            className="p-3.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors group flex flex-col justify-between h-28 cursor-pointer text-right"
           >
             <div>
               <div className="flex justify-between items-center mb-1">
@@ -132,7 +132,7 @@ const SupportModal: React.FC<SupportModalProps> = ({
             href="https://wa.me/972568718784"
             target="_blank"
             rel="noopener noreferrer"
-            className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors group flex flex-col justify-between h-28 cursor-pointer text-right active:scale-[0.98]"
+            className="p-3.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors group flex flex-col justify-between h-28 cursor-pointer text-right"
           >
             <div>
               <div className="flex justify-between items-center mb-1">
@@ -168,7 +168,7 @@ const SupportModal: React.FC<SupportModalProps> = ({
           </span>
 
           <div
-            className="w-64 bg-[#0B6B5F] rounded-3xl overflow-hidden shadow-xl p-6 flex flex-col items-center text-center relative font-sans select-none animate-in fade-in zoom-in-95 duration-300"
+            className="w-64 bg-[#0B6B5F] rounded-xl overflow-hidden shadow-xl p-6 flex flex-col items-center text-center relative font-sans select-none"
             dir="ltr"
           >
             <div className="w-12 h-12 bg-black rounded-full border-4 border-white flex items-center justify-center absolute -top-6 left-1/2 -translate-x-1/2 shadow-inner">

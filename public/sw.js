@@ -5,11 +5,11 @@
  * Never cache sensitive student records, registration credentials, or private transcripts.
  */
 
-const CACHE_VERSION = "ptuk-pwa-v3-secure";
+const CACHE_VERSION = "ptuk-pwa-v4-neutral";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 
-const CORE_ASSETS = ["/", "/index.html", "/manifest.json", "/favicon.ico"];
+const CORE_ASSETS = ["/", "/index.html", "/manifest.json"];
 
 const CACHEABLE_ORIGINS = [
   self.location.origin,
@@ -125,28 +125,32 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 3. Static assets, scripts, stylesheets, Google Fonts
+  // 3. Static assets, scripts, stylesheets, Google Fonts (skip Vite dev paths)
+  if (
+    url.pathname.startsWith("/src/") ||
+    url.pathname.startsWith("/@") ||
+    url.pathname.startsWith("/node_modules/")
+  ) {
+    return;
+  }
+
   const isCacheableOrigin = CACHEABLE_ORIGINS.some(
     (origin) => url.origin === origin,
   );
 
   if (isCacheableOrigin) {
     event.respondWith(
-      caches.match(request).then((cachedResponse) => {
-        const fetchPromise = fetch(request)
-          .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
-              const clone = networkResponse.clone();
-              caches
-                .open(STATIC_CACHE)
-                .then((cache) => cache.put(request, clone));
-            }
-            return networkResponse;
-          })
-          .catch(() => cachedResponse);
-
-        return cachedResponse || fetchPromise;
-      }),
+      fetch(request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches
+              .open(STATIC_CACHE)
+              .then((cache) => cache.put(request, clone));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(request)),
     );
   }
 });

@@ -12,13 +12,13 @@ const ColumnHeaderComponent = React.memo(({ data }: NodeProps) => {
   return (
     <div
       dir="rtl"
-      className="w-[200px] pb-2 text-right border-b border-[var(--line-control)] bg-transparent select-none pointer-events-none"
+      className="w-[220px] flex items-baseline justify-between gap-2 px-0.5 pb-1.5 border-b border-[var(--border-subtle)] bg-transparent select-none pointer-events-none"
     >
-      <span className="text-[14px] font-semibold text-[var(--text)] block truncate">
-        {data.title as string}
+      <span className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
+        {(data.title as string).replace(" - ", " · ")}
       </span>
-      <span className="text-[12px] text-[var(--text-2)] tabular-nums block mt-0.5">
-        {data.totalCredits as number} ساعات • {data.courseCount as number} مواد
+      <span className="text-[12px] text-[var(--text-subtle)] tabular-nums shrink-0">
+        {data.totalCredits as number} س
       </span>
     </div>
   );
@@ -197,7 +197,7 @@ export const PlanCanvas: React.FC<PlanCanvasProps> = ({
         aria-label="دليل مسارات المتطلبات"
         className="absolute left-3 bottom-3 z-10 w-[min(290px,calc(100%-1.5rem))] pointer-events-none"
       >
-        <div className="pointer-events-auto rounded-xl border border-[var(--line)] bg-[var(--surface)]/95 p-3 shadow-lg backdrop-blur-sm">
+        <div className="pointer-events-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-[var(--shadow-pop)]">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="m-0 truncate text-xs font-bold text-[var(--text)]">

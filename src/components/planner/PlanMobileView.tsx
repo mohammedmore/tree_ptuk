@@ -1,16 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import {
-  ChevronDown,
-  ChevronUp,
-  Check,
-  Lock,
-  Calendar,
-  Layers,
-  Circle,
-  Search,
-  CalendarDays,
-  ListFilter,
-} from "lucide-react";
+import { ChevronDown, Check, Calendar, Search } from "lucide-react";
 import type { Course } from "../../data";
 import { cn } from "../../utils";
 import { triggerHaptic } from "../../utils/haptics";
@@ -167,9 +156,12 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
   );
 
   return (
-    <div dir="rtl" className="w-full space-y-3 p-3.5 pb-24">
+    <div
+      dir="rtl"
+      className="w-full space-y-2.5 p-3 pb-24 bg-[var(--bg-canvas)]"
+    >
       <div
-        className="grid grid-cols-2 rounded-xl border border-[var(--line-control)] bg-[var(--sunken)] p-1"
+        className="grid grid-cols-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-0.5"
         role="tablist"
         aria-label="طريقة عرض الخطة"
       >
@@ -179,13 +171,12 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
           aria-selected={mobileView === "semesters"}
           onClick={() => setMobileView("semesters")}
           className={cn(
-            "flex min-h-10 items-center justify-center gap-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer",
+            "flex min-h-9 items-center justify-center rounded text-xs font-medium transition-colors cursor-pointer",
             mobileView === "semesters"
-              ? "bg-[var(--surface)] text-[var(--text)] shadow-sm"
-              : "text-[var(--text-2)]",
+              ? "bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-card)]"
+              : "text-[var(--text-secondary)]",
           )}
         >
-          <CalendarDays size={14} />
           حسب الفصول
         </button>
         <button
@@ -194,36 +185,36 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
           aria-selected={mobileView === "courses"}
           onClick={() => setMobileView("courses")}
           className={cn(
-            "flex min-h-10 items-center justify-center gap-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer",
+            "flex min-h-9 items-center justify-center rounded text-xs font-medium transition-colors cursor-pointer",
             mobileView === "courses"
-              ? "bg-[var(--surface)] text-[var(--text)] shadow-sm"
-              : "text-[var(--text-2)]",
+              ? "bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-card)]"
+              : "text-[var(--text-secondary)]",
           )}
         >
-          <ListFilter size={14} />
           كل المساقات
         </button>
       </div>
 
       {mobileView === "courses" && (
-        <label className="relative block">
+        <label htmlFor="mobile-plan-course-search" className="relative block">
           <Search
             size={15}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-2)]"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-subtle)]"
             aria-hidden="true"
           />
           <input
+            id="mobile-plan-course-search"
             type="search"
             value={searchQuery}
             onChange={(event) => onSearchQueryChange(event.target.value)}
             placeholder="ابحث باسم المساق أو رقمه"
             aria-label="بحث في جميع المساقات"
-            className="h-11 w-full rounded-xl border border-[var(--line-control)] bg-[var(--surface)] pr-9 pl-3 text-sm text-[var(--text)] placeholder:text-[var(--text-2)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+            className="h-10 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] pr-9 pl-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
           />
         </label>
       )}
 
-      <div className="flex items-center justify-between px-1 py-0.5 text-xs text-[var(--text-2)]">
+      <div className="flex items-center justify-between px-1 py-0.5 text-xs text-[var(--text-secondary)] tabular-nums">
         <span>
           {mobileView === "courses"
             ? `المساقات: ${visibleCourses.length}`
@@ -235,20 +226,19 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
           <button
             type="button"
             onClick={handleToggleExpandAll}
-            className="flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+            className="font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
           >
-            <Layers size={13} />
-            <span>{allExpanded ? "طي جميع الفصول" : "فتح جميع الفصول"}</span>
+            {allExpanded ? "طي جميع الفصول" : "فتح جميع الفصول"}
           </button>
         )}
       </div>
 
       {mobileView === "courses" && visibleCourses.length === 0 && (
-        <div className="py-12 px-4 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)] text-center space-y-2">
-          <p className="text-sm font-semibold text-[var(--text)]">
+        <div className="py-10 px-4 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center space-y-1.5">
+          <p className="text-sm font-semibold text-[var(--text-primary)]">
             لا توجد مساقات مطابقة
           </p>
-          <p className="text-xs text-[var(--text-2)]">
+          <p className="text-xs text-[var(--text-subtle)]">
             جرّب تغيير البحث أو الفلاتر المحددة
           </p>
         </div>
@@ -260,7 +250,7 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
             <section
               key="course-directory"
               aria-label="جميع مساقات الخطة"
-              className="overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] divide-y divide-[var(--line)]"
+              className="overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)]"
             >
               {visibleCourses.map((course) =>
                 renderCourseRow(course, "course-directory"),
@@ -291,45 +281,48 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
         return (
           <div
             key={header.column}
-            className="border border-[var(--line)] rounded-[var(--r-surface)] bg-[var(--surface)] overflow-hidden shadow-2xs"
+            className="border border-[var(--border-subtle)] rounded-lg bg-[var(--bg-surface)] overflow-hidden shadow-[var(--shadow-card)]"
           >
-            {/* Header Accordion Button */}
             <button
               type="button"
               id={`semester-header-${header.column}`}
               aria-expanded={isOpen}
               aria-controls={`semester-panel-${header.column}`}
               onClick={() => toggleSection(header.column)}
-              className="w-full p-3.5 flex items-center justify-between text-right bg-[var(--surface)] hover:bg-[var(--sunken)] transition-colors cursor-pointer select-none"
+              className="w-full px-3.5 py-3 flex items-center justify-between text-right bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer select-none"
             >
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-[14px] font-bold text-[var(--text)] block">
-                    {header.title}
+                  <span className="text-[13.5px] font-semibold text-[var(--text-primary)] truncate">
+                    {header.title.replace(" - ", " · ")}
                   </span>
                   {completedCount === courses.length && courses.length > 0 && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
+                    <span className="text-[11px] font-medium text-[var(--status-completed)]">
                       مكتمل
                     </span>
                   )}
                 </div>
-                <span className="text-[12px] text-[var(--text-2)] tabular-nums block">
-                  {totalCreditsInCol} ساعات • {completedCount}/{courses.length}{" "}
-                  مواد منجزة
+                <span className="text-[12px] text-[var(--text-subtle)] tabular-nums block">
+                  {totalCreditsInCol} س · {completedCount}/{courses.length}{" "}
+                  منجزة
                 </span>
               </div>
-              <div className="text-[var(--text-2)] p-1">
-                {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-              </div>
+              <ChevronDown
+                size={16}
+                aria-hidden="true"
+                className={cn(
+                  "text-[var(--text-subtle)] shrink-0 transition-transform",
+                  isOpen && "rotate-180",
+                )}
+              />
             </button>
 
-            {/* Courses List */}
             {isOpen && (
               <div
                 id={`semester-panel-${header.column}`}
                 role="region"
                 aria-labelledby={`semester-header-${header.column}`}
-                className="border-t border-[var(--line)] divide-y divide-[var(--line)]"
+                className="border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]"
               >
                 {courses.map((c) =>
                   renderCourseRow(c, `semester-${header.column}`),
@@ -352,82 +345,59 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
       .filter((course): course is Course => Boolean(course));
     const directDependents = directDependentsById.get(c.id) || [];
 
-    let barColor = "bg-[var(--line-control)]";
-    if (isCompleted) {
-      barColor = "bg-emerald-500";
-    } else if (isPlanned) {
-      barColor = "bg-[var(--accent)]";
-    } else if (isLocked) {
-      barColor = "bg-transparent";
-    }
+    const barColor = isCompleted
+      ? "bg-[var(--status-completed)]"
+      : isLocked
+        ? "bg-[var(--status-locked)]"
+        : "bg-[var(--status-available)]";
 
     return (
       <article
         key={`${keyPrefix}-${c.id}`}
         data-course-id={c.id}
         className={cn(
-          "relative flex items-center justify-between p-3.5 transition-colors duration-150",
-          isCompleted
-            ? "bg-emerald-500/5"
-            : isPlanned
-              ? "bg-[var(--accent-soft)]"
-              : "bg-[var(--surface)] hover:bg-[var(--sunken)]",
+          "relative flex items-center justify-between p-3.5 bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] transition-colors duration-150",
+          isLocked && "opacity-[0.75]",
         )}
       >
-        {/* Leading edge strip */}
         <div
-          className={cn("absolute right-0 top-0 bottom-0 w-[3.5px]", barColor)}
+          aria-hidden="true"
+          className={cn("absolute right-0 top-0 bottom-0 w-[3px]", barColor)}
         />
 
-        <div className="flex-1 pr-2.5 pl-3 space-y-1">
+        <div className="flex-1 pr-2.5 pl-3 space-y-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span
               className={cn(
-                "text-[14px] font-semibold leading-snug",
-                isLocked ? "text-[var(--text-2)]" : "text-[var(--text)]",
+                "text-[13.5px] font-semibold leading-snug",
+                isLocked
+                  ? "text-[var(--text-secondary)]"
+                  : "text-[var(--text-primary)]",
               )}
             >
               {c.name}
             </span>
-            {isCompleted ? (
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 flex items-center gap-0.5">
-                <Check size={9} strokeWidth={3} />
-                منجزة
-              </span>
-            ) : isPlanned ? (
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-sky-500/15 text-sky-800 dark:text-sky-200 border border-sky-500/25 flex items-center gap-0.5">
-                <Circle
-                  size={8}
-                  strokeWidth={2.5}
-                  className="fill-current text-sky-700 dark:text-sky-300"
-                />
-                مخططة
-              </span>
-            ) : (
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md font-medium text-[var(--text-2)] bg-[var(--sunken)] border border-[var(--line-control)] flex items-center gap-0.5">
-                <Circle size={7} strokeWidth={2.5} />
-                متبقية
+            {isPlanned && !isCompleted && (
+              <span className="text-[10.5px] font-medium text-[var(--status-available)]">
+                مخطط
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2 text-[12px] text-[var(--text-2)] tabular-nums">
-            {isLocked && (
-              <Lock size={12} className="shrink-0 text-[var(--text-2)]" />
-            )}
-            <bdi className="font-mono">{c.id}</bdi>
-            <span>•</span>
-            <span>{c.credits} ساعات</span>
+          <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--text-subtle)] tabular-nums">
+            <bdi>{c.id}</bdi>
+            <span aria-hidden="true">·</span>
+            <span className="text-[var(--text-secondary)]">{c.credits} س</span>
             {c.category && (
               <>
-                <span>•</span>
-                <span className="truncate max-w-[120px]">{c.category}</span>
+                <span aria-hidden="true">·</span>
+                <span className="truncate max-w-[130px]">{c.category}</span>
               </>
             )}
           </div>
           <div className="mt-2 grid gap-1.5">
-            <details className="group text-[10.5px]">
-              <summary className="min-h-8 flex cursor-pointer list-none items-center justify-between gap-1 rounded-lg bg-blue-500/10 px-2 font-semibold text-blue-700 dark:text-blue-300">
+            <details className="group text-[11px]">
+              <summary className="min-h-8 flex cursor-pointer list-none items-center justify-between gap-1 rounded-md bg-[var(--bg-subtle)] px-2.5 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
                 المتطلبات المباشرة ({directPrerequisites.length})
                 <ChevronDown
                   size={13}
@@ -441,12 +411,14 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
                     renderRelatedCourse(related),
                   )
                 ) : (
-                  <span>لا يوجد متطلب سابق</span>
+                  <span className="text-[var(--text-subtle)]">
+                    لا يوجد متطلب سابق
+                  </span>
                 )}
               </div>
             </details>
-            <details className="group text-[10.5px]">
-              <summary className="min-h-8 flex cursor-pointer list-none items-center justify-between gap-1 rounded-lg bg-emerald-500/10 px-2 font-semibold text-emerald-700 dark:text-emerald-300">
+            <details className="group text-[11px]">
+              <summary className="min-h-8 flex cursor-pointer list-none items-center justify-between gap-1 rounded-md bg-[var(--bg-subtle)] px-2.5 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
                 تفتح مباشرة ({directDependents.length})
                 <ChevronDown
                   size={13}
@@ -460,7 +432,9 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
                     renderRelatedCourse(related),
                   )
                 ) : (
-                  <span>لا تفتح مساقات مباشرة</span>
+                  <span className="text-[var(--text-subtle)]">
+                    لا تفتح مساقات مباشرة
+                  </span>
                 )}
               </div>
             </details>
@@ -476,12 +450,11 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
             onTouchMove={handleTouchEndOrCancel}
             onTouchCancel={handleTouchEndOrCancel}
             aria-label={`عرض تفاصيل مادة ${c.name}`}
-            className="min-h-10 text-[10px] font-semibold text-[var(--accent)]"
+            className="min-h-9 text-[11px] font-semibold text-[var(--accent-primary)] cursor-pointer"
           >
             التفاصيل
           </button>
-          {/* Trailing Controls: Quick Plan & Checkbox (44x44px touch targets) */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             {onPlanCourse && !isCompleted && (
               <button
                 type="button"
@@ -495,17 +468,16 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
                   isPlanned ? `إلغاء تخطيط ${c.name}` : `تخطيط ${c.name}`
                 }
                 className={cn(
-                  "w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border text-xs flex items-center justify-center transition-colors cursor-pointer active:scale-90",
+                  "w-11 h-11 min-w-[44px] min-h-[44px] rounded-md border text-xs flex items-center justify-center transition-colors cursor-pointer",
                   isPlanned
-                    ? "bg-[var(--accent)] text-[var(--text-on-accent)] border-[var(--accent)]"
-                    : "bg-[var(--surface)] border-[var(--line-control)] text-[var(--text-2)] hover:text-[var(--text)]",
+                    ? "bg-[var(--bg-subtle)] text-[var(--status-available)] border-[var(--status-available)]"
+                    : "bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
                 )}
               >
-                <Calendar size={16} />
+                <Calendar size={15} />
               </button>
             )}
 
-            {/* Completion Checkbox */}
             <button
               type="button"
               disabled={isLocked}
@@ -520,15 +492,15 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
                 isCompleted ? `إلغاء إنجاز ${c.name}` : `تحديد ${c.name} كمنجزة`
               }
               className={cn(
-                "w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-xl flex items-center justify-center transition-all cursor-pointer active:scale-90",
+                "w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-md border flex items-center justify-center transition-colors cursor-pointer",
                 isCompleted
-                  ? "bg-emerald-600 text-white border border-emerald-600 shadow-2xs"
+                  ? "bg-[var(--status-completed)] text-[var(--accent-contrast)] border-[var(--status-completed)]"
                   : isLocked
-                    ? "bg-[var(--sunken)] border border-[var(--line)] opacity-40 cursor-not-allowed"
-                    : "bg-[var(--surface)] border border-[var(--line-control)] hover:border-[var(--accent)]",
+                    ? "bg-[var(--bg-subtle)] border-[var(--border-subtle)] opacity-40 cursor-not-allowed"
+                    : "bg-[var(--bg-surface)] border-[var(--border-strong)] hover:border-[var(--status-completed)]",
               )}
             >
-              {isCompleted && <Check size={18} strokeWidth={2.5} />}
+              {isCompleted && <Check size={17} strokeWidth={2.5} />}
             </button>
           </div>
         </div>

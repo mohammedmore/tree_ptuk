@@ -5,29 +5,10 @@ import React, {
   useRef,
   useCallback,
 } from "react";
-import {
-  Search,
-  BookOpen,
-  Calendar,
-  Layers,
-  Calculator,
-  Compass,
-  Download,
-  Moon,
-  Sun,
-  Laptop,
-  GraduationCap,
-  ArrowRight,
-  Sliders,
-  Eye,
-  Printer,
-  Contrast,
-  X,
-  Activity,
-} from "lucide-react";
+import { Search, Check, X } from "lucide-react";
 import type { Course } from "../../data";
 import type { AppRoute } from "../../router";
-import { normalizeArabicText } from "../../utils";
+import { cn, normalizeArabicText } from "../../utils";
 import { FALLBACK_MAJORS } from "../../services/majorService";
 import { themeManager } from "../../themeManager";
 import { triggerHaptic } from "../../utils/haptics";
@@ -53,15 +34,26 @@ export interface CommandPaletteProps {
   isAdmin?: boolean;
 }
 
+type ActionCategory = "navigation" | "courses" | "majors" | "theme" | "actions";
+
 interface PaletteAction {
   id: string;
   title: string;
+  code?: string;
   subtitle?: string;
-  category: "navigation" | "courses" | "majors" | "theme" | "actions";
-  icon: React.ReactNode;
+  category: ActionCategory;
+  isCompleted?: boolean;
   perform: () => void;
   keywords?: string[];
 }
+
+const CATEGORY_LABELS: Record<ActionCategory, string> = {
+  navigation: "صفحة",
+  courses: "مساق",
+  majors: "تخصص",
+  theme: "مظهر",
+  actions: "إجراء",
+};
 
 export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
   isOpen,
@@ -94,25 +86,29 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
     }
   }, [isOpen]);
 
-  // Construct actions
   const actions: PaletteAction[] = useMemo(() => {
     const list: PaletteAction[] = [
-      // Navigation
       {
         id: "nav-plan",
-        title: "الخطة الشجرية التفاعلية",
+        title: "الخطة الدراسية وخريطة المتطلبات",
         subtitle: "عرض المتطلبات المسبقة ومسار التخرج",
         category: "navigation",
-        icon: <Layers size={16} className="text-emerald-500" />,
         perform: () => onNavigate("plan"),
-        keywords: ["خطة", "شجرة", "مسار", "plan", "tree"],
+        keywords: ["خطة", "خريطة", "شجرة", "مسار", "plan", "tree"],
+      },
+      {
+        id: "nav-semester-planning",
+        title: "تخطيط الفصل الدراسي",
+        subtitle: "بناء خطة الفصول القادمة وتوزيع الساعات",
+        category: "navigation",
+        perform: () => onNavigate("semester-planning"),
+        keywords: ["تخطيط", "فصل", "فصول", "semester", "planning"],
       },
       {
         id: "nav-courses",
-        title: "دليل المواد والشعب الحية",
+        title: "المواد والشعب الدراسية",
         subtitle: "البحث في الشعب والمحاضرين والمقاعد",
         category: "navigation",
-        icon: <BookOpen size={16} className="text-blue-500" />,
         perform: () => onNavigate("courses"),
         keywords: ["مواد", "شعب", "دليل", "courses", "sections"],
       },
@@ -121,39 +117,33 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
         title: "الجدول الأسبوعي ومولد التوافقات",
         subtitle: "حل التعارضات وتوزيع المحاضرات",
         category: "navigation",
-        icon: <Calendar size={16} className="text-amber-500" />,
         perform: () => onNavigate("schedule"),
         keywords: ["جدول", "أسبوعي", "تعارض", "schedule", "weekly"],
       },
       {
         id: "nav-gpa",
-        title: "حاسبة المعدل الفصلي والتراكمي",
-        subtitle: "توقع المعدل وسيناريوهات الدرجات",
+        title: "المعدل والدرجات",
+        subtitle: "حساب المعدل الفصلي والتراكمي وسيناريوهات العلامات",
         category: "navigation",
-        icon: <Calculator size={16} className="text-purple-500" />,
         perform: () => onNavigate("gpa"),
-        keywords: ["معدل", "تراكمي", "فصلي", "gpa", "calculator"],
+        keywords: ["معدل", "تراكمي", "فصلي", "درجات", "gpa", "calculator"],
       },
       {
         id: "nav-registration",
         title: "تثبيت وتسجيل المواد",
         subtitle: "الربط مع البوابة وحجز الشعب",
         category: "navigation",
-        icon: <Compass size={16} className="text-rose-500" />,
         perform: () => onNavigate("registration"),
         keywords: ["تسجيل", "تثبيت", "بوابة", "registration"],
       },
-
-      // Actions
       {
         id: "action-calendar",
         title: "التقويم الأكاديمي المعتمد",
         subtitle:
           "مواعيد الامتحانات النصفية والنهائية والسحب والإضافة والعطل الرسمية",
         category: "actions",
-        icon: <Calendar size={16} className="text-indigo-500" />,
         perform: () => {
-          if (onOpenCalendar) onOpenCalendar();
+          onOpenCalendar?.();
         },
         keywords: [
           "تقويم",
@@ -171,13 +161,12 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
         ? [
             {
               id: "action-system-health",
-              title: "مراقبة واستقرار النظام (Admin Observability)",
+              title: "مراقبة واستقرار النظام",
               subtitle:
-                "تتبع زمن الاستجابة، حالة قاطع دورة Edugate، واستهلاك الذاكرة للمشرفين",
+                "تتبع زمن الاستجابة وحالة بوابة Edugate واستهلاك الذاكرة للمشرفين",
               category: "actions" as const,
-              icon: <Activity size={16} className="text-emerald-500" />,
               perform: () => {
-                if (onOpenSystemHealth) onOpenSystemHealth();
+                onOpenSystemHealth?.();
               },
               keywords: [
                 "حالة",
@@ -199,13 +188,12 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
         : []),
       {
         id: "action-academic-advisor",
-        title: "المرشد الأكاديمي والمسار الحرج (Academic Advisor)",
+        title: "المرشد الأكاديمي والمسار الحرج",
         subtitle:
-          "كشف المواد العنقودية، محاكاة تأخير التخرج، والتوصية بالفصل القادم",
+          "كشف المواد العنقودية ومحاكاة تأخير التخرج والتوصية بالفصل القادم",
         category: "actions",
-        icon: <Compass size={16} className="text-indigo-500" />,
         perform: () => {
-          if (onOpenAdvisor) onOpenAdvisor();
+          onOpenAdvisor?.();
         },
         keywords: [
           "مرشد",
@@ -227,9 +215,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
         title: "تصدير الخطة والجدول",
         subtitle: "حفظ كملف PDF أو صورة أو تقويم iCal",
         category: "actions",
-        icon: <Download size={16} className="text-indigo-500" />,
         perform: () => {
-          if (onOpenExport) onOpenExport();
+          onOpenExport?.();
         },
         keywords: ["تصدير", "pdf", "ical", "حفظ", "export"],
       },
@@ -238,9 +225,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
         title: "مقارنة مادتين اختياريتين جنباً إلى جنب",
         subtitle: "مقارنة الساعات والمتطلبات ومواعيد الشعب",
         category: "actions",
-        icon: <Sliders size={16} className="text-teal-500" />,
         perform: () => {
-          if (onOpenComparison) onOpenComparison();
+          onOpenComparison?.();
         },
         keywords: ["مقارنة", "اختياري", "مساقات", "compare"],
       },
@@ -249,9 +235,6 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
         title: "طباعة السجل الأكاديمي الورقي (A4)",
         subtitle: "إخراج وثيقة نظيفة معتمدة خالية من عناصر الواجهة",
         category: "actions",
-        icon: (
-          <Printer size={16} className="text-slate-600 dark:text-slate-300" />
-        ),
         perform: () => {
           if (onPrintTranscript) {
             onPrintTranscript();
@@ -264,9 +247,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
       {
         id: "action-privacy-mask",
         title: "تبديل وضع حماية الخصوصية والتمويه",
-        subtitle: "تمويه المعدل والدرجات تلقائياً في الأماكن العامة والمدرجات",
+        subtitle: "تمويه المعدل والدرجات تلقائياً في الأماكن العامة",
         category: "actions",
-        icon: <Eye size={16} className="text-amber-500" />,
         perform: () => {
           togglePrivacyMask();
           triggerHaptic("selection");
@@ -282,80 +264,63 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
           "blur",
         ],
       },
-
-      // Theme
       {
         id: "theme-light",
-        title: "تفعيل الوضع المضيء (Light)",
-        subtitle: "السمة الفاتحة الكلاسيكية",
+        title: "تفعيل المظهر الفاتح",
+        subtitle: "المظهر الأكاديمي الافتراضي عالي التباين",
         category: "theme",
-        icon: <Sun size={16} className="text-amber-500" />,
         perform: () => themeManager.setTheme("light"),
         keywords: ["فاتح", "مضيء", "نهاري", "light", "sun"],
       },
       {
         id: "theme-dark",
-        title: "تفعيل الوضع الداكن (Dark)",
-        subtitle: "السمة الليلية المريحة للعين",
+        title: "تفعيل المظهر الداكن",
+        subtitle: "سطح داكن محايد مريح للإضاءة المنخفضة",
         category: "theme",
-        icon: <Moon size={16} className="text-indigo-400" />,
         perform: () => themeManager.setTheme("dark"),
         keywords: ["داكن", "ليلي", "dark", "night"],
       },
       {
         id: "theme-oled",
         title: "تفعيل وضع OLED الأسود الخالص",
-        subtitle: "شاشات الهاتف الحديثة وحفظ البطارية",
+        subtitle: "تباين أسود خالص لشاشات OLED",
         category: "theme",
-        icon: <Laptop size={16} className="text-emerald-400" />,
         perform: () => themeManager.setTheme("oled"),
         keywords: ["oled", "اسود", "بطارية", "black"],
       },
       {
         id: "theme-contrast",
-        title: "تفعيل نمط التباين العالي (High Contrast)",
-        subtitle: "وضوح فائق للقراءة تحت أشعة الشمس المباشرة",
+        title: "تفعيل نمط التباين العالي",
+        subtitle: "وضوح معزز للقراءة تحت الإضاءة القوية",
         category: "theme",
-        icon: <Contrast size={16} className="text-cyan-400" />,
         perform: () => themeManager.setTheme("high-contrast"),
         keywords: ["تباين", "عالي", "شمس", "contrast", "high-contrast"],
       },
     ];
 
-    // Majors
     FALLBACK_MAJORS.forEach((m) => {
       list.push({
         id: `major-${m.id}`,
         title: `التبديل إلى تخصص: ${m.name}`,
-        subtitle: `${m.code} • ${m.college}`,
+        code: m.code,
+        subtitle: m.college,
         category: "majors",
-        icon: <GraduationCap size={16} className="text-sky-500" />,
         perform: () => {
-          if (onSelectMajor) onSelectMajor(m.id);
+          onSelectMajor?.(m.id);
         },
         keywords: [m.name, m.code, m.college, "تخصص", "major"],
       });
     });
 
-    // Top Courses search items
-    courses.slice(0, 120).forEach((c) => {
+    courses.forEach((c) => {
       const isDone = completedCourses.has(c.id);
       list.push({
         id: `course-${c.id}`,
-        title: `${c.name} (${c.id})`,
-        subtitle: `${c.category} • ${c.credits} ساعات ${isDone ? "• [منجزة]" : ""}`,
+        title: c.name,
+        code: c.id,
+        subtitle: `${c.category} · ${c.credits} س`,
         category: "courses",
-        icon: (
-          <div
-            className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] ${
-              isDone
-                ? "bg-emerald-500 text-white"
-                : "bg-[var(--accent)] text-white"
-            }`}
-          >
-            {isDone ? "✓" : "C"}
-          </div>
-        ),
+        isCompleted: isDone,
         perform: () => {
           if (onSelectCourse) {
             onSelectCourse(c);
@@ -383,11 +348,11 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
     onOpenSystemHealth,
   ]);
 
-  // Filter actions based on query
   const filteredActions = useMemo(() => {
-    const q = normalizeArabicText(query.trim());
+    const raw = query.trim();
+    const q = normalizeArabicText(raw);
+    const qLower = raw.toLowerCase();
     if (!q) {
-      // Prioritize top navigation & common tools when query is empty
       return actions.filter(
         (a) =>
           a.category === "navigation" ||
@@ -396,18 +361,27 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
       );
     }
 
-    return actions.filter((action) => {
-      const matchTitle = normalizeArabicText(action.title).includes(q);
-      const matchSubtitle =
-        action.subtitle && normalizeArabicText(action.subtitle).includes(q);
-      const matchKeywords = action.keywords?.some((k) =>
-        normalizeArabicText(k).includes(q),
-      );
-      return matchTitle || matchSubtitle || matchKeywords;
-    });
+    return actions
+      .filter((action) => {
+        const matchTitle = normalizeArabicText(action.title).includes(q);
+        const matchCode = Boolean(
+          action.code && action.code.toLowerCase().includes(qLower),
+        );
+        const matchSubtitle = Boolean(
+          action.subtitle && normalizeArabicText(action.subtitle).includes(q),
+        );
+        const matchKeywords = Boolean(
+          action.keywords?.some(
+            (k) =>
+              normalizeArabicText(k).includes(q) ||
+              k.toLowerCase().includes(qLower),
+          ),
+        );
+        return matchTitle || matchCode || matchSubtitle || matchKeywords;
+      })
+      .slice(0, 60);
   }, [actions, query]);
 
-  // Keyboard navigation
   const executeSelected = useCallback(
     (index: number) => {
       const action = filteredActions[index];
@@ -454,9 +428,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, selectedIndex, filteredActions, executeSelected, onClose]);
+  }, [isOpen, selectedIndex, filteredActions, executeSelected]);
 
-  // Scroll active item into view
   useEffect(() => {
     if (
       !listRef.current ||
@@ -475,17 +448,16 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
     <BaseModal
       isOpen={isOpen}
       onClose={onClose}
-      ariaLabel="لوحة الأوامر السريعة"
+      ariaLabel="البحث والأوامر السريعة"
       variant="top"
       maxWidth="max-w-xl"
       hideCloseButton
       initialFocusRef={inputRef}
-      className="rounded-[var(--r-surface)] max-h-[80vh]"
+      className="rounded-lg max-h-[75dvh]"
       bodyClassName="flex flex-col flex-1 min-h-0 overflow-hidden"
     >
-      {/* Search Input Bar */}
-      <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--line)] bg-[var(--sunken)]/50">
-        <Search size={18} className="text-[var(--text-3)] shrink-0" />
+      <div className="flex items-center gap-2.5 h-12 px-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <Search size={16} className="text-[var(--text-muted)] shrink-0" />
         <input
           ref={inputRef}
           type="text"
@@ -494,31 +466,38 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
             setQuery(e.target.value);
             setSelectedIndex(0);
           }}
-          placeholder="ابحث عن مساق، إجراء، تخصص، أو نمط عرض... (Ctrl+K)"
-          className="flex-1 bg-transparent border-0 outline-none text-sm font-semibold text-[var(--text)] placeholder:text-[var(--text-3)]"
+          placeholder="ابحث عن مادة بالاسم أو الرمز، تخصص، أو صفحة..."
+          className="flex-1 bg-transparent border-0 outline-none text-[13.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
         />
         {query && (
           <button
             type="button"
-            onClick={() => setQuery("")}
-            className="p-1 rounded text-[var(--text-3)] hover:text-[var(--text)] cursor-pointer"
+            onClick={() => {
+              setQuery("");
+              setSelectedIndex(0);
+              inputRef.current?.focus();
+            }}
+            aria-label="مسح البحث"
+            className="w-6 h-6 flex items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
           >
-            <X size={15} />
+            <X size={14} />
           </button>
         )}
-        <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--surface)] border border-[var(--line-control)] text-[var(--text-3)]">
-          ESC للإغلاق
-        </span>
+        <kbd
+          dir="ltr"
+          className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[10.5px] font-sans bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-muted)]"
+        >
+          Esc
+        </kbd>
       </div>
 
-      {/* Results List */}
       <div
         ref={listRef}
-        className="flex-1 overflow-y-auto p-2 space-y-1 divide-y divide-[var(--line)]/40 divide-solid divide-opacity-30"
+        className="flex-1 overflow-y-auto p-1.5 space-y-0.5 bg-[var(--bg-surface)]"
       >
         {filteredActions.length === 0 ? (
-          <div className="py-12 text-center text-xs text-[var(--text-3)]">
-            لم يتم العثور على إجراءات أو مساقات مطابقة لـ «{query}»
+          <div className="py-10 text-center text-[13px] text-[var(--text-muted)]">
+            لا توجد نتائج مطابقة لـ «{query}»
           </div>
         ) : (
           filteredActions.map((action, idx) => {
@@ -529,60 +508,42 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
                 key={action.id}
                 onClick={() => executeSelected(idx)}
                 onMouseEnter={() => setSelectedIndex(idx)}
-                className={`w-full text-right flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-colors select-none ${
+                className={cn(
+                  "relative w-full text-right flex items-center justify-between gap-3 px-3 py-2 rounded-md cursor-pointer select-none transition-colors",
                   isSelected
-                    ? "bg-[var(--accent)] text-[var(--text-on-accent)] font-bold shadow-xs"
-                    : "text-[var(--text)] hover:bg-[var(--sunken)]"
-                }`}
+                    ? "bg-[var(--bg-subtle)] text-[var(--text-primary)] before:absolute before:right-0 before:top-1.5 before:bottom-1.5 before:w-[2.5px] before:rounded-full before:bg-[var(--accent-primary)]"
+                    : "text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]",
+                )}
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                      isSelected
-                        ? "bg-white/20 text-white"
-                        : "bg-[var(--sunken)] text-[var(--text)]"
-                    }`}
-                  >
-                    {action.icon}
-                  </div>
-                  <div className="truncate">
-                    <div className="text-[13px] leading-tight truncate">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-[13px] font-medium leading-snug truncate">
                       {action.title}
-                    </div>
-                    {action.subtitle && (
-                      <div
-                        className={`text-[11px] truncate mt-0.5 ${
-                          isSelected
-                            ? "text-white/80"
-                            : "text-[var(--text-3)] font-normal"
-                        }`}
-                      >
-                        {action.subtitle}
-                      </div>
+                    </span>
+                    {action.code && (
+                      <bdi className="text-[11px] text-[var(--text-muted)] tabular-nums shrink-0">
+                        {action.code}
+                      </bdi>
                     )}
                   </div>
+                  {action.subtitle && (
+                    <div className="text-[11.5px] text-[var(--text-muted)] truncate mt-0.5 tabular-nums">
+                      {action.subtitle}
+                    </div>
+                  )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  {action.category === "theme" && (
-                    <span
-                      className={`text-[10px] px-2 py-0.5 rounded font-mono ${
-                        isSelected
-                          ? "bg-white/20 text-white"
-                          : "bg-[var(--sunken)] text-[var(--text-3)]"
-                      }`}
-                    >
-                      مظهر
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {action.isCompleted ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--status-completed)]">
+                      <Check size={12} strokeWidth={2.5} />
+                      <span>منجزة</span>
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-[var(--text-muted)]">
+                      {CATEGORY_LABELS[action.category]}
                     </span>
                   )}
-                  <ArrowRight
-                    size={13}
-                    className={`transition-transform ${
-                      isSelected
-                        ? "translate-x-0.5 text-white"
-                        : "text-transparent"
-                    }`}
-                  />
                 </div>
               </button>
             );
@@ -590,14 +551,17 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
         )}
       </div>
 
-      {/* Footer shortcuts helper */}
-      <div className="px-4 py-2 border-t border-[var(--line)] bg-[var(--sunken)]/60 text-[11px] text-[var(--text-3)] flex items-center justify-between">
+      <div className="px-3.5 py-2 border-t border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[11px] text-[var(--text-muted)] flex items-center justify-between">
         <div className="flex items-center gap-3">
           <span>↑↓ للتنقل</span>
-          <span>↵ للاختيار</span>
-          <span>ESC للإلغاء</span>
+          <span>↵ للفتح</span>
+          <span>Esc للإغلاق</span>
         </div>
-        <span className="font-mono text-[10px]">Command Palette 2.0</span>
+        <span className="tabular-nums">
+          {query.trim()
+            ? `${filteredActions.length} نتيجة`
+            : `${courses.length} مساق`}
+        </span>
       </div>
     </BaseModal>
   );

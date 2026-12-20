@@ -1,5 +1,5 @@
 import React, { memo, useMemo, useState, useRef, useEffect } from "react";
-import { ChevronDown, ChevronRight, LayoutList } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { cn } from "../../utils";
 import {
   computeDynamicAdvisoryPlan,
@@ -142,72 +142,71 @@ function ListView({
 
   return (
     <div
-      className="flex-1 min-h-0 min-w-0 overflow-hidden bg-[var(--bg)] p-2 sm:p-5 flex flex-col"
+      className="flex-1 min-h-0 min-w-0 overflow-hidden bg-[var(--bg-canvas)] flex flex-col"
       dir="rtl"
     >
-      <div className="mb-3 sm:mb-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2 sm:gap-4 bg-[var(--surface)] p-2.5 sm:p-3 rounded-xl border border-[var(--line)] shrink-0">
-        <div className="flex items-center gap-2">
-          <LayoutList size={17} className="text-[var(--text-2)]" />
-          <span className="text-xs font-bold text-[var(--text)]">
-            فرز وتصفح المواد:
-          </span>
-        </div>
-        <div className="flex bg-[var(--sunken)] p-0.5 rounded-lg border border-[var(--line-control)]">
-          <button
-            type="button"
-            aria-pressed={listGroupBy === "category"}
-            onClick={() => setListGroupBy("category")}
-            className={cn(
-              "px-3.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer",
-              listGroupBy === "category"
-                ? "bg-[var(--surface)] text-[var(--text)] border border-[var(--line)]"
-                : "text-[var(--text-2)] hover:text-[var(--text)]",
-            )}
-          >
-            حسب التصنيف
-          </button>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div
+          role="group"
+          aria-label="تجميع القائمة"
+          className="inline-grid grid-cols-2 gap-0.5 p-0.5 rounded-md bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
+        >
           <button
             type="button"
             aria-pressed={listGroupBy === "semester"}
             onClick={() => setListGroupBy("semester")}
             className={cn(
-              "px-3.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer",
+              "h-7 px-3 text-[12.5px] rounded transition-colors cursor-pointer",
               listGroupBy === "semester"
-                ? "bg-[var(--surface)] text-[var(--text)] border border-[var(--line)]"
-                : "text-[var(--text-2)] hover:text-[var(--text)]",
+                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-card)]"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
             )}
           >
             حسب الفصل
           </button>
+          <button
+            type="button"
+            aria-pressed={listGroupBy === "category"}
+            onClick={() => setListGroupBy("category")}
+            className={cn(
+              "h-7 px-3 text-[12.5px] rounded transition-colors cursor-pointer",
+              listGroupBy === "category"
+                ? "bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-card)]"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+            )}
+          >
+            حسب التصنيف
+          </button>
         </div>
-        <div className="h-5 w-px bg-[var(--line)] hidden lg:block" />
         <label
           htmlFor="list-view-hide-completed"
-          className="flex items-center gap-2 cursor-pointer group shrink-0"
+          className="flex items-center gap-2 cursor-pointer group shrink-0 select-none"
         >
           <input
             id="list-view-hide-completed"
             type="checkbox"
             checked={hideCompletedInList}
             onChange={(e) => setHideCompletedInList(e.target.checked)}
-            className="w-4 h-4 rounded text-[var(--accent)] border-[var(--line-control)] focus:ring-[var(--accent)] cursor-pointer"
+            className="w-4 h-4 rounded accent-[var(--accent-primary)] border-[var(--border-strong)] cursor-pointer"
           />
-          <span className="text-xs font-semibold text-[var(--text-2)] group-hover:text-[var(--text)] transition-colors">
+          <span className="text-[12.5px] text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] transition-colors">
             إخفاء المواد المنجزة
           </span>
         </label>
       </div>
 
-      <div className="w-full h-[2.5px] bg-[var(--line)]/50 overflow-hidden shrink-0 rounded-full mb-1">
-        <div
-          className="h-full bg-[var(--accent)] transition-all duration-75 ease-out rounded-full"
-          style={{ width: `${scrollProgress}%` }}
-        />
-      </div>
+      {scrollProgress > 0 && (
+        <div className="w-full h-[2px] bg-[var(--border-subtle)] overflow-hidden shrink-0 mb-2">
+          <div
+            className="h-full bg-[var(--accent-primary)] transition-[width] duration-75"
+            style={{ width: `${scrollProgress}%` }}
+          />
+        </div>
+      )}
 
       <div
         ref={scrollContainerRef}
-        className="flex-1 min-h-0 min-w-0 flex flex-col sm:flex-row gap-3 sm:gap-5 overflow-y-auto sm:overflow-x-auto pb-4 items-start scrollbar-thin"
+        className="flex-1 min-h-0 min-w-0 flex flex-col sm:flex-row gap-4 overflow-y-auto sm:overflow-x-auto pb-4 items-start scrollbar-thin"
       >
         {categories.map((cat) => {
           const { itemsList, totalCr, doneCr } = buildCategoryItems({
@@ -232,7 +231,7 @@ function ListView({
           return (
             <div
               key={cat.key}
-              className="w-full max-w-full sm:w-72 sm:max-w-75 shrink-0 bg-[var(--surface)] border border-[var(--line)] rounded-xl flex flex-col overflow-hidden cv-auto"
+              className="w-full sm:w-[252px] shrink-0 flex flex-col cv-auto"
             >
               <div
                 role="button"
@@ -240,7 +239,7 @@ function ListView({
                 aria-expanded={isExpanded}
                 aria-controls={`category-content-${cat.key}`}
                 aria-label={`${isExpanded ? "طي" : "توسيع"} فئة ${cat.label}`}
-                className="p-3.5 bg-[var(--sunken)] border-b border-[var(--line)] cursor-pointer sm:cursor-default"
+                className="pb-2 mb-2.5 border-b border-[var(--border-subtle)] cursor-pointer sm:cursor-default"
                 onClick={() =>
                   setExpandedCategories((prev) => ({
                     ...prev,
@@ -257,28 +256,29 @@ function ListView({
                   }
                 }}
               >
-                <div className="flex justify-between items-center mb-2">
-                  <h3 className="text-xs font-bold text-[var(--text)] truncate pr-2 m-0">
-                    {cat.label}
+                <div className="flex justify-between items-baseline gap-2 mb-1.5">
+                  <h3 className="text-[13px] font-semibold text-[var(--text-primary)] truncate m-0">
+                    {cat.label.replace(" - ", " · ")}
                   </h3>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <span
                       className={cn(
-                        "text-[10.5px] font-bold px-2 py-0.5 rounded-md border",
+                        "text-[11.5px] tabular-nums",
                         isColumnDone
-                          ? "bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/30"
-                          : "bg-[var(--surface)] text-[var(--text-2)] border-[var(--line-control)]",
+                          ? "font-semibold text-[var(--status-completed)]"
+                          : "text-[var(--text-subtle)]",
                       )}
                     >
                       {doneCr} / {totalCr} س
                     </span>
-                    <span className="sm:hidden text-[var(--text-2)]">
-                      {isExpanded ? (
-                        <ChevronDown size={14} aria-hidden="true" />
-                      ) : (
-                        <ChevronRight size={14} aria-hidden="true" />
+                    <ChevronDown
+                      size={14}
+                      aria-hidden="true"
+                      className={cn(
+                        "sm:hidden text-[var(--text-subtle)] transition-transform",
+                        isExpanded && "rotate-180",
                       )}
-                    </span>
+                    />
                   </div>
                 </div>
                 <div
@@ -287,12 +287,14 @@ function ListView({
                   aria-valuemin={0}
                   aria-valuemax={totalCr}
                   aria-valuenow={Math.min(totalCr, Math.max(0, doneCr))}
-                  className="h-1 bg-[var(--line-control)] rounded-full overflow-hidden"
+                  className="h-1 bg-[var(--bg-hover)] rounded-sm overflow-hidden"
                 >
                   <div
                     className={cn(
-                      "h-full transition-all duration-500",
-                      isColumnDone ? "bg-emerald-600" : "bg-[var(--accent)]",
+                      "h-full transition-[width] duration-300",
+                      isColumnDone
+                        ? "bg-[var(--status-completed)]"
+                        : "bg-[var(--accent-primary)]",
                     )}
                     style={{
                       width: `${Math.min(100, Math.max(0, (doneCr / (totalCr || 1)) * 100))}%`,
@@ -304,7 +306,7 @@ function ListView({
               <div
                 id={`category-content-${cat.key}`}
                 className={cn(
-                  "flex-1 overflow-y-auto p-3 flex flex-col gap-3 scrollbar-thin",
+                  "flex flex-col gap-2.5",
                   !isExpanded && "hidden sm:flex",
                 )}
               >

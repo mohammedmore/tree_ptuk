@@ -1,16 +1,5 @@
 import React from "react";
-import {
-  Pin,
-  Trash2,
-  CalendarDays,
-  Lock,
-  CircleCheckBig,
-  Info,
-  Check,
-  Circle,
-  X as XIcon,
-  Flame,
-} from "lucide-react";
+import { Pin, CalendarDays, Check } from "lucide-react";
 import { cn } from "../../utils";
 import { courseCommonNames, SEMESTERS } from "../../constants";
 import type { Course } from "../../data";
@@ -77,15 +66,13 @@ export const ListViewCourseCard: React.FC<ListViewCourseCardProps> = ({
   const isComp = completedCourses.has(course.id);
   const isPlanned = Boolean(plannedCourses[course.id]);
   const isAvail = availableCourseIds.has(course.id);
+  const isLocked = !isComp && !isAvail;
   const isCritical =
     !isComp &&
     Boolean(
       criticalPathInfo.criticalCourseIds?.has(course.id) ||
       criticalPathInfo.courseIds?.has(course.id),
     );
-  const prerequisitesCompleted = course.prerequisites.every((prereq) =>
-    completedCourses.has(prereq),
-  );
 
   const plannedSem = plannedCourses[course.id];
   const hasPlannedConflict =
@@ -102,76 +89,32 @@ export const ListViewCourseCard: React.FC<ListViewCourseCardProps> = ({
   const isHoveredPathNode = hoveredPath?.allPathNodeIds.has(course.id) || false;
   const isHovered = hoveredCourseId === course.id;
 
-  let statusBadgeColor =
-    "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-700";
-  let statusText = "مغلقة";
-  let statusIcon = (
-    <XIcon size={11} className="text-slate-600 dark:text-slate-300" />
-  );
-  let cardBorder = "border-[var(--line-control)] hover:border-[var(--text-2)]";
-  let cardOpacity = 1;
+  const statusBar = isComp
+    ? "bg-[var(--status-completed)]"
+    : isLocked
+      ? "bg-[var(--status-locked)]"
+      : "bg-[var(--status-available)]";
 
-  if (isComp) {
-    statusBadgeColor =
-      "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/40";
-    statusText = "منجز";
-    statusIcon = (
-      <Check
-        size={11}
-        strokeWidth={2.8}
-        className="text-emerald-700 dark:text-emerald-300"
-      />
-    );
-    cardBorder =
-      "border-emerald-300 bg-emerald-50/20 dark:bg-slate-900 dark:border-emerald-900/60";
-  } else if (isPlanned) {
-    statusBadgeColor = hasPlannedConflict
-      ? "bg-red-50 text-red-800 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/40"
-      : "bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-200 dark:border-sky-800/60";
-    statusText = hasPlannedConflict
-      ? "خطأ في الترتيب"
-      : `مخطط (${plannedCourses[course.id]})`;
-    statusIcon = (
-      <Circle
-        size={9}
-        strokeWidth={2.5}
-        className="fill-current text-sky-700 dark:text-sky-300"
-      />
-    );
-    cardBorder =
-      "border-sky-300 bg-sky-50/20 dark:bg-slate-900 dark:border-sky-900/60";
-  } else if (isAvail) {
-    statusBadgeColor =
-      "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800/60";
-    statusText = "متاح للتسجيل";
-    statusIcon = (
-      <Circle
-        size={8}
-        className="fill-current text-emerald-700 dark:text-emerald-300"
-      />
-    );
-    cardBorder =
-      "border-slate-300 bg-[var(--surface)] dark:border-slate-700 hover:border-slate-500";
-  } else if (!prerequisitesCompleted) {
-    statusText = "المتطلبات غير مكتملة";
-    statusIcon = (
-      <Lock size={10} className="text-slate-600 dark:text-slate-300" />
-    );
-  }
+  let cardBorder =
+    "border-[var(--border-subtle)] hover:border-[var(--border-strong)]";
+  let cardOpacity = isLocked ? 0.75 : 1;
 
   const activePath = pinnedCourseId ? pinnedPath : hoveredPath;
   if (activePath) {
     const isActivePathNode = activePath.allPathNodeIds.has(course.id);
     if (isPinned || (!pinnedCourseId && isHovered)) {
       cardBorder =
-        "border-amber-500 bg-amber-50/25 ring-2 ring-amber-500 z-[2]";
+        "border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)] z-[2]";
+      cardOpacity = 1;
     } else if (activePath.ancestors.has(course.id)) {
-      cardBorder = "border-blue-500 bg-blue-50/15 ring-1 ring-blue-400";
+      cardBorder = "border-blue-500 ring-1 ring-blue-500/50";
+      cardOpacity = 1;
     } else if (activePath.descendants.has(course.id)) {
-      cardBorder =
-        "border-emerald-500 bg-emerald-50/15 ring-1 ring-emerald-400";
+      cardBorder = "border-emerald-500 ring-1 ring-emerald-500/50";
+      cardOpacity = 1;
     } else if (isActivePathNode) {
-      cardBorder = "border-amber-300 bg-amber-50/10 ring-1 ring-amber-200";
+      cardBorder = "border-[var(--status-critical)]";
+      cardOpacity = 1;
     } else {
       cardOpacity = 0.35;
     }
@@ -207,37 +150,35 @@ export const ListViewCourseCard: React.FC<ListViewCourseCardProps> = ({
       }}
       aria-label={`تفاصيل مساق ${course.name}`}
       className={cn(
-        "course-list-card cv-auto bg-[var(--surface)] text-[var(--text)] p-3 rounded-xl border transition-all duration-200 flex flex-col gap-2 relative group cursor-pointer",
+        "course-list-card cv-auto group relative overflow-hidden bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-primary)] pt-2.5 pr-3.5 pb-2.5 pl-3 rounded-lg border shadow-[var(--shadow-card)] transition-colors duration-150 flex flex-col gap-2 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]",
         cardBorder,
       )}
       style={{ opacity: cardOpacity }}
     >
-      <div className="flex justify-between items-center text-[10.5px] font-bold">
-        {slotLabel ? (
-          <span className="text-[var(--accent)] bg-[var(--accent-soft)] px-1.5 py-0.5 rounded border border-[var(--accent)]/30 font-black uppercase">
-            {slotLabel}
-          </span>
-        ) : (
-          <span className="text-[var(--accent)] font-mono">{course.id}</span>
-        )}
-        <span className="text-[var(--text-2)] bg-[var(--sunken)] px-1.5 py-0.5 rounded border border-[var(--line-control)] shrink-0">
-          {course.credits} س
-        </span>
-      </div>
+      <div
+        aria-hidden="true"
+        className={cn("absolute right-0 top-0 bottom-0 w-[3px]", statusBar)}
+      />
 
       {slotId && slotDef && (
-        <div className="flex flex-col gap-1 bg-[var(--sunken)] border border-[var(--line-control)] p-2 rounded-lg">
+        <div className="flex flex-col gap-1">
+          {slotLabel && (
+            <span className="text-[10.5px] font-medium text-[var(--text-subtle)]">
+              {slotLabel}
+            </span>
+          )}
           <select
             value={selectedElectives[slotId] || course.id || ""}
             aria-label={`اختيار مادة ${slotDef.label}`}
             onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
             onChange={(e) =>
               setSelectedElectives((prev) => ({
                 ...prev,
                 [slotId]: e.target.value,
               }))
             }
-            className="bg-transparent text-[11px] font-black text-[var(--text)] cursor-pointer outline-none"
+            className="h-7 px-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[12px] font-medium text-[var(--text-primary)] cursor-pointer outline-none focus:border-[var(--border-strong)]"
           >
             {courses
               .filter((c: Course) => c.category === slotDef.category)
@@ -245,7 +186,7 @@ export const ListViewCourseCard: React.FC<ListViewCourseCardProps> = ({
                 <option
                   key={opt.id}
                   value={opt.id}
-                  className="text-[var(--text)] bg-[var(--surface)]"
+                  className="text-[var(--text-primary)] bg-[var(--bg-surface)]"
                 >
                   {opt.name}
                 </option>
@@ -254,55 +195,58 @@ export const ListViewCourseCard: React.FC<ListViewCourseCardProps> = ({
         </div>
       )}
 
-      <h4 className="text-[12.5px] font-extrabold text-[var(--text)] leading-snug flex flex-wrap items-center gap-1 m-0">
-        <span>{course.name}</span>
-        {courseCommonNames[course.id] && (
-          <span className="text-[9.5px] font-black text-blue-700 bg-blue-50 dark:bg-blue-900/30 dark:text-blue-300 px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-800 shrink-0">
-            {courseCommonNames[course.id]}
-          </span>
-        )}
+      <div className="flex items-start justify-between gap-2">
+        <h4
+          title={course.name}
+          className={cn(
+            "text-[13.5px] font-semibold leading-snug line-clamp-2 m-0",
+            isLocked
+              ? "text-[var(--text-secondary)]"
+              : "text-[var(--text-primary)]",
+          )}
+        >
+          {course.name}
+        </h4>
         {isCritical && (
           <span
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[9.5px] font-black rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/25 shrink-0"
-            title="مسار حرج: تأخير هذه المادة يؤخر سلسلة مواد متتالية حتى مشروع التخرج"
+            className="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded bg-[var(--warn-soft)] text-[var(--warn)]"
+            title="مساق في المسار الحرج المؤدي للتخرج"
           >
-            <Flame size={10} className="fill-current shrink-0" />
-            <span>عنق زجاجة</span>
+            حرج
           </span>
         )}
-      </h4>
+      </div>
 
       {hasPlannedConflict && (
-        <div className="text-[10px] font-bold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/30 p-1.5 rounded-lg border border-red-200 dark:border-red-900/40">
+        <div className="text-[11px] font-medium text-[var(--danger)] bg-[var(--danger-soft)] px-2 py-1 rounded-md">
           تنبيه: يجب جدولة المتطلبات السابقة في فصول تسبق هذا الفصل.
         </div>
       )}
 
-      <div className="flex justify-between items-center pt-2 border-t border-[var(--line)] mt-1 gap-1.5">
-        <span
-          className={cn(
-            "text-[10px] font-bold px-2 py-0.5 rounded border flex items-center gap-1 min-w-0",
-            statusBadgeColor,
+      <div className="flex items-center justify-between gap-2 min-h-[22px]">
+        <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-subtle)] tabular-nums min-w-0">
+          <bdi className="truncate">{course.id}</bdi>
+          <span aria-hidden="true">·</span>
+          <span className="shrink-0 text-[var(--text-secondary)]">
+            {course.credits} س
+          </span>
+          {courseCommonNames[course.id] && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="truncate">{courseCommonNames[course.id]}</span>
+            </>
           )}
-        >
-          {statusIcon}
-          <span className="truncate">{statusText}</span>
-        </span>
+          {isPlanned && !isComp && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="shrink-0 font-medium text-[var(--status-available)]">
+                مخطط
+              </span>
+            </>
+          )}
+        </div>
 
-        <div className="flex gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenDetails(course.id);
-            }}
-            aria-label={`عرض تفاصيل ${course.name}`}
-            className="min-h-8 min-w-8 sm:min-h-0 sm:min-w-0 p-1.5 sm:p-1 rounded border transition-colors bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line-control)] hover:text-[var(--accent)] cursor-pointer"
-            title="عرض التفاصيل"
-          >
-            <Info size={11} />
-          </button>
-
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={(e) => {
@@ -315,48 +259,17 @@ export const ListViewCourseCard: React.FC<ListViewCourseCardProps> = ({
                 : `تثبيت مسار ${course.name}`
             }
             aria-pressed={isPinned}
-            className={cn(
-              "min-h-8 min-w-8 sm:min-h-0 sm:min-w-0 p-1.5 sm:p-1 rounded border transition-colors cursor-pointer",
-              isPinned
-                ? "bg-amber-600 text-white border-amber-700"
-                : pinnedCourseId
-                  ? isPinnedPathNode
-                    ? "bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800"
-                    : "bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line-control)] hover:text-[var(--text)]"
-                  : isHoveredPathNode
-                    ? "bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800"
-                    : "bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line-control)] hover:text-[var(--text)]",
-            )}
             title="تثبيت المسار"
-          >
-            <Pin
-              size={11}
-              className={cn("transform rotate-25", isPinned && "rotate-0")}
-            />
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleCourseCompletion(course.id);
-            }}
-            aria-label={
-              isComp
-                ? `إلغاء إنجاز ${course.name}`
-                : `تحديد ${course.name} كمنجزة`
-            }
             className={cn(
-              "min-h-8 min-w-8 sm:min-h-0 sm:min-w-0 p-1.5 sm:p-1 rounded border transition-colors cursor-pointer",
-              isComp
-                ? "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300 border-red-200 dark:border-red-900"
-                : isAvail
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-                  : "opacity-40 cursor-not-allowed bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line)]",
+              "w-6 h-6 rounded-md flex items-center justify-center cursor-pointer transition-colors",
+              isPinned
+                ? "text-[var(--accent-primary)] bg-[var(--accent-soft)]"
+                : (pinnedCourseId ? isPinnedPathNode : isHoveredPathNode)
+                  ? "text-[var(--warn)] bg-[var(--warn-soft)]"
+                  : "text-[var(--text-subtle)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]",
             )}
-            disabled={!isComp && !isAvail}
           >
-            {isComp ? <Trash2 size={11} /> : <CircleCheckBig size={11} />}
+            <Pin size={12} className={cn(isPinned && "fill-current")} />
           </button>
 
           <button
@@ -367,14 +280,40 @@ export const ListViewCourseCard: React.FC<ListViewCourseCardProps> = ({
               setIsPlannerOpen(true);
             }}
             aria-label={`تخطيط ${course.name}`}
+            title="تخطيط في فصل دراسي"
             className={cn(
-              "min-h-8 min-w-8 sm:min-h-0 sm:min-w-0 p-1.5 sm:p-1 rounded border transition-colors cursor-pointer",
+              "w-6 h-6 rounded-md flex items-center justify-center cursor-pointer transition-colors",
               isPlanned
-                ? "bg-orange-50 text-orange-800 dark:bg-orange-900/30 dark:text-orange-200 border-orange-200 dark:border-orange-800"
-                : "bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line-control)] hover:text-[var(--text)]",
+                ? "text-[var(--status-available)] bg-[var(--bg-subtle)]"
+                : "text-[var(--text-subtle)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]",
             )}
           >
-            <CalendarDays size={11} />
+            <CalendarDays size={12} />
+          </button>
+
+          <button
+            type="button"
+            disabled={isLocked}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleCourseCompletion(course.id);
+            }}
+            aria-label={
+              isComp
+                ? `إلغاء إنجاز ${course.name}`
+                : `تحديد ${course.name} كمنجزة`
+            }
+            title={isComp ? "إلغاء الإنجاز" : "تحديد كمنجزة"}
+            className={cn(
+              "w-6 h-6 rounded-md flex items-center justify-center cursor-pointer transition-colors",
+              isComp
+                ? "text-[var(--status-completed)] hover:bg-[var(--bg-hover)]"
+                : isLocked
+                  ? "opacity-35 cursor-not-allowed text-[var(--text-subtle)]"
+                  : "border border-[var(--border-strong)] text-transparent hover:text-[var(--status-completed)] hover:border-[var(--status-completed)]",
+            )}
+          >
+            <Check size={13} strokeWidth={2.5} />
           </button>
         </div>
       </div>

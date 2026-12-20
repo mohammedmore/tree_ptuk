@@ -1,6 +1,6 @@
 import React, { memo } from "react";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { Check, Lock, Pin, Circle, Flame } from "lucide-react";
+import { Check, Pin } from "lucide-react";
 import { cn } from "../../utils";
 import { usePlannerNodeActions } from "./PlannerNodeActionsContext";
 
@@ -68,6 +68,9 @@ const CourseNodeComponent = ({
 
   const actions = usePlannerNodeActions();
 
+  const isDimmed = data.isDimmed || (opacity !== undefined && opacity < 0.8);
+  const isLocked = !isCompleted && !isAvailable;
+
   const handleDetails = () => {
     if (actions) {
       actions.onSelectDetails(id);
@@ -113,39 +116,26 @@ const CourseNodeComponent = ({
     }
   };
 
-  const isDimmed = data.isDimmed || (opacity !== undefined && opacity < 0.8);
-  const isLocked = !isCompleted && !isAvailable;
+  const statusBar = isInActiveCriticalPath
+    ? "bg-[var(--status-critical)]"
+    : isCompleted
+      ? "bg-[var(--status-completed)]"
+      : isPrerequisite
+        ? "bg-blue-500"
+        : isDependent
+          ? "bg-emerald-500"
+          : isLocked
+            ? "bg-[var(--status-locked)]"
+            : "bg-[var(--status-available)]";
 
-  let containerStyle: string;
-  let barColor: string;
-
-  if (isCompleted) {
-    containerStyle = "bg-[var(--accent-soft)] border border-[var(--accent)]";
-    barColor = "bg-[var(--accent)]";
-  } else if (isPrerequisite) {
-    containerStyle =
-      "bg-blue-500/10 border-[1.5px] border-blue-500 text-blue-700 dark:text-blue-300";
-    barColor = "bg-blue-500";
-  } else if (isDependent) {
-    containerStyle =
-      "bg-emerald-500/10 border-[1.5px] border-emerald-500 text-emerald-700 dark:text-emerald-300";
-    barColor = "bg-emerald-500";
-  } else if (isPlanned) {
-    containerStyle =
-      "bg-[var(--surface)] border-[1.5px] border-[var(--accent)]";
-    barColor = "bg-sky-600 dark:bg-sky-400";
-  } else if (isAvailable) {
-    containerStyle = isElective
-      ? "bg-[var(--surface)] border border-dashed border-[var(--accent)]/60"
-      : "bg-[var(--surface)] border border-[var(--line-control)]";
-    barColor = isElective
-      ? "bg-[var(--accent)]/60"
-      : "bg-[var(--line-control)]";
-  } else {
-    containerStyle =
-      "bg-[var(--bg)] border border-dashed border-[var(--line-control)]/80 text-[var(--text-2)]";
-    barColor = "bg-[var(--line)]";
-  }
+  const borderTone =
+    isInActiveCriticalPath && !isCompleted
+      ? "border-[var(--status-critical)] ring-2 ring-[var(--status-critical)]/60"
+      : isPrerequisite
+        ? "border-blue-500 ring-1 ring-blue-500/45"
+        : isDependent
+          ? "border-emerald-500 ring-1 ring-emerald-500/45"
+          : "border-[var(--border-subtle)] hover:border-[var(--border-strong)]";
 
   const isHighlighted = isFocused || isPinned || isSelected;
 
@@ -157,12 +147,31 @@ const CourseNodeComponent = ({
         ? "متاح للتسجيل"
         : "مغلق بمتطلب سابق";
 
+  const hints: string[] = [];
+  if (isElective) hints.push("اختياري");
+  if (isCriticalPath) {
+    hints.push(
+      criticalPathsCount && criticalPathsCount > 1
+        ? `ضمن ${criticalPathsCount} مسارات تخرج حرجة`
+        : "ضمن المسار الحرج",
+    );
+  }
+  if (isPrerequisite) hints.push("متطلب سابق للمادة المحددة");
+  if (isDependent) hints.push("تفتحها المادة المحددة");
+  if (offeringSeason === "first") hints.push("تطرح في الفصل الأول");
+  if (offeringSeason === "second") hints.push("تطرح في الفصل الثاني");
+  if (offeringSeason === "summer") hints.push("تطرح في الفصل الصيفي");
+  if (minCredits && minCredits > 0) hints.push(`يشترط ${minCredits} ساعة`);
+  if (hasCoRequisite) hints.push("يشترط مساقاً متزامناً");
+  const fullTitle = hints.length > 0 ? `${label} — ${hints.join("، ")}` : label;
+
   return (
     <div
       dir="rtl"
       role="button"
       tabIndex={0}
       data-course-id={id}
+      title={fullTitle}
       aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Enter Space"
       aria-label={`مساق ${label}، رمز ${id}، ${credits} ساعات معتمدة، الحالة: ${statusLabel}`}
       onKeyDown={handleKeyDown}
@@ -178,62 +187,76 @@ const CourseNodeComponent = ({
           actions?.onFocusCourse(null);
         }
       }}
+      onClick={handleDetails}
       className={cn(
-        "relative flex items-center justify-between px-2.5 py-1.5 select-none cursor-pointer rounded-[var(--r-control)]",
-        "w-[200px] h-[64px] box-border transition-all duration-150 group outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
-        containerStyle,
-        isInActiveCriticalPath &&
-          !isCompleted &&
-          "border-amber-500 ring-2 ring-amber-500/70 bg-amber-500/10",
-        isPrerequisite && "ring-1 ring-blue-500/50",
-        isDependent && "ring-1 ring-emerald-500/50",
-        isDimmed && "opacity-30 grayscale-[45%] transition-all duration-200",
-        !isDimmed && "opacity-100",
-        isHighlighted &&
-          "ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg)]",
-        isFocused &&
-          "z-20 shadow-[0_0_22px_rgba(59,130,246,0.35)] scale-[1.025]",
-        !isHighlighted &&
-          !isInActiveCriticalPath &&
+        "group relative flex flex-col justify-between gap-1 overflow-hidden select-none cursor-pointer box-border",
+        "w-[220px] h-[76px] min-h-[68px] pt-[10px] pr-[14px] pb-[9px] pl-[10px]",
+        "rounded-lg border bg-[var(--bg-surface)] shadow-[var(--shadow-card)]",
+        "transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]",
+        "hover:bg-[var(--bg-subtle)]",
+        borderTone,
+        isElective && !isCompleted && "border-dashed",
+        isHighlighted && "z-20 ring-2 ring-[var(--accent-primary)]",
+        isLocked &&
+          !isDimmed &&
           !isPrerequisite &&
           !isDependent &&
-          "hover:border-[var(--accent)]",
+          "opacity-[0.75]",
+        isDimmed && "opacity-30 grayscale-[35%]",
       )}
-      onClick={handleDetails}
     >
       <div
-        className={cn(
-          "absolute right-0 top-0 bottom-0 w-[3.5px] rounded-r-[var(--r-control)]",
-          barColor,
-        )}
+        aria-hidden="true"
+        className={cn("absolute right-0 top-0 bottom-0 w-[3px]", statusBar)}
       />
 
       <Handle
         type="target"
         position={Position.Right}
         isConnectable={isConnectable}
-        className="w-1.5 h-1.5 bg-[var(--line-control)] opacity-0 pointer-events-none"
+        className="w-1.5 h-1.5 opacity-0 pointer-events-none"
       />
 
-      {/* Course Info: full card width with 2-line title clamp */}
-      <div className="flex flex-col justify-center flex-1 min-w-0 pr-1.5 pl-0.5">
-        <div className="flex items-start justify-between gap-1 min-w-0">
+      <span
+        className={cn(
+          "block text-[13px] font-semibold leading-snug line-clamp-2 text-right",
+          isLocked
+            ? "text-[var(--text-secondary)]"
+            : "text-[var(--text-primary)]",
+        )}
+      >
+        {label}
+      </span>
+
+      <div className="flex items-center justify-between gap-1.5 min-h-[20px]">
+        <div className="flex items-center gap-1.5 min-w-0 tabular-nums">
+          <bdi className="truncate text-[11px] text-[var(--text-subtle)] tabular-nums">
+            {id}
+          </bdi>
           <span
-            className={cn(
-              "text-[12.5px] font-semibold leading-[1.22] line-clamp-2",
-              isLocked ? "text-[var(--text-2)]" : "text-[var(--text)]",
-            )}
-            title={label}
+            aria-hidden="true"
+            className="text-[11px] text-[var(--text-subtle)]"
           >
-            {label}
+            ·
           </span>
+          <span className="shrink-0 text-[11px] text-[var(--text-secondary)] tabular-nums">
+            {credits} س
+          </span>
+          {isPlanned && !isCompleted && (
+            <span className="shrink-0 text-[10.5px] font-medium text-[var(--status-available)]">
+              مخطط
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-0.5 shrink-0">
           {showGrades && typeof grade === "number" && (
             <span
               className={cn(
-                "text-[10px] font-bold tabular-nums px-1 rounded border shrink-0 leading-tight privacy-sensitive",
+                "px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] border text-[10px] font-semibold tabular-nums leading-none privacy-sensitive",
                 grade >= 60 || grade === -1
-                  ? "text-[var(--accent)] bg-[var(--surface)] border-[var(--line-control)]"
-                  : "text-[var(--danger)] bg-[var(--danger-soft)] border-[var(--danger)]",
+                  ? "text-[var(--text-secondary)] border-[var(--border-subtle)]"
+                  : "text-[var(--danger)] bg-[var(--danger-soft)] border-[var(--danger)]/40",
               )}
               title={
                 grade === -1 ? "معفى / معادلة" : `العلامة المكتسبة: ${grade}`
@@ -242,164 +265,64 @@ const CourseNodeComponent = ({
               {grade === -1 ? "معفى" : grade}
             </span>
           )}
-        </div>
 
-        {/* Clean Meta row: status conveyed by edge bar; avoid repetitive badges and duplicate locks */}
-        <div className="flex items-center gap-1.5 text-[10.5px] text-[var(--text-2)] tabular-nums mt-0.5 flex-nowrap overflow-hidden">
-          <bdi className="truncate font-mono text-[10.5px]">{id}</bdi>
-          <span>•</span>
-          <span className="shrink-0 tabular-nums">{credits} س</span>
+          <button
+            type="button"
+            onClick={handlePin}
+            title={isPinned ? "إلغاء تثبيت المسار" : "تثبيت مسار هذه المادة"}
+            aria-label={
+              isPinned ? "إلغاء تثبيت المسار" : "تثبيت مسار هذه المادة"
+            }
+            aria-pressed={Boolean(isPinned)}
+            className={cn(
+              "w-5 h-5 rounded flex items-center justify-center transition-colors cursor-pointer",
+              isPinned
+                ? "text-[var(--accent-primary)] bg-[var(--accent-soft)]"
+                : "text-[var(--text-subtle)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]",
+            )}
+          >
+            <Pin size={11} className={cn(isPinned && "fill-current")} />
+          </button>
 
-          {isCriticalPath && (
-            <span
-              className={cn(
-                "text-[9px] font-bold px-1 rounded shrink-0 leading-tight flex items-center gap-0.5",
-                isInActiveCriticalPath
-                  ? "bg-amber-700 text-white"
-                  : "bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30",
-              )}
-              title={
-                criticalPathsCount && criticalPathsCount > 1
-                  ? `يقع ضمن ${criticalPathsCount} مسارات تخرج حرجة`
-                  : "مساق في المسار الحرج المؤدي للتخرج"
-              }
-            >
-              <Flame size={8.5} className="fill-current shrink-0" />
-              حرج
-            </span>
-          )}
-
-          {isElective && (
-            <span
-              className="text-[9px] font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-1 rounded shrink-0 leading-tight"
-              title="مساق اختياري"
-            >
-              اختياري
-            </span>
-          )}
-
-          {isPrerequisite && (
-            <span className="text-[9px] font-semibold text-blue-700 dark:text-blue-300 bg-blue-500/15 border border-blue-500/30 px-1 rounded shrink-0 leading-tight">
-              متطلب
-            </span>
-          )}
-
-          {isDependent && (
-            <span className="text-[9px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-1 rounded shrink-0 leading-tight">
-              تفتحها
-            </span>
-          )}
-
-          {offeringSeason === "first" && (
-            <span
-              className="text-[9px] text-[var(--accent)] bg-[var(--sunken)] px-1 rounded shrink-0"
-              title="تطرح عادة في الفصل الأول (خريف) فقط"
-            >
-              خريف
-            </span>
-          )}
-          {offeringSeason === "second" && (
-            <span
-              className="text-[9px] text-[var(--accent)] bg-[var(--sunken)] px-1 rounded shrink-0"
-              title="تطرح عادة في الفصل الثاني (ربيع) فقط"
-            >
-              ربيع
-            </span>
-          )}
-
-          {minCredits && minCredits > 0 ? (
-            <span
-              className="text-[9px] text-[var(--text-2)] bg-[var(--sunken)] px-1 rounded shrink-0"
-              title={`يشترط ${minCredits} ساعة`}
-            >
-              {minCredits}+س
-            </span>
-          ) : null}
-
-          {hasCoRequisite && (
-            <span
-              className="text-[9px] text-[var(--text-2)] bg-[var(--sunken)] px-1 rounded shrink-0"
-              title="يشترط مساقاً متزامناً"
-            >
-              تزامن
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Hover/Focus Action Controls (always kept in keyboard Tab order) */}
-      <div
-        className={cn(
-          "absolute left-1.5 top-1.5 flex items-center gap-0.5 rounded-[var(--r-control)] bg-[var(--surface)]/95 border border-[var(--line)] p-0.5",
-        )}
-      >
-        <button
-          type="button"
-          onClick={handlePin}
-          title={isPinned ? "إلغاء تثبيت المسار" : "تثبيت مسار هذه المادة"}
-          aria-label={isPinned ? "إلغاء تثبيت المسار" : "تثبيت مسار هذه المادة"}
-          aria-pressed={Boolean(isPinned)}
-          className={cn(
-            "w-6 h-6 rounded flex items-center justify-center transition-colors cursor-pointer",
-            isPinned
-              ? "text-[var(--accent)] bg-[var(--accent-soft)]"
-              : "text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)]",
-          )}
-        >
-          <Pin
-            size={11}
-            className={cn(isPinned && "fill-current text-[var(--accent)]")}
-          />
-        </button>
-
-        <button
-          type="button"
-          disabled={isLocked}
-          onClick={handleToggle}
-          aria-label={
-            isCompleted
-              ? `إلغاء إنجاز ${label}`
-              : isPlanned
-                ? `تحديد ${label} كمنجزة (مخططة)`
-                : `تحديد ${label} كمنجزة`
-          }
-          title={
-            isCompleted
-              ? "مادة منجزة - انقر للإلغاء"
-              : isPlanned
-                ? "مادة مخططة - انقر للتحديد كمنجزة"
+          <button
+            type="button"
+            disabled={isLocked}
+            onClick={handleToggle}
+            aria-label={
+              isCompleted
+                ? `إلغاء إنجاز ${label}`
+                : isPlanned
+                  ? `تحديد ${label} كمنجزة (مخططة)`
+                  : `تحديد ${label} كمنجزة`
+            }
+            title={
+              isCompleted
+                ? "مادة منجزة - انقر للإلغاء"
+                : isPlanned
+                  ? "مادة مخططة - انقر للتحديد كمنجزة"
+                  : isLocked
+                    ? "مادة مغلقة - تشترط متطلبات سابقة"
+                    : "تحديد كمنجزة"
+            }
+            className={cn(
+              "w-5 h-5 rounded flex items-center justify-center transition-opacity cursor-pointer",
+              isCompleted
+                ? "text-[var(--status-completed)] hover:bg-[var(--bg-hover)]"
                 : isLocked
-                  ? "مادة مغلقة - تشترط متطلبات سابقة"
-                  : "تحديد كمنجزة"
-          }
-          className={cn(
-            "w-5 h-5 rounded flex items-center justify-center transition-opacity opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 cursor-pointer",
-            isCompleted
-              ? "bg-emerald-700 text-white dark:bg-emerald-500"
-              : isPlanned
-                ? "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-800 hover:border-emerald-600"
-                : isLocked
-                  ? "bg-[var(--sunken)] text-[var(--text-2)] cursor-not-allowed opacity-60"
-                  : "bg-[var(--surface)] text-[var(--text-2)] border border-[var(--line-control)] hover:border-emerald-600 hover:text-emerald-700",
-          )}
-        >
-          {isCompleted ? (
-            <Check size={11} strokeWidth={2.8} />
-          ) : isPlanned ? (
-            <Circle size={8} strokeWidth={2.5} className="fill-current" />
-          ) : isLocked ? (
-            <Lock size={10} className="text-[var(--text-2)]" />
-          ) : (
-            <Check size={11} strokeWidth={2.2} className="opacity-50" />
-          )}
-        </button>
+                  ? "opacity-0 pointer-events-none"
+                  : "border border-[var(--border-strong)] text-transparent opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:text-[var(--status-completed)] hover:border-[var(--status-completed)]",
+            )}
+          >
+            <Check size={12} strokeWidth={2.6} />
+          </button>
+        </div>
       </div>
 
       <Handle
         type="source"
         position={Position.Left}
         isConnectable={isConnectable}
-        className="w-1.5 h-1.5 bg-[var(--line-control)] opacity-0 pointer-events-none"
+        className="w-1.5 h-1.5 opacity-0 pointer-events-none"
       />
     </div>
   );
@@ -428,6 +351,7 @@ function areCourseNodePropsEqual(
     p.isElective === n.isElective &&
     p.opacity === n.opacity &&
     p.isDimmed === n.isDimmed &&
+    p.isCriticalPath === n.isCriticalPath &&
     p.isInActiveCriticalPath === n.isInActiveCriticalPath &&
     p.criticalPathsCount === n.criticalPathsCount &&
     p.grade === n.grade &&
