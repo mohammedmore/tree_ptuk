@@ -55,10 +55,15 @@ function asText(value, fieldName) {
 }
 
 function parseBlock(block) {
-  if (!isRecord(block) || !Array.isArray(block.days)) {
+  if (!isRecord(block)) {
     throw new Error("Invalid course response: a schedule block is malformed.");
   }
-  const { start, end } = block;
+  const rawDays = block.days ?? block.d ?? block.day;
+  if (!Array.isArray(rawDays)) {
+    throw new Error("Invalid course response: a schedule block is malformed.");
+  }
+  const start = block.start ?? block.s;
+  const end = block.end ?? block.e;
   const isOnlineZero = start === 0 && end === 0;
   if (
     typeof start !== "number" ||
@@ -66,42 +71,65 @@ function parseBlock(block) {
     typeof end !== "number" ||
     !Number.isFinite(end) ||
     (!isOnlineZero && end <= start) ||
-    !block.days.every((day) => typeof day === "string")
+    !rawDays.every((day) => typeof day === "string")
   ) {
     throw new Error(
       "Invalid course response: a schedule block has invalid times or days.",
     );
   }
-  const normalizedDays = block.days.map(normalizeDayKey).filter(Boolean);
+  const normalizedDays = rawDays.map(normalizeDayKey).filter(Boolean);
   return {
-    days: normalizedDays.length > 0 ? normalizedDays : block.days,
+    days: normalizedDays.length > 0 ? normalizedDays : rawDays,
     start,
     end,
+    ...(typeof (block.rawTime ?? block.t) === "string"
+      ? { rawTime: block.rawTime ?? block.t }
+      : {}),
+    ...(typeof block.isOnline === "boolean"
+      ? { isOnline: block.isOnline }
+      : isOnlineZero
+        ? { isOnline: true }
+        : {}),
   };
 }
 
 function parseSection(section) {
-  if (!isRecord(section) || !Array.isArray(section.blocks)) {
+  if (!isRecord(section)) {
     throw new Error("Invalid course response: a section is malformed.");
   }
+  const rawBlocks = section.blocks ?? section.b;
   return {
     sec: asText(
-      section.sec ?? section.section ?? section.sectionNumber,
+      section.sec ?? section.section ?? section.sectionNumber ?? section.s,
       "section number",
     ),
     instructor:
-      typeof section.instructor === "string" ? section.instructor : undefined,
-    room: typeof section.room === "string" ? section.room : undefined,
-    status: typeof section.status === "string" ? section.status : undefined,
+      typeof (section.instructor ?? section.ins) === "string"
+        ? (section.instructor ?? section.ins)
+        : undefined,
+    room:
+      typeof (section.room ?? section.rm) === "string"
+        ? (section.room ?? section.rm)
+        : undefined,
+    status:
+      typeof (section.status ?? section.st) === "string"
+        ? (section.status ?? section.st)
+        : undefined,
     building:
-      typeof section.building === "string" ? section.building : undefined,
+      typeof (section.building ?? section.bld) === "string"
+        ? (section.building ?? section.bld)
+        : undefined,
     capacity:
       typeof section.capacity === "number" ? section.capacity : undefined,
     registered:
       typeof section.registered === "number" ? section.registered : undefined,
+    available:
+      typeof section.available === "number" ? section.available : undefined,
     isOnline:
       typeof section.isOnline === "boolean" ? section.isOnline : undefined,
-    blocks: section.blocks.map(parseBlock),
+    rawTime:
+      typeof section.rawTime === "string" ? section.rawTime : undefined,
+    blocks: Array.isArray(rawBlocks) ? rawBlocks.map(parseBlock) : [],
   };
 }
 
@@ -113,15 +141,30 @@ function parseCourse(course) {
   if (sections !== undefined && !Array.isArray(sections)) {
     throw new Error("Invalid course response: sections must be an array.");
   }
+  const prerequisites = course.prerequisites;
+  const coPrerequisites = course.coPrerequisites;
   return {
     id: asText(course.id ?? course.code ?? course.courseCode, "course code"),
     name: asText(
       course.name ?? course.courseName ?? course.title,
       "course name",
     ),
+    code: asText(course.code ?? course.id ?? course.courseCode, "course code"),
     type: typeof course.type === "string" ? course.type : undefined,
     category: typeof course.category === "string" ? course.category : undefined,
     color: typeof course.color === "string" ? course.color : undefined,
+    credits:
+      typeof course.credits === "number" && Number.isFinite(course.credits)
+        ? course.credits
+        : undefined,
+    prerequisites: Array.isArray(prerequisites) ? prerequisites : [],
+    coPrerequisites: Array.isArray(coPrerequisites) ? coPrerequisites : [],
+    seasonal:
+      typeof course.seasonal === "string" ? course.seasonal : undefined,
+    availableSemesters: Array.isArray(course.availableSemesters)
+      ? course.availableSemesters
+      : undefined,
+    semester: typeof course.semester === "string" ? course.semester : undefined,
     sections: sections?.map(parseSection),
   };
 }
@@ -174,6 +217,17 @@ function getStaticFallbackCourses() {
     name: course.name,
     type: course.category,
     category: course.category,
+    code: course.id,
+    credits: course.credits,
+    prerequisites: Array.isArray(course.prerequisites)
+      ? course.prerequisites
+      : [],
+    coPrerequisites: Array.isArray(course.coPrerequisites)
+      ? course.coPrerequisites
+      : [],
+    seasonal: course.seasonal,
+    availableSemesters: course.availableSemesters,
+    semester: course.semester,
     sections: [],
   }));
 }

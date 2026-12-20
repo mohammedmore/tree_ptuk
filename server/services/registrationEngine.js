@@ -275,7 +275,8 @@ export async function executeRegistrationBatch({
       try {
         const dbCourses = await getCourses({ codes: allReferencedCodes });
         for (const c of dbCourses) {
-          dbCourseMap.set(c.code, c);
+          if (c?.code) dbCourseMap.set(String(c.code).trim(), c);
+          if (c?.id) dbCourseMap.set(String(c.id).trim(), c);
         }
       } catch {}
     }
