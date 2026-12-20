@@ -437,6 +437,37 @@ test("mergeCatalogIntoCourses hydrates study-plan courses with live catalog sect
   assert.equal(catalogCoursesMap.get("15200120")?.sections?.length, 1);
 });
 
+test("mergeCatalogIntoCourses normalizes Arabic-Indic and whitespace course codes", () => {
+  const { mergedCourses } = mergeCatalogIntoCourses(
+    [
+      {
+        id: " ١٢١٤٠١٠١ ",
+        name: "برمجة",
+        prerequisites: [],
+        credits: 3,
+        category: "متطلب تخصص إجباري",
+      },
+    ],
+    [
+      {
+        id: "12140101",
+        name: "برمجة",
+        sections: [
+          {
+            sec: "2",
+            blocks: [{ days: ["أح"], start: 9, end: 10 }],
+          },
+        ],
+      },
+    ],
+  );
+
+  assert.equal(mergedCourses.length, 1);
+  assert.equal(mergedCourses[0]?.id, "12140101");
+  assert.equal(mergedCourses[0]?.sections?.length, 1);
+  assert.equal(mergedCourses[0]?.sections?.[0]?.sec, "2");
+});
+
 test("persisted idempotencyKey is reused across retries and reset only on mutation or completion (A7)", () => {
   const store = new Map<string, string>();
   const mockStorage = {

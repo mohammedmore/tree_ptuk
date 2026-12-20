@@ -361,6 +361,38 @@ test("exportPlansToShareCode and importPlansFromShareCode roundtrip accurately",
   assert.equal(imported.A.items[0]?.courseId, "12140101");
 });
 
+test("importPlansFromShareCode rejects malformed items without losing valid plans", async () => {
+  const { importPlansFromShareCode } =
+    await import("../src/core/semesterRegistration");
+  const malformed = Buffer.from(
+    JSON.stringify({
+      v: 2,
+      A: {
+        title: "خطة مختبرة",
+        items: [
+          null,
+          { courseId: "", section: "1" },
+          {
+            courseId: "CS101",
+            courseName: "برمجة",
+            section: "2",
+            credits: 4,
+            priority: 1,
+          },
+        ],
+      },
+    }),
+    "utf-8",
+  ).toString("base64");
+
+  const imported = importPlansFromShareCode(`REG2:${malformed}`);
+  assert.ok(imported);
+  assert.equal(imported.A.title, "خطة مختبرة");
+  assert.equal(imported.A.items.length, 1);
+  assert.equal(imported.A.items[0]?.courseId, "CS101");
+  assert.equal(imported.A.items[0]?.section, "2");
+});
+
 test("movePlanItemPriority swaps item order and sequentially updates priorities", async () => {
   const { movePlanItemPriority } =
     await import("../src/core/semesterRegistration");

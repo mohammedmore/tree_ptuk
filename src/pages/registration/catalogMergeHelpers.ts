@@ -24,6 +24,26 @@ import {
   type RegistrationCourse,
 } from "./registrationHelpers";
 
+export function normalizeCatalogCourseId(value: unknown): string {
+  return String(value ?? "")
+    .trim()
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)));
+}
+
+function findCourseByNormalizedId(
+  courseMap: Map<string, RegistrationCourse>,
+  normalizedId: string,
+): RegistrationCourse | undefined {
+  if (!normalizedId) return undefined;
+  const direct = courseMap.get(normalizedId);
+  if (direct) return direct;
+  for (const [key, course] of courseMap.entries()) {
+    if (normalizeCatalogCourseId(key) === normalizedId) return course;
+  }
+  return undefined;
+}
+
 export function convertWeeklyScheduleToRegistrationItems(
   currentWeeklySchedule: Record<string, ScheduleEntry>,
   courseMap: Map<string, RegistrationCourse>,
@@ -32,12 +52,16 @@ export function convertWeeklyScheduleToRegistrationItems(
 ): RegistrationSectionItem[] {
   const importedItems: RegistrationSectionItem[] = [];
   for (const [courseId, entry] of Object.entries(currentWeeklySchedule)) {
-    const course = courseMap.get(courseId);
+    const normalizedCourseId = normalizeCatalogCourseId(courseId);
+    const course =
+      findCourseByNormalizedId(courseMap, normalizedCourseId) ??
+      courseMap.get(courseId);
+    const resolvedCourseId = course?.id || normalizedCourseId || courseId;
     const courseName = course?.name || courseId;
     const credits = course?.credits || 3;
     const section = entry.section || "1";
     importedItems.push({
-      courseId,
+      courseId: resolvedCourseId,
       courseName,
       section,
       credits,
@@ -235,10 +259,11 @@ export function mergeCatalogIntoCourses(
   mergedCourses: RegistrationCourse[];
   catalogCoursesMap: Map<string, RegistrationCourse>;
 } {
+  const normalizeId = normalizeCatalogCourseId;
   const catalogById = new Map<string, CatalogCourse>();
   for (const cat of catalogCourses) {
     if (cat?.id) {
-      catalogById.set(String(cat.id).trim(), cat);
+      catalogById.set(normalizeId(cat.id), cat);
     }
   }
 
@@ -246,7 +271,7 @@ export function mergeCatalogIntoCourses(
   const mergedCourses: RegistrationCourse[] = [];
 
   for (const rawCourse of planCourses) {
-    const id = String(rawCourse.id).trim();
+    const id = normalizeId(rawCourse.id);
     seenIds.add(id);
     const catalogMatch = catalogById.get(id);
     const existingSections = (rawCourse as RegistrationCourse).sections;
@@ -262,6 +287,7 @@ export function mergeCatalogIntoCourses(
 
     mergedCourses.push({
       ...rawCourse,
+      id,
       name: rawCourse.name || catalogMatch?.name || id,
       category:
         rawCourse.category ||
@@ -273,7 +299,7 @@ export function mergeCatalogIntoCourses(
   }
 
   for (const cat of catalogCourses) {
-    const id = String(cat.id || "").trim();
+    const id = normalizeId(cat.id);
     if (!id || seenIds.has(id)) continue;
     seenIds.add(id);
     mergedCourses.push({

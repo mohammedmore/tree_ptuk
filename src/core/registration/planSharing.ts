@@ -22,15 +22,56 @@ function encodeUtf8Base64(text: string): string {
 }
 
 function decodeUtf8Base64(base64: string): string {
+  const normalized = base64
+    .replace(/-/g, "+")
+    .replace(/_/g, "/")
+    .padEnd(Math.ceil(base64.length / 4) * 4, "=");
   if (typeof TextDecoder !== "undefined" && typeof atob === "function") {
-    const binary = atob(base64);
+    const binary = atob(normalized);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) {
       bytes[i] = binary.charCodeAt(i);
     }
     return new TextDecoder("utf-8").decode(bytes);
   }
-  return Buffer.from(base64, "base64").toString("utf-8");
+  return Buffer.from(normalized, "base64").toString("utf-8");
+}
+
+function normalizeImportedItems(value: unknown): RegistrationSectionItem[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const raw = item as Record<string, unknown>;
+    const courseId = String(raw.courseId ?? "").trim();
+    if (!courseId) return [];
+    const credits = Number(raw.credits);
+    const priority = Number(raw.priority);
+    return [
+      {
+        courseId,
+        courseName: String(raw.courseName ?? courseId).trim() || courseId,
+        section: String(raw.section ?? "1").trim() || "1",
+        reserveSection:
+          typeof raw.reserveSection === "string" && raw.reserveSection.trim()
+            ? raw.reserveSection.trim()
+            : undefined,
+        credits: Number.isFinite(credits) && credits >= 0 ? credits : 3,
+        priority:
+          Number.isFinite(priority) && priority >= 1 && priority <= 3
+            ? priority
+            : 1,
+        category: typeof raw.category === "string" ? raw.category : undefined,
+        instructor:
+          typeof raw.instructor === "string" ? raw.instructor : undefined,
+        room: typeof raw.room === "string" ? raw.room : undefined,
+        timeText: typeof raw.timeText === "string" ? raw.timeText : undefined,
+        isOnline: typeof raw.isOnline === "boolean" ? raw.isOnline : undefined,
+        blocks: Array.isArray(raw.blocks)
+          ? (raw.blocks as RegistrationSectionItem["blocks"])
+          : undefined,
+      },
+    ];
+  });
 }
 
 /**
@@ -83,7 +124,7 @@ export function importPlansFromShareCode(
           defaults[k] = recalculatePlanMetrics({
             ...defaults[k],
             title: parsed[k].title || defaults[k].title,
-            items: Array.isArray(parsed[k].items) ? parsed[k].items : [],
+            items: normalizeImportedItems(parsed[k].items),
           });
         }
       });
@@ -93,9 +134,18 @@ export function importPlansFromShareCode(
     if (parsed.plans && parsed.plans.A) {
       const defaults = createDefaultRegistrationPlans();
       return {
-        A: recalculatePlanMetrics(parsed.plans.A || defaults.A),
-        B: recalculatePlanMetrics(parsed.plans.B || defaults.B),
-        C: recalculatePlanMetrics(parsed.plans.C || defaults.C),
+        A: recalculatePlanMetrics({
+          ...(parsed.plans.A || defaults.A),
+          items: normalizeImportedItems(parsed.plans.A?.items),
+        }),
+        B: recalculatePlanMetrics({
+          ...(parsed.plans.B || defaults.B),
+          items: normalizeImportedItems(parsed.plans.B?.items),
+        }),
+        C: recalculatePlanMetrics({
+          ...(parsed.plans.C || defaults.C),
+          items: normalizeImportedItems(parsed.plans.C?.items),
+        }),
       };
     }
     return null;
