@@ -1,22 +1,116 @@
 import Database from "better-sqlite3";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = join(__dirname, "..", "data");
-const SQLITE_FILE = join(DATA_DIR, "planner.sqlite");
+const DEFAULT_DATA_DIR = join(__dirname, "..", "data");
 
-if (!existsSync(DATA_DIR)) {
-  mkdirSync(DATA_DIR, { recursive: true });
-}
+export const ALLOWED_COURSE_FIELDS = new Set([
+  "code",
+  "name",
+  "type",
+  "sections",
+  "credits",
+  "category",
+  "commonName",
+  "recommendedSemester",
+]);
+
+let configuredDataDir = process.env.PLANNER_DATA_DIR
+  ? process.env.PLANNER_DATA_DIR.trim()
+  : DEFAULT_DATA_DIR;
+let configuredSqliteFile = process.env.SQLITE_DB_PATH
+  ? process.env.SQLITE_DB_PATH.trim()
+  : join(configuredDataDir, "planner.sqlite");
 
 let sqliteInstance = null;
 
+function resolvePaths(options = {}) {
+  const dataDir =
+    options.dataDir !== undefined && options.dataDir !== null
+      ? String(options.dataDir)
+      : options.sqlitePath
+        ? dirname(String(options.sqlitePath))
+        : process.env.PLANNER_DATA_DIR
+          ? process.env.PLANNER_DATA_DIR.trim()
+          : DEFAULT_DATA_DIR;
+
+  const sqlitePath =
+    options.sqlitePath !== undefined && options.sqlitePath !== null
+      ? String(options.sqlitePath)
+      : options.dataDir !== undefined && options.dataDir !== null
+        ? join(dataDir, "planner.sqlite")
+        : process.env.SQLITE_DB_PATH
+          ? process.env.SQLITE_DB_PATH.trim()
+          : join(dataDir, "planner.sqlite");
+
+  return { dataDir, sqlitePath };
+}
+
+/**
+ * Configures the SQLite database file path without touching disk at import time.
+ * If an existing connection is open to a different path (or force=true), cleanly closes it first.
+ */
+export function configureSqlite(options = {}) {
+  const { dataDir, sqlitePath } = resolvePaths(options);
+  const pathChanged = sqlitePath !== configuredSqliteFile;
+
+  if (sqliteInstance && (pathChanged || options.force)) {
+    closeSqlite();
+  }
+
+  configuredDataDir = dataDir;
+  configuredSqliteFile = sqlitePath;
+
+  return {
+    dataDir: configuredDataDir,
+    sqlitePath: configuredSqliteFile,
+  };
+}
+
+/**
+ * Returns the currently configured SQLite paths.
+ */
+export function getActiveSqliteConfig() {
+  return {
+    dataDir: configuredDataDir,
+    sqlitePath: configuredSqliteFile,
+  };
+}
+
+/**
+ * Cleanly checkpoints WAL and closes the active SQLite connection.
+ */
+export function closeSqlite() {
+  if (!sqliteInstance) return;
+  try {
+    sqliteInstance.pragma("wal_checkpoint(TRUNCATE)");
+  } catch {
+    // Ignore checkpoint errors during teardown
+  }
+  try {
+    sqliteInstance.close();
+  } catch {
+    // Ignore close errors during teardown
+  }
+  sqliteInstance = null;
+}
+
+export const closeSqliteDb = closeSqlite;
+
+/**
+ * Lazily opens SQLite in WAL mode, creating the parent directory on first DB access.
+ */
 export function getSqliteDb() {
   if (sqliteInstance) return sqliteInstance;
 
-  sqliteInstance = new Database(SQLITE_FILE);
+  const dbDir = dirname(configuredSqliteFile);
+  if (!existsSync(dbDir)) {
+    mkdirSync(dbDir, { recursive: true });
+  }
+
+  sqliteInstance = new Database(configuredSqliteFile);
   // High-performance WAL mode and normal synchronous for resilient concurrency
   sqliteInstance.pragma("journal_mode = WAL");
   sqliteInstance.pragma("synchronous = NORMAL");
@@ -44,6 +138,7 @@ function initTables(db) {
       room TEXT,
       building TEXT,
       status TEXT,
+      gender TEXT,
       blocks_json TEXT NOT NULL,
       PRIMARY KEY (course_code, sec_number),
       FOREIGN KEY (course_code) REFERENCES courses(code) ON DELETE CASCADE
@@ -106,6 +201,17 @@ function initTables(db) {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS student_tracked_seats (
+      student_id TEXT NOT NULL,
+      course_code TEXT NOT NULL,
+      sec_number TEXT NOT NULL,
+      course_name TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (student_id, course_code, sec_number)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_tracked_seats_student ON student_tracked_seats(student_id);
     CREATE INDEX IF NOT EXISTS idx_sections_course ON sections(course_code);
     CREATE INDEX IF NOT EXISTS idx_sections_course_sec ON sections(course_code, sec_number);
     CREATE INDEX IF NOT EXISTS idx_sections_instructor ON sections(instructor);
@@ -117,7 +223,12 @@ function initTables(db) {
     CREATE INDEX IF NOT EXISTS idx_account_lockouts_locked ON account_lockouts(locked_until);
   `);
 
-  // Ensure default sync status row
+  // Idempotent schema migration: ensure sections.gender exists on pre-existing databases
+  const sectionCols = db.prepare("PRAGMA table_info(sections)").all();
+  if (!sectionCols.some((col) => col.name === "gender")) {
+    db.exec("ALTER TABLE sections ADD COLUMN gender TEXT");
+  }
+
   const row = db.prepare("SELECT id FROM sync_status WHERE id = 1").get();
   if (!row) {
     db.prepare(
@@ -130,10 +241,35 @@ function initTables(db) {
 }
 
 /**
+ * Projects a course object strictly onto whitelisted fields.
+ */
+export function projectCourseFields(course, fields) {
+  if (!Array.isArray(fields) || fields.length === 0) return course;
+  const projected = {};
+  for (const rawField of fields) {
+    const field = String(rawField).trim();
+    if (!ALLOWED_COURSE_FIELDS.has(field)) continue;
+    if (Object.hasOwn(course, field) && course[field] !== undefined) {
+      projected[field] = course[field];
+    } else if (field === "sections") {
+      projected.sections = [];
+    }
+  }
+  return projected;
+}
+
+/**
  * Upserts a batch of courses and their sections into SQLite within an atomic transaction.
+ * - If c.sections === undefined: metadata-only update, preserving existing sections.
+ * - If Array.isArray(c.sections): replaces sections authoritatively (including sections: [] deleting stale rows).
  */
 export function sqliteUpsertCoursesBatch(courses) {
+  if (!Array.isArray(courses) || courses.length === 0) return;
   const db = getSqliteDb();
+
+  const selectExistingCourse = db.prepare(
+    "SELECT data_json FROM courses WHERE code = ?",
+  );
   const insertCourse = db.prepare(`
     INSERT INTO courses (code, name, type, data_json, updated_at)
     VALUES (@code, @name, @type, @data_json, @updated_at)
@@ -148,39 +284,81 @@ export function sqliteUpsertCoursesBatch(courses) {
     `DELETE FROM sections WHERE course_code = ?`,
   );
   const insertSection = db.prepare(`
-    INSERT INTO sections (course_code, sec_number, instructor, room, building, status, blocks_json)
-    VALUES (@course_code, @sec_number, @instructor, @room, @building, @status, @blocks_json)
+    INSERT INTO sections (course_code, sec_number, instructor, room, building, status, gender, blocks_json)
+    VALUES (@course_code, @sec_number, @instructor, @room, @building, @status, @gender, @blocks_json)
     ON CONFLICT(course_code, sec_number) DO UPDATE SET
       instructor = excluded.instructor,
       room = excluded.room,
       building = excluded.building,
       status = excluded.status,
+      gender = excluded.gender,
       blocks_json = excluded.blocks_json
   `);
 
   const transaction = db.transaction((items) => {
     const now = new Date().toISOString();
-    for (const c of items) {
-      if (!c.code) continue;
+    for (const raw of items) {
+      if (!raw || !raw.code) continue;
+      const code = String(raw.code).trim();
+      if (!code) continue;
+
+      const hasAuthoritativeSections = Array.isArray(raw.sections);
+      let existingData = null;
+      const existingRow = selectExistingCourse.get(code);
+      if (existingRow?.data_json) {
+        try {
+          existingData = JSON.parse(existingRow.data_json);
+        } catch {
+          existingData = null;
+        }
+      }
+
+      const definedRaw = {};
+      for (const [key, value] of Object.entries(raw)) {
+        if (value !== undefined) {
+          definedRaw[key] = value;
+        }
+      }
+
+      const mergedCourse = {
+        ...(existingData || {}),
+        ...definedRaw,
+        code,
+        name: definedRaw.name ?? existingData?.name ?? "",
+        type: definedRaw.type ?? existingData?.type ?? "",
+        sections: hasAuthoritativeSections
+          ? raw.sections
+          : Array.isArray(existingData?.sections)
+            ? existingData.sections
+            : [],
+      };
+
       insertCourse.run({
-        code: c.code,
-        name: c.name || "",
-        type: c.type || "",
-        data_json: JSON.stringify(c),
+        code,
+        name: mergedCourse.name || "",
+        type: mergedCourse.type || "",
+        data_json: JSON.stringify(mergedCourse),
         updated_at: now,
       });
 
-      if (Array.isArray(c.sections) && c.sections.length > 0) {
-        deleteSections.run(c.code);
-        for (const s of c.sections) {
+      if (hasAuthoritativeSections) {
+        // Always delete existing sections for this course when sections array is provided (even if [])
+        deleteSections.run(code);
+        for (const s of raw.sections) {
+          if (!s) continue;
+          const secNumber = String(s.sec ?? s.sec_number ?? "").trim();
+          if (!secNumber) continue;
           insertSection.run({
-            course_code: c.code,
-            sec_number: String(s.sec || s.sec_number || ""),
+            course_code: code,
+            sec_number: secNumber,
             instructor: s.instructor || "",
             room: s.room || "",
             building: s.building || "",
             status: s.status || "",
-            blocks_json: JSON.stringify(s.blocks || []),
+            gender: s.gender || "",
+            blocks_json: JSON.stringify(
+              Array.isArray(s.blocks) ? s.blocks : [],
+            ),
           });
         }
       }
@@ -191,28 +369,131 @@ export function sqliteUpsertCoursesBatch(courses) {
 }
 
 /**
- * Reads all courses or filters by codes / search query directly using SQLite.
+ * Computes full persisted catalog totals directly from SQLite tables.
+ */
+export function sqliteGetCourseTotals() {
+  const db = getSqliteDb();
+  const totalCourses =
+    db.prepare("SELECT count(1) FROM courses").pluck().get() || 0;
+  const totalSections =
+    db.prepare("SELECT count(1) FROM sections").pluck().get() || 0;
+
+  let totalBlocks = 0;
+  try {
+    totalBlocks =
+      db
+        .prepare(
+          "SELECT COALESCE(SUM(json_array_length(blocks_json)), 0) FROM sections",
+        )
+        .pluck()
+        .get() || 0;
+  } catch {
+    const rows = db.prepare("SELECT blocks_json FROM sections").all();
+    for (const r of rows) {
+      try {
+        const parsed = JSON.parse(r.blocks_json);
+        if (Array.isArray(parsed)) totalBlocks += parsed.length;
+      } catch {
+        // ignore malformed block json
+      }
+    }
+  }
+
+  return { totalCourses, totalSections, totalBlocks };
+}
+
+function escapeLikePattern(term) {
+  return String(term).replace(/[\\%_]/g, "\\$&");
+}
+
+/**
+ * Normalizes pagination limit across SQLite and Supabase repositories.
+ * - undefined / null / "" / NaN -> defaultLimit (500)
+ * - finite <= 0 -> 0 (caller returns [] immediately)
+ * - finite > 0 -> clamped to [1, maxLimit]
+ */
+export function normalizeCourseQueryLimit(
+  limit,
+  maxLimit = 50000,
+  defaultLimit = 500,
+) {
+  if (
+    limit === undefined ||
+    limit === null ||
+    (typeof limit === "string" && limit.trim() === "")
+  ) {
+    return defaultLimit;
+  }
+  const parsed = Number(limit);
+  if (!Number.isFinite(parsed)) {
+    return defaultLimit;
+  }
+  if (parsed <= 0) {
+    return 0;
+  }
+  return Math.max(1, Math.min(Math.floor(parsed), maxLimit));
+}
+
+/**
+ * Reads courses filtered by codes, search, majorId, pagination, and whitelisted fields.
  */
 export function sqliteGetCourses({
   codes,
   search,
+  majorId,
+  fields,
   limit = 500,
   offset = 0,
 } = {}) {
   const db = getSqliteDb();
+
+  const safeLimit = normalizeCourseQueryLimit(limit, 50000, 500);
+  if (safeLimit === 0) {
+    return [];
+  }
+
+  let effectiveCodes = null;
+  if (Array.isArray(codes)) {
+    effectiveCodes = codes.map((c) => String(c).trim()).filter(Boolean);
+    if (effectiveCodes.length === 0) {
+      return [];
+    }
+  }
+
+  if (majorId) {
+    const major = sqliteGetMajorById(majorId);
+    if (!major || !Array.isArray(major.courses) || major.courses.length === 0) {
+      return [];
+    }
+    const majorCodes = new Set(
+      major.courses
+        .map((c) => String(c.id || c.code || "").trim())
+        .filter(Boolean),
+    );
+    if (majorCodes.size === 0) return [];
+    if (effectiveCodes && effectiveCodes.length > 0) {
+      effectiveCodes = effectiveCodes.filter((c) => majorCodes.has(c));
+      if (effectiveCodes.length === 0) return [];
+    } else {
+      effectiveCodes = Array.from(majorCodes);
+    }
+  }
+
   let query = "SELECT data_json FROM courses";
   const params = [];
   const whereClauses = [];
 
-  if (codes && codes.length > 0) {
-    const placeholders = codes.map(() => "?").join(",");
+  if (effectiveCodes && effectiveCodes.length > 0) {
+    const placeholders = effectiveCodes.map(() => "?").join(",");
     whereClauses.push(`code IN (${placeholders})`);
-    params.push(...codes.map((c) => String(c).trim()));
+    params.push(...effectiveCodes);
   }
 
-  if (search && search.trim()) {
-    whereClauses.push("(code LIKE ? OR name LIKE ?)");
-    const pattern = `%${search.trim()}%`;
+  if (search && String(search).trim()) {
+    whereClauses.push(
+      "(LOWER(code) LIKE LOWER(?) ESCAPE '\\' OR LOWER(name) LIKE LOWER(?) ESCAPE '\\')",
+    );
+    const pattern = `%${escapeLikePattern(String(search).trim())}%`;
     params.push(pattern, pattern);
   }
 
@@ -220,11 +501,23 @@ export function sqliteGetCourses({
     query += " WHERE " + whereClauses.join(" AND ");
   }
 
-  query += " LIMIT ? OFFSET ?";
-  params.push(limit, offset);
+  const parsedOffset = Number(offset);
+  const safeOffset =
+    Number.isFinite(parsedOffset) && parsedOffset > 0
+      ? Math.floor(parsedOffset)
+      : 0;
+
+  query += " ORDER BY code ASC LIMIT ? OFFSET ?";
+  params.push(safeLimit, safeOffset);
 
   const rows = db.prepare(query).all(...params);
-  return rows.map((r) => JSON.parse(r.data_json));
+  const parsed = rows.map((r) => JSON.parse(r.data_json));
+
+  if (Array.isArray(fields) && fields.length > 0) {
+    return parsed.map((course) => projectCourseFields(course, fields));
+  }
+
+  return parsed;
 }
 
 /**
@@ -263,11 +556,148 @@ export function sqliteGetMajors() {
     .prepare(
       `
     SELECT data_json FROM majors
-    WHERE cohort_year IS NOT NULL AND id NOT IN ('cse', 'swe', 'cs', 'ee')
+    WHERE cohort_year IS NOT NULL
+      AND cohort_year != 'm.m.'
+      AND LOWER(id) NOT IN ('cse', 'swe', 'cs', 'ee')
   `,
     )
     .all();
   return rows.map((r) => JSON.parse(r.data_json));
+}
+
+/**
+ * Get a single major by id, code, or name from SQLite.
+ */
+export function sqliteGetMajorById(majorId) {
+  if (!majorId) return null;
+  const db = getSqliteDb();
+  const norm = String(majorId).toLowerCase().trim();
+  const direct = db
+    .prepare("SELECT data_json FROM majors WHERE LOWER(id) = ?")
+    .get(norm);
+  if (direct?.data_json) {
+    return JSON.parse(direct.data_json);
+  }
+  const byCodeOrName = db
+    .prepare(
+      "SELECT data_json FROM majors WHERE LOWER(code) = ? OR LOWER(TRIM(name)) = ? LIMIT 1",
+    )
+    .get(norm, norm);
+  return byCodeOrName?.data_json ? JSON.parse(byCodeOrName.data_json) : null;
+}
+
+/**
+ * Reads sync status row (id = 1) from SQLite.
+ */
+export function sqliteGetSyncStatus() {
+  const db = getSqliteDb();
+  const row = db
+    .prepare(
+      `
+    SELECT
+      last_sync_time,
+      last_sync_status,
+      total_courses,
+      total_sections,
+      total_blocks,
+      duration_seconds,
+      last_error_message,
+      next_scheduled_sync,
+      sync_interval_cron
+    FROM sync_status
+    WHERE id = 1
+  `,
+    )
+    .get();
+
+  if (!row) {
+    return {
+      lastSyncTime: null,
+      lastSyncStatus: "idle",
+      totalCourses: 0,
+      totalSections: 0,
+      totalBlocks: 0,
+      durationSeconds: 0,
+      lastErrorMessage: null,
+      nextScheduledSync: null,
+      syncIntervalCron: "*/30 * * * *",
+    };
+  }
+
+  return {
+    lastSyncTime: row.last_sync_time ?? null,
+    lastSyncStatus: row.last_sync_status ?? "idle",
+    totalCourses: row.total_courses ?? 0,
+    totalSections: row.total_sections ?? 0,
+    totalBlocks: row.total_blocks ?? 0,
+    durationSeconds: row.duration_seconds ?? 0,
+    lastErrorMessage: row.last_error_message ?? null,
+    nextScheduledSync: row.next_scheduled_sync ?? null,
+    syncIntervalCron: row.sync_interval_cron ?? "*/30 * * * *",
+  };
+}
+
+/**
+ * Updates sync status row (id = 1) in SQLite.
+ */
+export function sqliteUpdateSyncStatus(update = {}) {
+  const db = getSqliteDb();
+  const current = sqliteGetSyncStatus();
+  const next = {
+    ...current,
+    ...update,
+  };
+
+  db.prepare(
+    `
+    INSERT INTO sync_status (
+      id,
+      last_sync_time,
+      last_sync_status,
+      total_courses,
+      total_sections,
+      total_blocks,
+      duration_seconds,
+      last_error_message,
+      next_scheduled_sync,
+      sync_interval_cron
+    )
+    VALUES (
+      1,
+      @lastSyncTime,
+      @lastSyncStatus,
+      @totalCourses,
+      @totalSections,
+      @totalBlocks,
+      @durationSeconds,
+      @lastErrorMessage,
+      @nextScheduledSync,
+      @syncIntervalCron
+    )
+    ON CONFLICT(id) DO UPDATE SET
+      last_sync_time = excluded.last_sync_time,
+      last_sync_status = excluded.last_sync_status,
+      total_courses = excluded.total_courses,
+      total_sections = excluded.total_sections,
+      total_blocks = excluded.total_blocks,
+      duration_seconds = excluded.duration_seconds,
+      last_error_message = excluded.last_error_message,
+      next_scheduled_sync = excluded.next_scheduled_sync,
+      sync_interval_cron = excluded.sync_interval_cron
+  `,
+  ).run({
+    lastSyncTime: next.lastSyncTime ?? null,
+    lastSyncStatus: next.lastSyncStatus ?? "idle",
+    totalCourses: Number(next.totalCourses) || 0,
+    totalSections: Number(next.totalSections) || 0,
+    totalBlocks: Number(next.totalBlocks) || 0,
+    durationSeconds: Number(next.durationSeconds) || 0,
+    lastErrorMessage: next.lastErrorMessage ?? null,
+    nextScheduledSync: next.nextScheduledSync ?? null,
+    syncIntervalCron: next.syncIntervalCron || "*/30 * * * *",
+  });
+
+  return next;
 }
 
 /**
@@ -351,8 +781,16 @@ export function optimizeSqliteDb() {
   }
 }
 
+function formatByteSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 KB";
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+  return `${(bytes / 1024).toFixed(2)} KB`;
+}
+
 /**
- * Gathers SQLite storage and table health metrics.
+ * Gathers SQLite storage and table health metrics, including active -wal file size and student count.
  */
 export function getSqliteMetrics() {
   try {
@@ -371,17 +809,39 @@ export function getSqliteMetrics() {
       db.prepare("SELECT count(1) FROM revoked_tokens").pluck().get() || 0;
     const lockoutsCount =
       db.prepare("SELECT count(1) FROM account_lockouts").pluck().get() || 0;
+    const majorsCount =
+      db.prepare("SELECT count(1) FROM majors").pluck().get() || 0;
+    const trackedSeatsCount =
+      db.prepare("SELECT count(1) FROM student_tracked_seats").pluck().get() ||
+      0;
+
+    let walSizeBytes = 0;
+    const walPath = `${configuredSqliteFile}-wal`;
+    try {
+      if (existsSync(walPath)) {
+        walSizeBytes = statSync(walPath).size || 0;
+      }
+    } catch {
+      walSizeBytes = 0;
+    }
+
+    const sizeBytes = pageCount * pageSize;
 
     return {
-      sizeBytes: pageCount * pageSize,
-      sizeFormatted: `${((pageCount * pageSize) / (1024 * 1024)).toFixed(2)} MB`,
+      sizeBytes,
+      sizeFormatted: `${(sizeBytes / (1024 * 1024)).toFixed(2)} MB`,
+      walSizeBytes,
+      walFormatted: formatByteSize(walSizeBytes),
       freelistPages,
+      studentsCount: studentCount,
       tableCounts: {
         courses: courseCount,
         sections: sectionCount,
         students: studentCount,
         revokedTokens: revokedTokensCount,
         accountLockouts: lockoutsCount,
+        majors: majorsCount,
+        trackedSeats: trackedSeatsCount,
       },
     };
   } catch (err) {
@@ -445,6 +905,21 @@ export function sqliteRevokeToken(signature, expiresAt) {
 }
 
 /**
+ * Checks whether a token signature is currently revoked and unexpired in SQLite.
+ */
+export function sqliteIsTokenRevoked(signature) {
+  if (!signature) return false;
+  const db = getSqliteDb();
+  const now = Math.floor(Date.now() / 1000);
+  const row = db
+    .prepare(
+      "SELECT 1 FROM revoked_tokens WHERE signature = ? AND expires_at > ? LIMIT 1",
+    )
+    .get(signature, now);
+  return Boolean(row);
+}
+
+/**
  * Retrieves all active (unexpired) revoked token signatures.
  */
 export function sqliteGetRevokedTokens() {
@@ -487,12 +962,51 @@ export function sqliteSaveAccountLockout(
 }
 
 /**
+ * Retrieves a single account lockout record by studentId.
+ */
+export function sqliteGetLockout(studentId) {
+  if (!studentId) return null;
+  const db = getSqliteDb();
+  const row = db
+    .prepare(
+      `
+    SELECT student_id, attempts, first_attempt_at, locked_until
+    FROM account_lockouts
+    WHERE student_id = ?
+  `,
+    )
+    .get(studentId);
+  if (!row) return null;
+  return {
+    studentId: row.student_id,
+    attempts: row.attempts,
+    firstAttemptAt: row.first_attempt_at,
+    lockedUntil: row.locked_until,
+  };
+}
+
+/**
+ * Saves or updates an account lockout record from a lockoutData object.
+ */
+export function sqliteSetLockout(studentId, lockoutData = {}) {
+  if (!studentId) return;
+  const attempts = Number(lockoutData.attempts) || 0;
+  const firstAttemptAt =
+    lockoutData.firstAttemptAt ??
+    lockoutData.firstAttempt ??
+    lockoutData.first_attempt_at ??
+    Date.now();
+  const lockedUntil = lockoutData.lockedUntil ?? lockoutData.locked_until ?? 0;
+  sqliteSaveAccountLockout(studentId, attempts, firstAttemptAt, lockedUntil);
+}
+
+/**
  * Retrieves active account lockouts (locked or within attempt window).
  */
 export function sqliteGetAccountLockouts() {
   const db = getSqliteDb();
   const now = Date.now();
-  const windowStart = now - 15 * 60 * 1000; // 15 minutes window
+  const windowStart = now - 15 * 60 * 1000;
   const rows = db
     .prepare(
       `
@@ -516,6 +1030,8 @@ export function sqliteDeleteAccountLockout(studentId) {
   );
 }
 
+export const sqliteClearLockout = sqliteDeleteAccountLockout;
+
 /**
  * Prunes expired tokens and obsolete lockout rows from SQLite.
  */
@@ -524,7 +1040,7 @@ export function sqlitePruneExpiredSecurityState() {
     const db = getSqliteDb();
     const nowSec = Math.floor(Date.now() / 1000);
     const nowMs = Date.now();
-    const windowStart = nowMs - 30 * 60 * 1000; // 30 minutes window
+    const windowStart = nowMs - 30 * 60 * 1000;
 
     db.prepare("DELETE FROM revoked_tokens WHERE expires_at <= ?").run(nowSec);
     db.prepare(
@@ -533,4 +1049,82 @@ export function sqlitePruneExpiredSecurityState() {
   } catch (err) {
     console.warn("⚠️ SQLite security prune warning:", err.message);
   }
+}
+
+/**
+ * Persists tracked seats for a student in SQLite, preserving caller list order.
+ */
+export function sqliteSaveTrackedSeats(studentId, seats = []) {
+  if (!studentId || !Array.isArray(seats)) return;
+  const db = getSqliteDb();
+  const now = new Date().toISOString();
+
+  const validSeats = seats
+    .filter((seat) => seat && seat.courseCode && seat.sec)
+    .map((seat) => ({
+      courseCode: String(seat.courseCode).trim(),
+      sec: String(seat.sec).trim(),
+      courseName: seat.courseName || null,
+    }));
+
+  const insert = db.prepare(`
+    INSERT INTO student_tracked_seats (student_id, course_code, sec_number, course_name, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(student_id, course_code, sec_number) DO UPDATE SET
+      course_name = excluded.course_name,
+      updated_at = excluded.updated_at
+  `);
+
+  const deleteAllForStudent = db.prepare(
+    "DELETE FROM student_tracked_seats WHERE student_id = ?",
+  );
+
+  const tx = db.transaction(() => {
+    deleteAllForStudent.run(studentId);
+    for (const seat of validSeats) {
+      insert.run(
+        studentId,
+        seat.courseCode,
+        seat.sec,
+        seat.courseName,
+        now,
+        now,
+      );
+    }
+  });
+
+  tx();
+}
+
+/**
+ * Retrieves tracked seats for a student from SQLite.
+ */
+export function sqliteGetTrackedSeats(studentId) {
+  if (!studentId) return [];
+  const db = getSqliteDb();
+  const rows = db
+    .prepare(
+      `
+    SELECT course_code as courseCode, sec_number as sec, course_name as courseName, created_at as createdAt
+    FROM student_tracked_seats
+    WHERE student_id = ?
+    ORDER BY created_at ASC, rowid ASC
+  `,
+    )
+    .all(studentId);
+  return rows;
+}
+
+/**
+ * Removes a specific tracked seat for a student.
+ */
+export function sqliteRemoveTrackedSeat(studentId, courseCode, secNumber) {
+  if (!studentId || !courseCode || !secNumber) return;
+  const db = getSqliteDb();
+  db.prepare(
+    `
+    DELETE FROM student_tracked_seats
+    WHERE student_id = ? AND course_code = ? AND sec_number = ?
+  `,
+  ).run(studentId, String(courseCode).trim(), String(secNumber).trim());
 }

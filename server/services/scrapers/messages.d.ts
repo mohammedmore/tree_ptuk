@@ -3,7 +3,7 @@ export function normalizeArabicMessage(text: string): string;
 export interface ClassifiedMessage {
   code: string;
   userMessage: string;
-  rawText: string;
+  normalizedText: string;
 }
 
 export function classifyPortalMessage(text: string): ClassifiedMessage;

@@ -2,13 +2,10 @@ import assert from "node:assert/strict";
 import { test, beforeEach } from "node:test";
 import {
   getSemesterDrafts,
-  saveSemesterDrafts,
   createSemesterDraft,
   duplicateSemesterDraft,
   renameSemesterDraft,
   deleteSemesterDraft,
-  getActiveDraftId,
-  setActiveDraftId,
 } from "../src/core/scheduleDrafts";
 
 // Mock localStorage for node environment
@@ -40,13 +37,13 @@ test("initializes default primary draft when no drafts exist", () => {
   });
 
   assert.equal(drafts.length, 1);
-  assert.equal(drafts[0].name, "المسودة 1 (الأساسية)");
-  assert.ok(drafts[0].schedule["101"]);
+  assert.equal(drafts[0]?.name, "المسودة 1 (الأساسية)");
+  assert.ok(drafts[0]?.schedule["101"]);
 });
 
 test("creates and duplicates schedule drafts properly", () => {
   const sem = "فصل أول 2026/2027";
-  const draft1 = getSemesterDrafts(sem)[0];
+  getSemesterDrafts(sem);
 
   const draft2 = createSemesterDraft(sem, "جدول صباحي بدون خميس", {
     "102": { day: "الاثنين", startTime: "10:00", endTime: "11:15" },
@@ -73,6 +70,7 @@ test("renames a draft", () => {
 test("deleting draft keeps at least one draft alive", () => {
   const sem = "فصل أول 2026/2027";
   const d1 = getSemesterDrafts(sem)[0];
+  assert.ok(d1);
   const d2 = createSemesterDraft(sem, "مسودة ثانية");
 
   const res1 = deleteSemesterDraft(sem, d2.id);
@@ -81,5 +79,5 @@ test("deleting draft keeps at least one draft alive", () => {
   // Attempting to delete the only remaining draft must fail gracefully
   const res2 = deleteSemesterDraft(sem, d1.id);
   assert.equal(res2.updatedDrafts.length, 1);
-  assert.equal(res2.updatedDrafts[0].id, d1.id);
+  assert.equal(res2.updatedDrafts[0]?.id, d1.id);
 });

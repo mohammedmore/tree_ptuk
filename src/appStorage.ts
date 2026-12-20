@@ -1,5 +1,7 @@
 import { SEMESTERS } from "./constants";
 import type { ScheduleEntry } from "./data";
+import { normalizeDayKey } from "./core/scheduleTimeParser";
+import type { MultiBlockScheduleEntry } from "./core/sectionSwap";
 
 export const STORAGE_SCHEMA_VERSION = 1;
 
@@ -71,6 +73,7 @@ export function runStorageMigrationEngine(): MigrationReport {
 
   const knownKeys = [
     "completed_courses",
+    "failed_course_ids",
     "planned_courses",
     "weekly_schedule",
     "course_grades",
@@ -156,15 +159,21 @@ function isSemesterRecord(value: unknown): value is Record<string, string> {
 
 function normalizeWeeklySchedule(
   value: unknown,
-): Record<string, Record<string, ScheduleEntry>> | null {
+): Record<
+  string,
+  Record<string, ScheduleEntry | MultiBlockScheduleEntry>
+> | null {
   if (!isRecord(value)) return null;
-  const schedule: Record<string, Record<string, ScheduleEntry>> = {};
+  const schedule: Record<
+    string,
+    Record<string, ScheduleEntry | MultiBlockScheduleEntry>
+  > = {};
 
   for (const [semester, entries] of Object.entries(value)) {
     if (!SEMESTERS.includes(semester) || !isRecord(entries)) return null;
     schedule[semester] = {};
 
-    for (const [courseId, entry] of Object.entries(entries)) {
+    for (const [rawKey, entry] of Object.entries(entries)) {
       if (!isRecord(entry)) return null;
       if (
         (entry.startTime !== undefined &&
@@ -183,17 +192,36 @@ function normalizeWeeklySchedule(
         (entry.instructor !== undefined &&
           typeof entry.instructor !== "string") ||
         (entry.room !== undefined && typeof entry.room !== "string") ||
-        (entry.location !== undefined && typeof entry.location !== "string")
-      )
+        (entry.location !== undefined && typeof entry.location !== "string") ||
+        (entry.blocks !== undefined && !Array.isArray(entry.blocks)) ||
+        (entry.isOnline !== undefined && typeof entry.isOnline !== "boolean")
+      ) {
         return null;
+      }
+
+      // Canonicalize legacy `${code}_${day}` keys ONLY when the trailing suffix is a valid day token
+      let canonicalCourseId = rawKey;
+      let inferredSuffixDay: string | null = null;
+      const compoundMatch = /^(.+)_([^_]+)$/.exec(rawKey);
+      if (
+        compoundMatch &&
+        compoundMatch[1] !== undefined &&
+        compoundMatch[2] !== undefined &&
+        normalizeDayKey(compoundMatch[2]) !== null
+      ) {
+        canonicalCourseId = compoundMatch[1];
+        inferredSuffixDay = compoundMatch[2];
+      }
 
       const days = Array.isArray(entry.days)
-        ? entry.days
+        ? [...entry.days]
         : typeof entry.day === "string"
           ? [entry.day]
-          : [];
+          : inferredSuffixDay
+            ? [inferredSuffixDay]
+            : [];
 
-      schedule[semester][courseId] = {
+      const normalizedEntry: MultiBlockScheduleEntry = {
         startTime:
           typeof entry.startTime === "string"
             ? entry.startTime.padStart(5, "0")
@@ -212,7 +240,57 @@ function normalizeWeeklySchedule(
             : typeof entry.location === "string"
               ? entry.location
               : "",
+        ...(Array.isArray(entry.blocks) ? { blocks: entry.blocks } : {}),
+        ...(typeof entry.isOnline === "boolean"
+          ? { isOnline: entry.isOnline }
+          : {}),
       };
+
+      const existing = schedule[semester][canonicalCourseId] as
+        MultiBlockScheduleEntry | undefined;
+      if (!existing) {
+        schedule[semester][canonicalCourseId] = normalizedEntry;
+      } else {
+        const mergedDays = [...(existing.days || [])];
+        const seenDayKeys = new Set(
+          mergedDays.map((d) => normalizeDayKey(d) ?? d),
+        );
+        for (const d of normalizedEntry.days || []) {
+          const dk = normalizeDayKey(d) ?? d;
+          if (!seenDayKeys.has(dk)) {
+            seenDayKeys.add(dk);
+            mergedDays.push(d);
+          }
+        }
+
+        const mergedBlocks =
+          Array.isArray(existing.blocks) ||
+          Array.isArray(normalizedEntry.blocks)
+            ? [
+                ...(Array.isArray(existing.blocks) ? existing.blocks : []),
+                ...(Array.isArray(normalizedEntry.blocks)
+                  ? normalizedEntry.blocks
+                  : []),
+              ]
+            : undefined;
+
+        schedule[semester][canonicalCourseId] = {
+          ...existing,
+          days: mergedDays,
+          section: existing.section || normalizedEntry.section,
+          instructor: existing.instructor || normalizedEntry.instructor,
+          room: existing.room || normalizedEntry.room,
+          ...(mergedBlocks ? { blocks: mergedBlocks } : {}),
+          ...(existing.isOnline !== undefined ||
+          normalizedEntry.isOnline !== undefined
+            ? {
+                isOnline: Boolean(
+                  existing.isOnline ?? normalizedEntry.isOnline,
+                ),
+              }
+            : {}),
+        };
+      }
     }
   }
 
@@ -363,33 +441,23 @@ export function serializeAppStorageValue(value: unknown): string {
  * and prevent race conditions across rapid React state changes.
  */
 let isStorageLocked = false;
-const writeQueue: Array<{
-  key: string;
-  serialized: string;
-  resolve: (ok: boolean) => void;
-}> = [];
+const writeQueue: Array<{ key: string; serialized: string }> = [];
 
-function processWriteQueue(): void {
-  if (isStorageLocked || writeQueue.length === 0) return;
-  isStorageLocked = true;
-
-  try {
-    while (writeQueue.length > 0) {
-      const item = writeQueue.shift();
-      if (!item) break;
-      try {
-        if (typeof window !== "undefined" && window.localStorage) {
-          window.localStorage.setItem(item.key, item.serialized);
-        }
-        item.resolve(true);
-      } catch (err) {
-        console.warn(`[appStorage] Atomic write error for "${item.key}":`, err);
-        item.resolve(false);
+function flushWriteQueue(): boolean {
+  let allOk = true;
+  while (writeQueue.length > 0) {
+    const item = writeQueue.shift();
+    if (!item) break;
+    try {
+      if (typeof window !== "undefined" && window.localStorage) {
+        window.localStorage.setItem(item.key, item.serialized);
       }
+    } catch (err) {
+      allOk = false;
+      console.warn(`[appStorage] Atomic write error for "${item.key}":`, err);
     }
-  } finally {
-    isStorageLocked = false;
   }
+  return allOk;
 }
 
 /**
@@ -400,27 +468,23 @@ export function writeAppStorageValue(key: string, value: unknown): boolean {
   if (typeof window === "undefined" || !window.localStorage) return false;
   try {
     const serialized = serializeAppStorageValue(value);
-    if (!isStorageLocked) {
-      isStorageLocked = true;
-      try {
-        window.localStorage.setItem(key, serialized);
-        return true;
-      } finally {
-        isStorageLocked = false;
-        if (writeQueue.length > 0) {
-          processWriteQueue();
-        }
+    if (isStorageLocked) {
+      const existingIdx = writeQueue.findIndex((item) => item.key === key);
+      if (existingIdx >= 0) {
+        writeQueue[existingIdx] = { key, serialized };
+      } else {
+        writeQueue.push({ key, serialized });
       }
-    } else {
-      let writeSuccess = false;
-      writeQueue.push({
-        key,
-        serialized,
-        resolve: (ok) => {
-          writeSuccess = ok;
-        },
-      });
       return true;
+    }
+
+    isStorageLocked = true;
+    try {
+      window.localStorage.setItem(key, serialized);
+      const flushedOk = flushWriteQueue();
+      return flushedOk;
+    } finally {
+      isStorageLocked = false;
     }
   } catch (error) {
     if (

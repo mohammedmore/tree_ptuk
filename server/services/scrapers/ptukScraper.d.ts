@@ -23,6 +23,7 @@ export interface ScrapedCourse {
 }
 
 export function parseDays(value: string): string[];
+export function parseScheduleBlocks(value: string): ScheduleBlock[];
 
 export function scrapePTUKSchedules(
   cookieHeader: string,

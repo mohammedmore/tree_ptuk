@@ -1,32 +1,267 @@
 import dotenv from "dotenv";
 import { withSession, waitForPrimeFacesIdle } from "./edugateSession.js";
 import { SELECTORS } from "./selectors.js";
-import { classifyPortalMessage, normalizeArabicMessage } from "./messages.js";
+import { classifyPortalMessage } from "./messages.js";
+import { maskStudentId } from "../securityVault.js";
+import { normalizeDigitsAndText } from "../portal/TranscriptParser.js";
 
 dotenv.config();
 
 const ONLINE_REGISTRATION_URL = SELECTORS.URLS.onlineRegistration;
 
+const ERROR_MESSAGE_CODES = new Set([
+  "SECTION_FULL",
+  "TIME_CONFLICT",
+  "PREREQ_MISSING",
+  "HOURS_LIMIT",
+  "FINANCIAL_HOLD",
+  "WINDOW_CLOSED",
+  "ADVISOR_APPROVAL_REQUIRED",
+  "ALREADY_REGISTERED",
+  "UNKNOWN_MESSAGE",
+]);
+
+function resolvePortalUrl(portalUrl) {
+  if (!portalUrl) return ONLINE_REGISTRATION_URL;
+  if (process.env.NODE_ENV !== "test") {
+    return ONLINE_REGISTRATION_URL;
+  }
+  try {
+    const parsed = new URL(portalUrl);
+    if (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") {
+      return parsed.toString();
+    }
+  } catch {}
+  return ONLINE_REGISTRATION_URL;
+}
+
+function normalizeSectionNumber(sec) {
+  if (sec === null || sec === undefined) return "";
+  const norm = normalizeDigitsAndText(String(sec));
+  if (!norm) return "";
+  const parsed = parseInt(norm, 10);
+  return Number.isNaN(parsed) ? norm : String(parsed);
+}
+
+/**
+ * Reads the registered courses table rows in a section-aware manner.
+ * @param {import('playwright').Page} page
+ * @returns {Promise<Array<{ courseId: string, section: string, rawText: string }>>}
+ */
+export async function readRegisteredTableRows(page) {
+  const rawRows = await page
+    .evaluate((selector) => {
+      const matched = Array.from(document.querySelectorAll(selector));
+      const trSet = new Set();
+      for (const el of matched) {
+        if (el.tagName === "TR") {
+          trSet.add(el);
+        } else {
+          el.querySelectorAll("tr").forEach((tr) => trSet.add(tr));
+        }
+      }
+
+      return Array.from(trSet).map((tr) => {
+        const dataCourse = tr.getAttribute("data-course-id") || "";
+        const dataSec = tr.getAttribute("data-section") || "";
+        const cells = Array.from(tr.querySelectorAll("td")).map((td) =>
+          (td.textContent || td.innerText || "").trim(),
+        );
+        const rawText = (tr.textContent || tr.innerText || "").trim();
+        return { dataCourse, dataSec, cells, rawText };
+      });
+    }, SELECTORS.REGISTRATION_FORM.registeredCoursesTable)
+    .catch(() => []);
+
+  const parsedRows = [];
+  for (const row of rawRows) {
+    const normRaw = normalizeDigitsAndText(row.rawText || "");
+    const normCells = (row.cells || []).map((c) => normalizeDigitsAndText(c));
+
+    let courseId = normalizeDigitsAndText(row.dataCourse || "");
+    if (!courseId) {
+      for (const cell of normCells) {
+        const m = cell.match(/\b\d{6,8}\b/);
+        if (m) {
+          courseId = m[0];
+          break;
+        }
+      }
+    }
+    if (!courseId) {
+      const m = normRaw.match(/\b\d{6,8}\b/);
+      if (m) courseId = m[0];
+    }
+    if (!courseId) continue;
+
+    let section = normalizeSectionNumber(row.dataSec || "");
+    if (!section) {
+      for (const cell of normCells) {
+        if (cell === courseId) continue;
+        const explicitSec = cell.match(
+          /(?:شعبة|الشعبة|sec(?:tion)?)\s*[:：]?\s*(\d{1,3})/i,
+        );
+        if (explicitSec) {
+          section = normalizeSectionNumber(explicitSec[1]);
+          break;
+        }
+      }
+    }
+    if (!section) {
+      for (const cell of normCells) {
+        if (cell === courseId) continue;
+        if (/^\d{1,3}$/.test(cell)) {
+          section = normalizeSectionNumber(cell);
+          break;
+        }
+      }
+    }
+
+    parsedRows.push({
+      courseId,
+      section,
+      rawText: normRaw,
+    });
+  }
+
+  return parsedRows;
+}
+
+function countMatchingRows(rows, courseId, section) {
+  const targetCourse = normalizeDigitsAndText(String(courseId || ""));
+  const targetSec = normalizeSectionNumber(section);
+  return rows.filter((r) => {
+    if (r.courseId !== targetCourse) return false;
+    if (!targetSec) return true;
+    if (r.section) return normalizeSectionNumber(r.section) === targetSec;
+    return false;
+  }).length;
+}
+
+async function readLatestPortalNotice(page) {
+  const locator = page.locator(
+    `${SELECTORS.NOTICES.growl}, ${SELECTORS.NOTICES.messages}`,
+  );
+  const count = await locator.count().catch(() => 0);
+  if (count === 0) return "";
+  const texts = await locator.allTextContents().catch(() => []);
+  for (let i = texts.length - 1; i >= 0; i--) {
+    const trimmed = String(texts[i] || "").trim();
+    if (trimmed) return trimmed;
+  }
+  return "";
+}
+
+async function capturePortalActionState(page) {
+  const notice = await readLatestPortalNotice(page);
+  const rowsSig = await page
+    .evaluate((selector) => {
+      const matched = Array.from(document.querySelectorAll(selector));
+      const trs = [];
+      for (const el of matched) {
+        if (el.tagName === "TR") trs.push(el);
+        else el.querySelectorAll("tr").forEach((tr) => trs.push(tr));
+      }
+      return trs
+        .map(
+          (tr) =>
+            `${tr.getAttribute("data-course-id") || ""}:${tr.getAttribute("data-section") || ""}:${(tr.textContent || "").trim()}`,
+        )
+        .join("|");
+    }, SELECTORS.REGISTRATION_FORM.registeredCoursesTable)
+    .catch(() => "");
+  return { notice, rowsSig };
+}
+
+async function waitForPortalActionSettlement(page, prevState, timeoutMs = 800) {
+  await waitForPrimeFacesIdle(page);
+  const currentState = await capturePortalActionState(page);
+  if (
+    currentState.notice !== prevState.notice ||
+    currentState.rowsSig !== prevState.rowsSig
+  ) {
+    return;
+  }
+
+  try {
+    await page.waitForFunction(
+      ({ noticeSel, tableSel, prevNotice, prevRowsSig }) => {
+        const pf = window.PrimeFaces;
+        const pfIdle =
+          !pf ||
+          !pf.ajax ||
+          !pf.ajax.Queue ||
+          pf.ajax.Queue.isEmpty() !== false;
+        const jqIdle = !window.jQuery || window.jQuery.active === 0;
+        if (!pfIdle || !jqIdle) return false;
+
+        const noticeEls = Array.from(document.querySelectorAll(noticeSel));
+        let curNotice = "";
+        for (let i = noticeEls.length - 1; i >= 0; i--) {
+          const t = (noticeEls[i].textContent || "").trim();
+          if (t) {
+            curNotice = t;
+            break;
+          }
+        }
+
+        const matched = Array.from(document.querySelectorAll(tableSel));
+        const trs = [];
+        for (const el of matched) {
+          if (el.tagName === "TR") trs.push(el);
+          else el.querySelectorAll("tr").forEach((tr) => trs.push(tr));
+        }
+        const curRowsSig = trs
+          .map(
+            (tr) =>
+              `${tr.getAttribute("data-course-id") || ""}:${tr.getAttribute("data-section") || ""}:${(tr.textContent || "").trim()}`,
+          )
+          .join("|");
+
+        return curNotice !== prevNotice || curRowsSig !== prevRowsSig;
+      },
+      {
+        noticeSel: `${SELECTORS.NOTICES.growl}, ${SELECTORS.NOTICES.messages}`,
+        tableSel: SELECTORS.REGISTRATION_FORM.registeredCoursesTable,
+        prevNotice: prevState.notice,
+        prevRowsSig: prevState.rowsSig,
+      },
+      { timeout: timeoutMs },
+    );
+  } catch {
+    // Bounded wait elapsed without DOM change; proceed safely
+  }
+}
+
 /**
  * Checks whether the official PTUK Edugate online registration window is open for the given student.
- * Returns a typed status enum as defined in Phase 1 of ptuk-registration-api:
+ * Returns a typed status enum:
  * 'portal_open' | 'portal_closed' | 'financial_hold' | 'login_failed' | 'portal_unreachable' | 'unknown_page'
  *
  * @param {string} studentId
  * @param {string} password
+ * @param {object} [options]
  * @returns {Promise<{ isOpen: boolean, status: string, message: string, rawNotice?: string }>}
  */
-export async function checkOnlineRegistrationStatus(studentId, password) {
+export async function checkOnlineRegistrationStatus(
+  studentId,
+  password,
+  options = {},
+) {
   if (!studentId || !password) {
     throw new Error(
       "الرقم الجامعي وكلمة المرور مطلوبان للتحقق من بوابة التسجيل.",
     );
   }
 
+  const portalUrl = resolvePortalUrl(options.portalUrl);
+  const sessionRunner = options.withSessionFn || withSession;
+  const sessionOpts = { ...(options.sessionOptions || {}), studentId };
+
   try {
-    return await withSession(async (page) => {
+    return await sessionRunner(async (page) => {
       try {
-        await page.goto(ONLINE_REGISTRATION_URL, {
+        await page.goto(portalUrl, {
           waitUntil: "domcontentloaded",
           timeout: 20000,
         });
@@ -38,7 +273,6 @@ export async function checkOnlineRegistrationStatus(studentId, password) {
         };
       }
 
-      // 1. Handle authentication if redirected to login page
       const passInput = page.locator(SELECTORS.LOGIN.passwordInput).first();
       if ((await passInput.count()) > 0) {
         await page.fill(SELECTORS.LOGIN.usernameInput, studentId);
@@ -52,8 +286,8 @@ export async function checkOnlineRegistrationStatus(studentId, password) {
             .catch(() => {}),
           page.click(SELECTORS.LOGIN.submitButton),
         ]);
+        await waitForPrimeFacesIdle(page, 10000);
 
-        // Check if login failed
         if ((await page.locator(SELECTORS.LOGIN.passwordInput).count()) > 0) {
           const errorMsg = await page
             .locator(SELECTORS.LOGIN.errorMessage)
@@ -70,20 +304,19 @@ export async function checkOnlineRegistrationStatus(studentId, password) {
         }
       }
 
-      // 2. Ensure we are on the onlineRegistration view
       if (
+        portalUrl === ONLINE_REGISTRATION_URL &&
         !page.url().includes("onlineRegistration") &&
         !page.url().includes("courseRegistration")
       ) {
         await page
-          .goto(ONLINE_REGISTRATION_URL, {
+          .goto(portalUrl, {
             waitUntil: "domcontentloaded",
             timeout: 15000,
           })
           .catch(() => {});
       }
 
-      // 3. Inspect the live registration page DOM
       const inspection = await page.evaluate(() => {
         const text = (
           document.body?.innerText ||
@@ -156,7 +389,7 @@ export async function checkOnlineRegistrationStatus(studentId, password) {
           "تم فتح البوابة ولكن استجابة الصفحة غير مألوفة أو قيد التحديث.",
         rawNotice: inspection.textSnippet,
       };
-    });
+    }, sessionOpts);
   } catch (err) {
     return {
       isOpen: false,
@@ -166,15 +399,95 @@ export async function checkOnlineRegistrationStatus(studentId, password) {
   }
 }
 
+function buildFallbackCandidates(item, targetPlan, plans, autoFallbackOnFull) {
+  const candidates = [];
+  const seen = new Set();
+
+  const pushCandidate = (
+    courseId,
+    courseName,
+    section,
+    effectivePlan,
+    isFallback,
+  ) => {
+    const cleanCourse = normalizeDigitsAndText(String(courseId || ""));
+    const cleanSec = normalizeSectionNumber(section);
+    if (!cleanCourse || !cleanSec) return;
+    const dedupeKey = `${cleanCourse}:${cleanSec}`;
+    if (seen.has(dedupeKey)) return;
+    seen.add(dedupeKey);
+    candidates.push({
+      courseId: cleanCourse,
+      courseName,
+      section: String(section).trim(),
+      effectivePlan,
+      isFallback,
+    });
+  };
+
+  pushCandidate(
+    item.courseId,
+    item.courseName,
+    item.section,
+    targetPlan,
+    false,
+  );
+
+  if (autoFallbackOnFull) {
+    if (item.reserveSection && String(item.reserveSection).trim()) {
+      pushCandidate(
+        item.courseId,
+        item.courseName,
+        item.reserveSection,
+        targetPlan,
+        true,
+      );
+    }
+
+    const nextPlanKeys =
+      targetPlan === "A" ? ["B", "C"] : targetPlan === "B" ? ["C"] : [];
+
+    for (const planKey of nextPlanKeys) {
+      const planItems = plans?.[planKey]?.items || [];
+      for (const alt of planItems) {
+        if (
+          normalizeDigitsAndText(String(alt.courseId || "")) ===
+          normalizeDigitsAndText(String(item.courseId || ""))
+        ) {
+          pushCandidate(
+            alt.courseId,
+            alt.courseName || item.courseName,
+            alt.section,
+            planKey,
+            true,
+          );
+          if (alt.reserveSection && String(alt.reserveSection).trim()) {
+            pushCandidate(
+              alt.courseId,
+              alt.courseName || item.courseName,
+              alt.reserveSection,
+              planKey,
+              true,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  return candidates;
+}
+
 /**
  * Performs automated registration on PTUK Edugate with cascading plan fallback.
- * Strictly adheres to the Fail-Closed and State-Verification principles.
+ * Strictly adheres to Fail-Closed, Pre-Batch Snapshot, Section-Aware Verification,
+ * UNKNOWN_MESSAGE abort, and Post-Submit Confirmation principles.
  *
  * @param {object} params
  * @param {string} params.studentId
  * @param {string} params.password
- * @param {Array<object>} params.items
- * @param {object} params.plans
+ * @param {Array<object>} [params.items]
+ * @param {object} [params.plans]
  * @param {object} [params.options]
  * @returns {Promise<object>}
  */
@@ -186,15 +499,23 @@ export async function executeRealEdugateRegistration({
   options = {},
 }) {
   const startTime = Date.now();
-  const { targetPlan = "A", autoFallbackOnFull = true } = options;
+  const {
+    targetPlan = "A",
+    autoFallbackOnFull = true,
+    requireAllOrNothing = false,
+  } = options;
 
-  return await withSession(async (page) => {
+  const portalUrl = resolvePortalUrl(options.portalUrl);
+  const sessionRunner = options.withSessionFn || withSession;
+  const sessionOpts = { ...(options.sessionOptions || {}), studentId };
+
+  return sessionRunner(async (page) => {
     console.log(
-      `🚀 [LIVE REGISTRATION] Connecting student (${studentId}) to Edugate onlineRegistration...`,
+      `🚀 [LIVE REGISTRATION] Connecting student (${maskStudentId(studentId)}) to Edugate onlineRegistration...`,
     );
 
     // 1. Navigate to online registration
-    await page.goto(ONLINE_REGISTRATION_URL, {
+    await page.goto(portalUrl, {
       waitUntil: "domcontentloaded",
       timeout: 20000,
     });
@@ -210,8 +531,8 @@ export async function executeRealEdugateRegistration({
           .catch(() => {}),
         page.click(SELECTORS.LOGIN.submitButton),
       ]);
+      await waitForPrimeFacesIdle(page, 10000);
 
-      // Check login error
       if ((await page.locator(SELECTORS.LOGIN.passwordInput).count()) > 0) {
         const errorMsg = await page
           .locator(SELECTORS.LOGIN.errorMessage)
@@ -227,11 +548,12 @@ export async function executeRealEdugateRegistration({
 
     // 3. Ensure we are landed on the registration view
     if (
+      portalUrl === ONLINE_REGISTRATION_URL &&
       !page.url().includes("onlineRegistration") &&
       !page.url().includes("courseRegistration")
     ) {
       await page
-        .goto(ONLINE_REGISTRATION_URL, {
+        .goto(portalUrl, {
           waitUntil: "domcontentloaded",
           timeout: 15000,
         })
@@ -332,7 +654,6 @@ export async function executeRealEdugateRegistration({
     const hasCourseInput = (await courseInputLocator.count()) > 0;
     const hasAddButton = (await addButtonLocator.count()) > 0;
 
-    // Fail-Closed: If the DOM does not match verified selectors, STOP and report safely!
     if (!hasCourseInput || !hasAddButton) {
       console.warn(
         "🛡️ [FAIL CLOSED] Required registration elements not identified on page. Halting safely.",
@@ -382,85 +703,152 @@ export async function executeRealEdugateRegistration({
       };
     }
 
-    // 6. Actionable Elements ARE Present! Process courses with state verification
+    // 6. Actionable Elements Present -> Capture Pre-Batch Snapshot
     console.log(
-      "✅ [LIVE REGISTRATION] Registration controls detected. Processing course items...",
+      "✅ [LIVE REGISTRATION] Registration controls detected. Capturing pre-batch snapshot...",
     );
+    const preBatchSnapshot = await readRegisteredTableRows(page);
+    let lastKnownRows = preBatchSnapshot;
+
     const results = [];
     const diagnostics = [];
     let registeredCount = 0;
     let failedCount = 0;
+    let abortedOnUnknown = false;
 
-    for (const item of items) {
-      let currentItem = { ...item };
-      let currentPlanKey = targetPlan;
-      let fallbackUsed = false;
+    for (let idx = 0; idx < items.length; idx++) {
+      const item = items[idx];
+      const candidates = buildFallbackCandidates(
+        item,
+        targetPlan,
+        plans,
+        autoFallbackOnFull,
+      );
+
+      let chosenCandidate = candidates[0] || {
+        courseId: item.courseId,
+        courseName: item.courseName,
+        section: item.section,
+        effectivePlan: targetPlan,
+        isFallback: false,
+      };
       let isVerified = false;
       let statusMsg = "";
       let itemStatus = "failed";
+      let errorCode = undefined;
+      let attemptsCount = 0;
 
       try {
-        await courseInputLocator.fill(currentItem.courseId);
+        for (const candidate of candidates) {
+          attemptsCount++;
+          chosenCandidate = candidate;
 
-        const sectionLocator = page
-          .locator(SELECTORS.REGISTRATION_FORM.candidateSectionInput)
-          .first();
-        if ((await sectionLocator.count()) > 0) {
-          await sectionLocator.fill(String(currentItem.section));
-        }
+          await courseInputLocator.fill(candidate.courseId);
 
-        await addButtonLocator.click();
-        await waitForPrimeFacesIdle(page);
-
-        // Read and classify growl / notification messages
-        const noticeText = await page
-          .locator(SELECTORS.NOTICES.growl + ", " + SELECTORS.NOTICES.messages)
-          .first()
-          .textContent()
-          .catch(() => "");
-
-        const classified = classifyPortalMessage(noticeText || "");
-
-        if (
-          classified.code === "SECTION_FULL" ||
-          classified.code === "TIME_CONFLICT"
-        ) {
-          // Attempt immediate reserveSection or fallback plan
-          if (autoFallbackOnFull && currentItem.reserveSection) {
-            fallbackUsed = true;
-            currentItem.section = currentItem.reserveSection;
-
-            if ((await sectionLocator.count()) > 0) {
-              await sectionLocator.fill(String(currentItem.section));
-              await addButtonLocator.click();
-              await waitForPrimeFacesIdle(page);
+          const sectionLocator = page
+            .locator(SELECTORS.REGISTRATION_FORM.candidateSectionInput)
+            .first();
+          if ((await sectionLocator.count()) > 0) {
+            const tagName = await sectionLocator
+              .evaluate((el) => el.tagName)
+              .catch(() => "INPUT");
+            if (tagName === "SELECT") {
+              await sectionLocator
+                .selectOption(String(candidate.section))
+                .catch(() => sectionLocator.fill(String(candidate.section)));
+            } else {
+              await sectionLocator.fill(String(candidate.section));
             }
           }
-        }
 
-        // Verify state: re-read registered courses table to confirm persistence
-        const tableText = await page
-          .locator(SELECTORS.REGISTRATION_FORM.registeredCoursesTable)
-          .textContent()
-          .catch(() => "");
+          const preAddState = await capturePortalActionState(page);
+          await addButtonLocator.click();
+          await waitForPortalActionSettlement(page, preAddState);
 
-        if (tableText.includes(currentItem.courseId)) {
-          isVerified = true;
-          itemStatus = "registered";
-          statusMsg = `تم تثبيت تسجيل المساق (${currentItem.courseId}) الشعبة (${currentItem.section}) بنجاح.`;
-        } else if (
-          classified.code !== "NO_MESSAGE" &&
-          classified.code !== "UNKNOWN_MESSAGE"
-        ) {
+          const noticeText = await readLatestPortalNotice(page);
+          const classified = classifyPortalMessage(noticeText);
+          const postAddRows = await readRegisteredTableRows(page);
+
+          const preCount = countMatchingRows(
+            lastKnownRows,
+            candidate.courseId,
+            candidate.section,
+          );
+          const postCount = countMatchingRows(
+            postAddRows,
+            candidate.courseId,
+            candidate.section,
+          );
+          lastKnownRows = postAddRows;
+
+          const isNewlyAdded = postCount > preCount;
+          const isExplicitError = ERROR_MESSAGE_CODES.has(classified.code);
+
+          // Fail-closed: if portal returns an unrecognized notice AND did not add the course section
+          if (classified.code === "UNKNOWN_MESSAGE" && !isNewlyAdded) {
+            abortedOnUnknown = true;
+            itemStatus = "failed";
+            errorCode = "UNKNOWN_MESSAGE";
+            statusMsg = classified.userMessage;
+            diagnostics.push({
+              type: "error",
+              code: "UNKNOWN_PORTAL_MESSAGE",
+              title: "رسالة غير مصنفة من بوابة الجامعة — إيقاف آمن",
+              detail:
+                classified.normalizedText ||
+                noticeText ||
+                "استجابة غير معروفة من الخادم",
+              courseId: candidate.courseId,
+            });
+            break;
+          }
+
+          // Section-aware verification: exact (courseId, section) must exist in table
+          if (postCount > 0 && (isNewlyAdded || !isExplicitError)) {
+            isVerified = true;
+            itemStatus = "registered";
+            statusMsg = candidate.isFallback
+              ? `تم تثبيت تسجيل المساق (${candidate.courseId}) في الشعبة البديلة (${candidate.section}) من الخطة (${candidate.effectivePlan}) بنجاح.`
+              : `تم تثبيت تسجيل المساق (${candidate.courseId}) الشعبة (${candidate.section}) بنجاح.`;
+            if (candidate.isFallback) {
+              diagnostics.push({
+                type: "info",
+                code: "FALLBACK_USED",
+                title: `التحول إلى الشعبة البديلة (${candidate.section})`,
+                detail: statusMsg,
+                courseId: candidate.courseId,
+              });
+            }
+            break;
+          }
+
+          // Only fall back on SECTION_FULL or TIME_CONFLICT when autoFallbackOnFull is enabled
+          if (
+            autoFallbackOnFull &&
+            (classified.code === "SECTION_FULL" ||
+              classified.code === "TIME_CONFLICT")
+          ) {
+            errorCode = classified.code;
+            statusMsg = classified.userMessage;
+            continue;
+          }
+
+          // Non-fallback error or table didn't update
           itemStatus = "failed";
-          statusMsg = classified.userMessage;
-        } else {
-          itemStatus = "failed";
+          errorCode =
+            classified.code !== "NO_MESSAGE"
+              ? classified.code
+              : "TABLE_NOT_UPDATED";
           statusMsg =
-            "لم يظهر المساق في جدول المساقات المسجلة بعد إرسال الطلب.";
+            classified.code !== "NO_MESSAGE" &&
+            classified.code !== "UNKNOWN_MESSAGE"
+              ? classified.userMessage
+              : "لم يظهر المساق بالشعبة المطلوبة في جدول المساقات المسجلة بعد إرسال الطلب.";
+          break;
         }
       } catch (err) {
         itemStatus = "failed";
+        errorCode = "EXECUTION_ERROR";
         statusMsg = `خطأ أثناء تنفيذ العملية: ${err.message}`;
       }
 
@@ -475,33 +863,155 @@ export async function executeRealEdugateRegistration({
         courseName: item.courseName,
         section: item.section,
         originalPlan: targetPlan,
-        effectivePlan: currentPlanKey,
-        effectiveSection: currentItem.section,
+        effectivePlan: chosenCandidate.effectivePlan,
+        effectiveSection: chosenCandidate.section,
         status: itemStatus,
+        errorCode,
         message: statusMsg,
-        retriesCount: 1,
+        retriesCount: Math.max(1, attemptsCount),
         timestamp: new Date().toISOString(),
-        fallbackUsed,
+        fallbackUsed: Boolean(chosenCandidate.isFallback),
         verified: isVerified,
+        confirmedAfterSubmit: false,
       });
+
+      if (abortedOnUnknown) {
+        for (let remIdx = idx + 1; remIdx < items.length; remIdx++) {
+          const remItem = items[remIdx];
+          failedCount++;
+          results.push({
+            courseId: remItem.courseId,
+            courseName: remItem.courseName,
+            section: remItem.section,
+            originalPlan: targetPlan,
+            effectivePlan: targetPlan,
+            effectiveSection: remItem.section,
+            status: "aborted",
+            errorCode: "ABORTED_ON_UNKNOWN_MESSAGE",
+            message:
+              "تم إيقاف تسجيل هذا المساق بأمان بسبب رسالة غير مصنفة في خطوة سابقة (Fail-Closed).",
+            retriesCount: 0,
+            timestamp: new Date().toISOString(),
+            fallbackUsed: false,
+            verified: false,
+            confirmedAfterSubmit: false,
+          });
+        }
+        break;
+      }
     }
 
-    // 7. Click final submission button if present and at least one item was registered
+    // 7. Enforce requireAllOrNothing before clicking final submit
+    if (requireAllOrNothing && failedCount > 0 && registeredCount > 0) {
+      for (const r of results) {
+        if (r.status === "registered") {
+          r.status = "rolled_back";
+          r.verified = false;
+          r.confirmedAfterSubmit = false;
+          r.message =
+            "تم إيقاف التثبيت النهائي للدفعة لعدم اكتمال تسجيل جميع المساقات (All-or-Nothing).";
+        }
+      }
+      diagnostics.push({
+        type: "error",
+        code: "ALL_OR_NOTHING_ROLLBACK",
+        title: "إيقاف التثبيت النهائي للدفعة (All-or-Nothing)",
+        detail:
+          "فشل تسجيل أحد المساقات، لذا لم يتم النقر على زر التثبيت النهائي.",
+      });
+      registeredCount = 0;
+      failedCount = results.length;
+    }
+
+    // 8. Click final submission button ONLY when safe, then verify post-submit persistence + notice
     const submitBtn = page
       .locator(SELECTORS.REGISTRATION_FORM.candidateSubmitButton)
       .first();
-    if (registeredCount > 0 && (await submitBtn.count()) > 0) {
+
+    const shouldSubmit =
+      registeredCount > 0 &&
+      !abortedOnUnknown &&
+      !(requireAllOrNothing && failedCount > 0) &&
+      (await submitBtn.count()) > 0;
+
+    let postSubmitFailed = false;
+    if (shouldSubmit) {
+      const preSubmitState = await capturePortalActionState(page);
       await submitBtn.click();
-      await waitForPrimeFacesIdle(page);
+      await waitForPortalActionSettlement(page, preSubmitState);
+
+      const postSubmitNotice = await readLatestPortalNotice(page);
+      const postSubmitClassified = classifyPortalMessage(postSubmitNotice);
+      const postSubmitRows = await readRegisteredTableRows(page);
+
+      const allPersisted = results
+        .filter((r) => r.status === "registered")
+        .every(
+          (r) =>
+            countMatchingRows(postSubmitRows, r.courseId, r.effectiveSection) >
+            0,
+        );
+
+      const looksLikeConfirm =
+        /(نجاح|تم\s+التثبيت|تم\s+التسجيل|تم\s+تأكيد|تم\s+الحفظ|success|confirmed|saved)/i.test(
+          postSubmitClassified.normalizedText || "",
+        );
+
+      const hasSubmitError =
+        (postSubmitClassified.code !== "NO_MESSAGE" &&
+          postSubmitClassified.code !== "UNKNOWN_MESSAGE") ||
+        (postSubmitClassified.code === "UNKNOWN_MESSAGE" && !looksLikeConfirm);
+
+      if (!allPersisted || hasSubmitError) {
+        postSubmitFailed = true;
+        const failReason = !allPersisted
+          ? "اختفت بعض المساقات من جدول المساقات المسجلة بعد النقر على التثبيت النهائي."
+          : postSubmitClassified.userMessage;
+
+        for (const r of results) {
+          if (r.status === "registered") {
+            r.status = "failed";
+            r.verified = false;
+            r.confirmedAfterSubmit = false;
+            r.errorCode = "POST_SUBMIT_FAILED";
+            r.message = failReason;
+          }
+        }
+        registeredCount = 0;
+        failedCount = results.length;
+        diagnostics.push({
+          type: "error",
+          code: "POST_SUBMIT_FAILED",
+          title: "فشل التحقق بعد التثبيت النهائي",
+          detail: failReason,
+        });
+      } else {
+        for (const r of results) {
+          if (r.status === "registered") {
+            r.confirmedAfterSubmit = true;
+          }
+        }
+      }
+    } else if (registeredCount > 0 && !abortedOnUnknown) {
+      // No final submit button on page (e.g. instant-commit form): table persistence already verified
+      for (const r of results) {
+        if (r.status === "registered") {
+          r.confirmedAfterSubmit = true;
+        }
+      }
     }
 
-    return {
-      status:
-        registeredCount === items.length
+    const overallStatus =
+      abortedOnUnknown || postSubmitFailed
+        ? "failed"
+        : registeredCount === items.length && failedCount === 0
           ? "completed"
           : registeredCount > 0
             ? "partial"
-            : "failed",
+            : "failed";
+
+    return {
+      status: overallStatus,
       activePlan: targetPlan,
       startTime,
       endTime: Date.now(),
@@ -509,6 +1019,7 @@ export async function executeRealEdugateRegistration({
       totalItems: items.length,
       registeredCount,
       failedCount,
+      abortedOnUnknown,
       items: results,
       diagnostics,
       isOfficial: true,
@@ -516,5 +1027,5 @@ export async function executeRealEdugateRegistration({
       disclaimer:
         "تم تنفيذ الطلب عبر الاتصال المباشر ببوابة جامعة فلسطين التقنية - خضوري مع التحقق من الحالة.",
     };
-  });
+  }, sessionOpts);
 }

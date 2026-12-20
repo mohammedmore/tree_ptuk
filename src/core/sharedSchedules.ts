@@ -396,7 +396,7 @@ export function normalizeScheduleCode(value: string): string {
     code = url.searchParams.get("code") ?? url.searchParams.get("s") ?? input;
   } catch {
     const match = input.match(/[?&](?:code|s)=([^&#]+)/i);
-    if (match) {
+    if (match && match[1] !== undefined) {
       try {
         code = decodeURIComponent(match[1]);
       } catch {
@@ -409,7 +409,9 @@ export function normalizeScheduleCode(value: string): string {
 }
 
 export function generate8Charcode(): string {
-  const cryptoApi = window.crypto;
+  const cryptoApi =
+    (typeof window !== "undefined" ? window.crypto : undefined) ??
+    globalThis.crypto;
   if (!cryptoApi?.getRandomValues) {
     throw new Error(
       "المتصفح لا يدعم توليد رمز آمن. حدّث المتصفح أو افتح الموقع عبر HTTPS.",
@@ -458,7 +460,11 @@ export async function verifyPinCode(
 
 export async function shareScheduleToCloud(
   scheduleObj: SharedScheduleSnapshot,
-  options?: { expiresInDays?: number; pinCode?: string },
+  options?: {
+    expiresInDays?: number;
+    pinCode?: string;
+    supabaseClient?: Pick<SupabaseSdkClient<Database>, "from">;
+  },
 ): Promise<string> {
   let finalSchedule = scheduleObj;
   if (options?.pinCode && options.pinCode.trim().length > 0) {
@@ -473,18 +479,12 @@ export async function shareScheduleToCloud(
     throw new Error("حجم الخطة أكبر من الحد المسموح لمشاركتها (256 كيلوبايت).");
   }
 
-  const days = options?.expiresInDays ?? 90;
-  const expiresAt = new Date(
-    Date.now() + days * 24 * 60 * 60 * 1000,
-  ).toISOString();
-
-  const supabase = await getSupabaseClient();
+  const supabase = options?.supabaseClient ?? (await getSupabaseClient());
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const code = generate8Charcode();
     const { error } = await supabase.from("shared_schedules").insert({
       id: code,
       schedule_data: finalSchedule,
-      expires_at: expiresAt,
     });
     if (!error) return code;
     if (error.code !== "23505") {

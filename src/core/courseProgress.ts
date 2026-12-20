@@ -1,9 +1,10 @@
 import type { Course } from "../data";
 import { TOTAL_CREDITS } from "../constants";
+import { normalizeArabicText } from "../utils";
 
 export const REMEDIAL_COURSE_ID = "15200099";
 export const COMPUTER_SKILLS_COURSE_ID = "13010006";
-export const REMEDIAL_COURSE_IDS = new Set(["15200099", "13010006"]);
+export const REMEDIAL_COURSE_IDS = new Set(["15200099", "15200098"]);
 export const REMEDIAL_CATEGORY = "متطلب استدراكي إجباري";
 
 export function isRemedialCourse(courseOrId: Course | string): boolean {
@@ -15,11 +16,17 @@ export function isRemedialCourse(courseOrId: Course | string): boolean {
   const id = String(courseOrId.id || "").trim();
   if (REMEDIAL_COURSE_IDS.has(id)) return true;
   if (courseOrId.category === REMEDIAL_CATEGORY) return true;
-  if (typeof courseOrId.name === "string") {
-    const name = courseOrId.name.trim();
-    if (name.includes("استدراكي") || name.includes("مهارات الحاسوب")) {
-      return true;
-    }
+  if (
+    typeof courseOrId.category === "string" &&
+    normalizeArabicText(courseOrId.category).includes("استدراكي")
+  ) {
+    return true;
+  }
+  if (
+    typeof courseOrId.name === "string" &&
+    normalizeArabicText(courseOrId.name).includes("استدراكي")
+  ) {
+    return true;
   }
   return false;
 }
@@ -152,10 +159,10 @@ export function isPrerequisiteSatisfied(
   const clean = prereqRule.trim();
   if (completed.has(clean)) return true;
 
-  // Alternative prerequisite format: "id1|id2" or "id1/id2" or "id1 OR id2"
-  if (clean.includes("|") || clean.includes("/") || clean.includes(" OR ")) {
+  // Alternative prerequisite format: "id1|id2" or "id1/id2" or "id1 OR id2" (case-insensitive)
+  if (clean.includes("|") || clean.includes("/") || /\s+OR\s+/i.test(clean)) {
     const alternatives = clean
-      .split(/[/|]| OR /)
+      .split(/[/|]|\s+OR\s+/i)
       .map((s) => s.trim())
       .filter(Boolean);
     return alternatives.some((alt) => completed.has(alt));
@@ -247,12 +254,9 @@ export function calculateGPA(
     if (isRemedialCourse(course)) return;
 
     let grade = grades[course.id] ?? 0;
-    if (
-      includeHypothetical &&
-      whatIfGrades[course.id] !== undefined &&
-      whatIfGrades[course.id] >= 0
-    ) {
-      grade = whatIfGrades[course.id];
+    const whatIfVal = whatIfGrades[course.id];
+    if (includeHypothetical && whatIfVal !== undefined && whatIfVal >= 0) {
+      grade = whatIfVal;
     }
 
     const hasGradeEntry =
@@ -272,7 +276,12 @@ export function calculateGPA(
 
   if (includeHypothetical) {
     Object.entries(whatIfGrades).forEach(([id, grade]) => {
-      if (!completedCourses.has(id) && !failedCourseIds.has(id) && grade > 0) {
+      if (
+        !completedCourses.has(id) &&
+        !failedCourseIds.has(id) &&
+        typeof grade === "number" &&
+        grade >= 0
+      ) {
         const course = coursesById.get(id);
         if (course && !isRemedialCourse(course)) {
           totalPoints += grade * course.credits;
@@ -487,6 +496,14 @@ export interface AcademicStandingInfo {
   colorClass: string;
 }
 
+export function resolveCapstoneThreshold(totalCredits: number): number {
+  return totalCredits <= 80 ? 45 : totalCredits <= 140 ? 90 : 120;
+}
+
+export function resolveFieldTrainingThreshold(totalCredits: number): number {
+  return totalCredits <= 80 ? 30 : totalCredits <= 140 ? 65 : 90;
+}
+
 /**
  * Evaluates academic standing, honors, and senior standing thresholds.
  */
@@ -499,11 +516,9 @@ export function getAcademicStandingInfo(
   const isWarningZone = currentGPA >= 60 && currentGPA < 65;
   const isHonor = currentGPA >= 85;
 
-  // Dynamic capstone and field training thresholds based on degree requirements (diploma, bachelor 132h, engineering 164h)
-  const capstoneThreshold =
-    totalCredits <= 80 ? 45 : totalCredits <= 136 ? 90 : 120;
-  const fieldTrainingThreshold =
-    totalCredits <= 80 ? 30 : totalCredits <= 136 ? 65 : 90;
+  // Dynamic capstone and field training thresholds based on degree requirements (diploma <=80h, bachelor <=140h, engineering >140h)
+  const capstoneThreshold = resolveCapstoneThreshold(totalCredits);
+  const fieldTrainingThreshold = resolveFieldTrainingThreshold(totalCredits);
 
   const canRegisterGradProject = earnedCredits >= capstoneThreshold;
   const creditsToGradProject = Math.max(0, capstoneThreshold - earnedCredits);

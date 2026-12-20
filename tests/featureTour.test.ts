@@ -36,7 +36,7 @@ test("every feature tour step has a target in its page", () => {
     const source = readFileSync(pageFile, "utf8");
     const targetIds = new Set(
       Array.from(source.matchAll(/data-feature-tour="([^"]+)"/g))
-        .flatMap(([, value]) => value.split(/\s+/))
+        .flatMap(([, value]) => value?.split(/\s+/) ?? [])
         .filter(Boolean),
     );
 

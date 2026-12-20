@@ -544,7 +544,7 @@ export function getEnrichedAcademicCalendar(
   currentDate?: Date,
 ): AcademicCalendarResponse {
   const now = currentDate || new Date();
-  const todayStr = now.toISOString().split("T")[0]; // YYYY-MM-DD
+  const todayStr = now.toISOString().split("T")[0] ?? ""; // YYYY-MM-DD
   const todayDate = new Date(todayStr);
 
   const semesters = JSON.parse(
@@ -596,7 +596,7 @@ export function getEnrichedAcademicCalendar(
     const upcoming = semesters.find(
       (s) => s.startDate && s.startDate > todayStr,
     );
-    activeSemester = upcoming || semesters[0];
+    activeSemester = upcoming || semesters[0] || null;
     if (activeSemester) activeSemester.isCurrent = true;
   }
 

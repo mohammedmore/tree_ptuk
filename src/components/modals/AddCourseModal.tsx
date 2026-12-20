@@ -15,6 +15,7 @@ const CATEGORIES = [
   "متطلب كلية إجباري",
   "متطلب تخصص إجباري",
   "متطلب تخصص اختياري",
+  "متطلب تخصص فرعي",
   "متطلب استدراكي إجباري",
 ] as const;
 
@@ -78,8 +79,13 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
   };
 
   return (
-    <BaseModal isOpen={isOpen} onClose={onClose} title="إضافة مادة جديدة مخصصة">
-      <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+    <BaseModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="إضافة مادة جديدة مخصصة"
+      dir="rtl"
+    >
+      <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-6" noValidate>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* ID */}
           <div className="space-y-2">
@@ -109,7 +115,7 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
                 }}
                 aria-invalid={Boolean(validationError && !courseData.id.trim())}
                 placeholder="مثلاً: 12140101"
-                className="w-full pr-10 pl-3 py-3 bg-gray-50 dark:bg-slate-900 border-2 border-gray-100 dark:border-slate-800 rounded-2xl font-bold focus:border-blue-500 outline-none transition-all dark:text-slate-200"
+                className="w-full pr-10 pl-3 py-3 bg-gray-50 dark:bg-slate-900 border-2 border-gray-100 dark:border-slate-800 rounded-[var(--r-surface)] font-bold focus:border-blue-500 outline-none transition-all dark:text-slate-200"
               />
             </div>
           </div>
@@ -141,7 +147,7 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
                   setValidationError(null);
                 }}
                 placeholder="اسم المادة"
-                className="w-full pr-10 pl-3 py-3 bg-gray-50 dark:bg-slate-900 border-2 border-gray-100 dark:border-slate-800 rounded-2xl font-bold focus:border-blue-500 outline-none transition-all dark:text-slate-200"
+                className="w-full pr-10 pl-3 py-3 bg-gray-50 dark:bg-slate-900 border-2 border-gray-100 dark:border-slate-800 rounded-[var(--r-surface)] font-bold focus:border-blue-500 outline-none transition-all dark:text-slate-200"
               />
             </div>
           </div>
@@ -163,7 +169,7 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
                 type="number"
                 id="custom-course-credits"
                 required
-                min={1}
+                min={0}
                 max={10}
                 value={courseData.credits}
                 onChange={(e) => {
@@ -173,7 +179,7 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
                   }));
                   setValidationError(null);
                 }}
-                className="w-full pr-10 pl-3 py-3 bg-gray-50 dark:bg-slate-900 border-2 border-gray-100 dark:border-slate-800 rounded-2xl font-bold focus:border-blue-500 outline-none transition-all dark:text-slate-200"
+                className="w-full pr-10 pl-3 py-3 bg-gray-50 dark:bg-slate-900 border-2 border-gray-100 dark:border-slate-800 rounded-[var(--r-surface)] font-bold focus:border-blue-500 outline-none transition-all dark:text-slate-200"
               />
             </div>
           </div>
@@ -205,7 +211,7 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
                   }));
                   setValidationError(null);
                 }}
-                className="w-full pr-10 pl-3 py-3 bg-gray-50 dark:bg-slate-900 border-2 border-gray-100 dark:border-slate-800 rounded-2xl font-bold focus:border-blue-500 outline-none transition-all dark:text-slate-200 appearance-none"
+                className="w-full pr-10 pl-3 py-3 bg-gray-50 dark:bg-slate-900 border-2 border-gray-100 dark:border-slate-800 rounded-[var(--r-surface)] font-bold focus:border-blue-500 outline-none transition-all dark:text-slate-200 appearance-none"
               >
                 {CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -228,7 +234,7 @@ export const AddCourseModal: React.FC<AddCourseModalProps> = ({
 
         <button
           type="submit"
-          className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl font-black transition-all shadow-lg flex items-center justify-center gap-2 mt-4"
+          className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-[var(--r-surface)] font-black transition-all shadow-lg flex items-center justify-center gap-2 mt-4"
         >
           <Plus size={20} />
           إضافة المادة للخطة

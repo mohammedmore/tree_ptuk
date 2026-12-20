@@ -6,7 +6,6 @@ export {
   AlertCircle,
   Play,
   RotateCcw,
-  Sparkles,
   ShieldAlert,
   ArrowRight,
   Plus,
@@ -40,5 +39,4 @@ export {
   Sun,
   Moon,
   GraduationCap,
-  Sparkle,
 } from "lucide-react";

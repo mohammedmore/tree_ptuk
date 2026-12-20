@@ -1,38 +1,24 @@
 import { courses as fallbackCourses } from "../data.ts";
+import { apiClient, getBaseApiUrl } from "./apiClient";
 import { normalizeDayKey } from "./scheduleSolver";
-import {
-  saveCatalogToIndexedDB,
-  loadCatalogFromIndexedDB,
-  searchCatalogFromIndexedDB,
-} from "./catalogDb";
+import { saveCatalogToIndexedDB, loadCatalogFromIndexedDB } from "./catalogDb";
 
-const DEFAULT_API_URL = "http://localhost:3001/api/courses";
 const STORAGE_CACHE_KEY = "ptuk_catalog_courses_cache";
 
-function getApiUrl() {
+function getCoursesEndpointPath() {
   const env =
     typeof import.meta !== "undefined" && import.meta.env
       ? import.meta.env
       : undefined;
-  const proc = typeof process !== "undefined" ? process.env : undefined;
+  const proc =
+    typeof globalThis !== "undefined" && "process" in globalThis
+      ? globalThis.process?.env
+      : undefined;
 
   const direct = env?.VITE_API_URL || proc?.VITE_API_URL;
   if (direct) return direct;
 
-  const base = env?.VITE_API_BASE_URL || proc?.VITE_API_BASE_URL;
-  if (
-    base &&
-    !base.includes("localhost:3001") &&
-    !base.includes("127.0.0.1:3001")
-  ) {
-    return `${base.replace(/\/+$/, "")}/api/courses`;
-  }
-
-  if (typeof window !== "undefined") {
-    return "/api/courses";
-  }
-
-  return DEFAULT_API_URL;
+  return `${getBaseApiUrl()}/api/courses`;
 }
 
 let coursesCache;
@@ -204,20 +190,13 @@ function normalizeSearchText(value) {
 }
 
 async function loadCourses() {
-  const url = getApiUrl();
+  const base = getCoursesEndpointPath();
+  const url = base.includes("?") ? `${base}&limit=2500` : `${base}?limit=2500`;
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
-    const response = await fetch(url, {
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
+    const data = await apiClient.get(url, {
+      timeoutMs: 6000,
+      skipAuth: true,
     });
-    clearTimeout(timeout);
-
-    if (!response.ok) {
-      throw new Error(`تعذر تحميل المساقات (HTTP ${response.status}).`);
-    }
-    const data = await response.json();
     const courses = parseCourses(data);
     if (courses.length > 0) {
       saveToLocalStorage(courses);
@@ -276,11 +255,11 @@ export function fetchCourses(forceRefresh = false) {
  * @returns {Promise<import("./scheduleSolver").CatalogCourse[]>}
  */
 export async function searchCourses(query) {
-  const courses = await fetchCourses();
   const normalizedQuery = normalizeSearchText(query);
+  const courses = await fetchCourses();
   if (!normalizedQuery) return courses.slice(0, 15);
 
-  const matches = courses.flatMap((course) => {
+  const localMatches = courses.flatMap((course) => {
     const normalizedId = normalizeSearchText(course.id);
     const normalizedName = normalizeSearchText(course.name);
     const ranks = [
@@ -295,10 +274,37 @@ export async function searchCourses(query) {
     return Number.isFinite(rank) ? [{ course, rank }] : [];
   });
 
-  return matches
+  const sortedLocal = localMatches
     .sort((first, second) => first.rank - second.rank)
-    .slice(0, 15)
     .map(({ course }) => course);
+
+  if (sortedLocal.length >= 5 || typeof window === "undefined") {
+    return sortedLocal.slice(0, 20);
+  }
+
+  // If local catalog yielded few matches, query backend search endpoint directly
+  try {
+    const base = getCoursesEndpointPath();
+    const searchUrl = `${base}${base.includes("?") ? "&" : "?"}search=${encodeURIComponent(query.trim())}&limit=25`;
+    const serverData = await apiClient.get(searchUrl, {
+      timeoutMs: 4000,
+      skipAuth: true,
+    });
+    const serverCourses = parseCourses(serverData);
+    const seen = new Set(sortedLocal.map((c) => c.id));
+    const combined = [...sortedLocal];
+    for (const sc of serverCourses) {
+      if (!seen.has(sc.id)) {
+        seen.add(sc.id);
+        combined.push(sc);
+      }
+    }
+    return combined.slice(0, 20);
+  } catch {
+    // Fallback to local matches
+  }
+
+  return sortedLocal.slice(0, 20);
 }
 
 /**

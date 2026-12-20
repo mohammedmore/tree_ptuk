@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  KNOWN_DAYS,
   normalizeDayKey,
   dayKeyToName,
   hasConflict,
@@ -13,7 +12,6 @@ import {
   explainScheduleConflicts,
   calculateScheduleQuality,
   isTbaSection,
-  selectDiverseSchedules,
 } from "../src/services/scheduleSolver";
 import type {
   CatalogCourse,
@@ -265,8 +263,8 @@ test("generateAllSchedules generates conflict-free schedules and respects freeDa
   // Must avoid Course A Sec 2 (which is Mon/Wed). Course A Sec 1 is Sun/Tue.
   // With A1, only B2 is non-conflicting.
   assert.equal(freeMonday.length, 1);
-  assert.equal(freeMonday[0][0].section.sec, "1");
-  assert.equal(freeMonday[0][1].section.sec, "2");
+  assert.equal(freeMonday[0]?.[0]?.section.sec, "1");
+  assert.equal(freeMonday[0]?.[1]?.section.sec, "2");
 });
 
 test("generateAllSchedules applies pinnedSections and excludedSections", () => {
@@ -305,7 +303,7 @@ test("generateAllSchedules applies pinnedSections and excludedSections", () => {
     excludedSections: { "102": ["2"] },
   });
   assert.equal(excluded.length, 1);
-  assert.equal(excluded[0][1].section.sec, "1");
+  assert.equal(excluded[0]?.[1]?.section.sec, "1");
 });
 
 test("getBlockStats calculates maxGap, totalGap, and earliest/latest accurately for non-contiguous blocks", () => {
@@ -408,6 +406,24 @@ test("explainScheduleConflicts detects pairwise conflicts, empty sections, and f
   assert.ok(
     explanationFreeDay.autoFixes.some((f: any) => f.type === "clear_free_days"),
   );
+
+  // Test mixed section is NOT discarded
+  const cMixed: CatalogCourse = {
+    id: "CS103",
+    name: "خوارزميات",
+    sections: [
+      {
+        sec: "1 مختلط",
+        blocks: [{ days: ["أح"], start: 9, end: 10 }], // Overlaps with CS101 Sec 1
+      },
+    ],
+  };
+  const explanationMixed = explainScheduleConflicts([c1, cMixed], {});
+  assert.equal(
+    explanationMixed.hasConflict,
+    true,
+    "Mixed section must be evaluated and detect conflict",
+  );
 });
 
 test("isOnlineComponent correctly identifies PTUK online rooms, evening lectures, and Saturday/Thursday recordings", () => {
@@ -415,6 +431,9 @@ test("isOnlineComponent correctly identifies PTUK online rooms, evening lectures
   assert.equal(isOnlineComponent({ room: "1000" }), true);
   assert.equal(isOnlineComponent({ room: "2050" }), true);
   assert.equal(isOnlineComponent({ room: "B301" }), false);
+  // Physical engineering rooms must NOT be classified as online
+  assert.equal(isOnlineComponent({ room: "1102" }), false);
+  assert.equal(isOnlineComponent({ room: "2105" }), false);
 
   // Class at or after 16:00 (evening e-learning) in hours or minutes
   assert.equal(isOnlineComponent({ start: 16 }), true);
@@ -470,8 +489,9 @@ test("generateAllSchedules sorts by min_days and compact timePreferences", () =>
   });
   assert.equal(minDaysResults.length, 4);
   const firstSchedule = minDaysResults[0];
+  assert.ok(firstSchedule);
   const firstDays = new Set(
-    firstSchedule.flatMap((c) => c.section.blocks[0].days),
+    firstSchedule.flatMap((c) => c.section.blocks?.[0]?.days ?? []),
   );
   assert.equal(firstDays.size, 1);
   assert.ok(firstDays.has("أح"));
@@ -481,7 +501,9 @@ test("generateAllSchedules sorts by min_days and compact timePreferences", () =>
     timePreference: "compact",
   });
   assert.equal(compactResults.length, 4);
-  const statsFirst = getBlockStats(compactResults[0]);
+  const firstCompact = compactResults[0];
+  assert.ok(firstCompact);
+  const statsFirst = getBlockStats(firstCompact);
   assert.equal(statsFirst.totalGap, 0);
 });
 
@@ -586,7 +608,7 @@ test("generateAllSchedules applies genderPreference filter correctly", () => {
     genderPreference: "male",
   });
   assert.equal(maleSchedules.length, 2);
-  const maleSecs = maleSchedules.map((s) => s[0].section.sec);
+  const maleSecs = maleSchedules.map((s) => s[0]?.section.sec);
   assert.ok(maleSecs.includes("1"));
   assert.ok(maleSecs.includes("3"));
   assert.ok(!maleSecs.includes("2"));
@@ -596,7 +618,7 @@ test("generateAllSchedules applies genderPreference filter correctly", () => {
     genderPreference: "female",
   });
   assert.equal(femaleSchedules.length, 2);
-  const femaleSecs = femaleSchedules.map((s) => s[0].section.sec);
+  const femaleSecs = femaleSchedules.map((s) => s[0]?.section.sec);
   assert.ok(femaleSecs.includes("2"));
   assert.ok(femaleSecs.includes("3"));
   assert.ok(!femaleSecs.includes("1"));
@@ -639,13 +661,10 @@ test("Item 50: selectDiverseSchedules diversifies section selection across top r
   });
 
   assert.ok(diverseSchedules.length >= 3);
-  // Verify that the first schedule and subsequent schedules differ significantly in sections
-  const firstSecA = diverseSchedules[0][0].section.sec;
-  const secondSecA = diverseSchedules[1][0].section.sec;
   // High diversity should ensure distinct section picks in the top 2
   assert.notEqual(
-    `${diverseSchedules[0][0].section.sec}-${diverseSchedules[0][1].section.sec}`,
-    `${diverseSchedules[1][0].section.sec}-${diverseSchedules[1][1].section.sec}`,
+    `${diverseSchedules[0]?.[0]?.section.sec}-${diverseSchedules[0]?.[1]?.section.sec}`,
+    `${diverseSchedules[1]?.[0]?.section.sec}-${diverseSchedules[1]?.[1]?.section.sec}`,
   );
 });
 

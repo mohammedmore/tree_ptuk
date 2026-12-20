@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, RefreshCw, WifiOff, Cloud } from "lucide-react";
+import { RefreshCw, WifiOff } from "lucide-react";
 import { cn } from "../../utils";
 
 export interface SyncStatusPillProps {
@@ -21,10 +21,10 @@ export const SyncStatusPill: React.FC<SyncStatusPillProps> = ({
       className={cn(
         "group relative flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer select-none whitespace-nowrap shrink-0",
         !isOnline
-          ? "bg-amber-500/10 text-amber-500 border-amber-500/20"
+          ? "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30"
           : isSyncing
             ? "bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/30"
-            : "bg-[var(--surface)] text-[var(--text-3)] border-[var(--line)] hover:text-[var(--text)] hover:border-[var(--line-control)]",
+            : "bg-[var(--surface)] text-[var(--text-2)] border-[var(--line)] hover:text-[var(--text)] hover:border-[var(--line-control)]",
       )}
       title={lastSyncText ? `آخر مزامنة: ${lastSyncText}` : undefined}
       aria-label="حالة المزامنة والاتصال"

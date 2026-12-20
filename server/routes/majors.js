@@ -1,6 +1,9 @@
 import express from "express";
 import { getMajors, getMajorById, upsertMajor } from "../db.js";
-import { requireAdminAuth } from "../middleware/security.js";
+import {
+  authenticateStudentSession,
+  requireAdminAuth,
+} from "../middleware/security.js";
 import {
   validateParams,
   validateBody,
@@ -51,6 +54,7 @@ router.get("/:majorId", validateParams(majorParamSchema), (req, res) => {
  */
 router.post(
   "/",
+  authenticateStudentSession,
   requireAdminAuth,
   validateBody(majorBodySchema),
   (req, res) => {

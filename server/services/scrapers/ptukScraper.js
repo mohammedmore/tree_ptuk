@@ -59,6 +59,7 @@ const DAY_ALIAS_MAP = {
   // Friday
   الجمعة: "الجمعة",
   جمعة: "الجمعة",
+  جمـ: "الجمعة",
   جم: "الجمعة",
   ج: "الجمعة",
   fri: "الجمعة",
@@ -225,8 +226,9 @@ export function parseDays(value) {
     " ",
   );
 
-  // Clean punctuation except Arabic letters
+  // Clean punctuation, Arabic tatweel (ـ), and diacritics except Arabic letters
   const tokens = withoutTime
+    .replace(/(?:\u0640|[\u064B-\u065F]|\u0670)/gu, "")
     .replace(/[٠-٩\d]/g, " ")
     .replace(/[،,;:|\-_()[\]]/g, " ")
     .split(/\s+/)
@@ -244,11 +246,15 @@ export function parseDays(value) {
 
   // Fallback substring check if tokens didn't hit (for connected strings)
   if (matched.length === 0) {
-    const normalized = withoutTime.replace(/[إأآ]/g, "ا").toLowerCase();
+    const normalized = withoutTime
+      .replace(/(?:\u0640|[\u064B-\u065F]|\u0670)/gu, "")
+      .replace(/[إأآ]/g, "ا")
+      .toLowerCase();
     for (const [alias, canonical] of Object.entries(DAY_ALIAS_MAP)) {
+      const cleanAlias = alias.replace(/\u0640/g, "").replace(/[إأآ]/g, "ا");
       if (
-        alias.length >= 2 &&
-        normalized.includes(alias.replace(/[إأآ]/g, "ا")) &&
+        cleanAlias.length >= 2 &&
+        normalized.includes(cleanAlias) &&
         !matched.includes(canonical)
       ) {
         matched.push(canonical);
@@ -260,14 +266,18 @@ export function parseDays(value) {
 }
 
 /**
- * Parse one or more time ranges from the schedule cell, retaining line boundaries.
+ * Parse one or more time ranges from the schedule cell, retaining line boundaries
+ * and associating each time range with its own adjacent day tokens when multiple
+ * blocks are concatenated on a single line (e.g. "[ 09:00_10:00 ] ثلا خمـ[ 10:00_11:00 ] ثلا").
  *
  * @param {string} value
  * @returns {ScheduleBlock[]}
  */
-function parseScheduleBlocks(value) {
+export function parseScheduleBlocks(value) {
+  if (!value || typeof value !== "string") return [];
   const normalized = value
     .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
     .replace(/[٫：]/g, (separator) => (separator === "٫" ? "." : ":"))
     .replace(/\u00a0/g, " ");
   const lines = normalized
@@ -279,14 +289,41 @@ function parseScheduleBlocks(value) {
     const matches = [...line.matchAll(TIME_RANGE_PATTERN)];
     if (matches.length === 0) return [];
 
-    const days = parseDays(line);
-    const rawTime = line.trim();
+    const lineDays = parseDays(line);
 
-    return matches.flatMap((match) => {
+    return matches.flatMap((match, idx) => {
       const start = parseHour(match[1]);
       const end = parseHour(match[2]);
       if (start === null || end === null || end <= start) return [];
 
+      const matchStart = match.index ?? 0;
+      const matchEnd = matchStart + match[0].length;
+      const nextMatchStart =
+        idx + 1 < matches.length
+          ? (matches[idx + 1].index ?? line.length)
+          : line.length;
+      const prevMatchEnd =
+        idx > 0
+          ? (matches[idx - 1].index ?? 0) + matches[idx - 1][0].length
+          : 0;
+
+      // PTUK format places days immediately after each [HH:MM_HH:MM] block
+      const trailingSegment = line.slice(matchEnd, nextMatchStart).trim();
+      const leadingSegment = line.slice(prevMatchEnd, matchStart).trim();
+
+      let segmentDays = parseDays(trailingSegment);
+      let rawTime = trailingSegment
+        ? `${match[0].trim()} ${trailingSegment}`.trim()
+        : match[0].trim();
+
+      if (segmentDays.length === 0 && leadingSegment) {
+        segmentDays = parseDays(leadingSegment);
+        if (segmentDays.length > 0) {
+          rawTime = `${leadingSegment} ${match[0].trim()}`.trim();
+        }
+      }
+
+      const days = segmentDays.length > 0 ? segmentDays : lineDays;
       return [{ days, start, end, rawTime }];
     });
   });
@@ -357,7 +394,7 @@ function addTableRows(rows, coursesByCode) {
       status = "",
       instructor = "",
       building = "",
-      info = "",
+      _info = "",
     ] = values;
     if (!code || !name || !sectionNumber) continue;
 
@@ -394,7 +431,9 @@ function addTableRows(rows, coursesByCode) {
       section.room = room || section.room;
       section.status = status || section.status;
       section.instructor = instructor || section.instructor;
-      section.building = cleanBuilding || section.building;
+      if (cleanBuilding !== "غير محدد" || !section.building) {
+        section.building = cleanBuilding;
+      }
       section.gender = gender || section.gender;
     }
 

@@ -10,8 +10,10 @@ import {
 import { runSyncCycle } from "../services/scheduler.js";
 import scrapePTUKSchedules from "../services/scrapers/ptukScraper.js";
 import { syncLimiter } from "../middleware/rateLimiters.js";
+import { authenticateStudentSession } from "../middleware/security.js";
 import { timingSafeEqualStrings } from "../services/securityVault.js";
 import { validateBody, syncPtukSchema } from "../validators.js";
+import { extractBearerToken } from "../utils/extractBearerToken.js";
 
 const router = express.Router();
 
@@ -33,19 +35,36 @@ router.get("/status", (req, res) => {
 });
 
 function verifySyncAuth(req, res, next) {
+  if (req.studentSession && req.studentSession.role === "admin") {
+    return next();
+  }
+
   const syncApiKey = process.env.SYNC_API_KEY || process.env.ADMIN_API_KEY;
-  if (syncApiKey) {
-    const providedKey =
-      req.headers["x-api-key"] ||
-      req.headers["authorization"]?.replace(/^Bearer\s+/i, "");
-    if (!providedKey || !timingSafeEqualStrings(providedKey, syncApiKey)) {
-      return res.status(401).json({ error: "غير مصرح. مفتاح API غير صالح." });
+  const allowInsecureDevAdmin =
+    process.env.NODE_ENV !== "production" &&
+    process.env.ALLOW_INSECURE_DEV_ADMIN === "true";
+
+  if (!syncApiKey) {
+    if (allowInsecureDevAdmin) {
+      return next();
     }
-  } else if (process.env.NODE_ENV === "production") {
     return res.status(403).json({
-      error: "المزامنة اليدوية غير مفعلة بدون تهيئة SYNC_API_KEY في الإنتاج.",
+      error:
+        "المزامنة اليدوية غير مفعلة بدون تهيئة SYNC_API_KEY أو ADMIN_API_KEY.",
     });
   }
+
+  const apiKeyHeader =
+    typeof req.headers?.["x-api-key"] === "string"
+      ? req.headers["x-api-key"].trim()
+      : null;
+  const bearerKey = extractBearerToken(req.headers?.["authorization"]);
+  const providedKey = apiKeyHeader || bearerKey;
+
+  if (!providedKey || !timingSafeEqualStrings(providedKey, syncApiKey)) {
+    return res.status(401).json({ error: "غير مصرح. مفتاح API غير صالح." });
+  }
+
   next();
 }
 
@@ -54,15 +73,27 @@ function verifySyncAuth(req, res, next) {
  * Manually trigger background synchronization.
  * Protected by sync-specific rate limiter and API key.
  */
-router.post("/trigger", syncLimiter, verifySyncAuth, async (req, res) => {
-  try {
-    const result = await runSyncCycle({ manual: true });
-    return res.json(result);
-  } catch (err) {
-    console.error("Trigger sync error:", err.message || err);
-    return res.status(500).json({ success: false, error: err.message });
-  }
-});
+router.post(
+  "/trigger",
+  syncLimiter,
+  authenticateStudentSession,
+  verifySyncAuth,
+  async (req, res) => {
+    try {
+      const result = await runSyncCycle({ manual: true });
+      return res.json(result);
+    } catch (err) {
+      console.error("Trigger sync error:", err.message || err);
+      return res.status(500).json({
+        success: false,
+        error:
+          process.env.NODE_ENV === "production"
+            ? "فشل تشغيل المزامنة اليدوية."
+            : err.message,
+      });
+    }
+  },
+);
 
 /**
  * POST /api/sync-ptuk (Legacy manual cookie/viewState sync support)
@@ -70,6 +101,7 @@ router.post("/trigger", syncLimiter, verifySyncAuth, async (req, res) => {
 router.post(
   "/ptuk",
   syncLimiter,
+  authenticateStudentSession,
   verifySyncAuth,
   validateBody(syncPtukSchema),
   async (req, res) => {

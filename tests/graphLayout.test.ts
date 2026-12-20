@@ -39,6 +39,7 @@ test("computeGraphLayout places nodes in RTL columns without overlap", () => {
     for (let j = i + 1; j < result.nodes.length; j++) {
       const nodeA = result.nodes[i];
       const nodeB = result.nodes[j];
+      assert.ok(nodeA && nodeB);
 
       const overlapX =
         nodeA.position.x < nodeB.position.x + NODE_WIDTH &&
@@ -92,6 +93,7 @@ test("computeCriticalPath computes valid longest prerequisite chain to graduatio
   for (let i = 0; i < result.orderedCourseIds.length - 1; i++) {
     const curId = result.orderedCourseIds[i];
     const nextId = result.orderedCourseIds[i + 1];
+    assert.ok(curId && nextId);
     const nextCourse = courses.find((c) => c.id === nextId)!;
     assert.ok(
       nextCourse.prerequisites.includes(curId),

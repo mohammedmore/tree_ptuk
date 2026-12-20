@@ -1,79 +1,61 @@
 import React from "react";
-import {
-  ShieldCheck,
-  UserCheck,
-  FileSpreadsheet,
-  Network,
-  LayoutDashboard,
-  CheckCircle2,
-  Loader2,
-  Clock,
-  Activity,
-  AlertCircle,
-  ArrowLeft,
-  Sparkles,
-} from "lucide-react";
+import { CheckCircle2, Loader2, Clock, AlertCircle, X } from "lucide-react";
+
+export type SyncStageId = "verify" | "record" | "plan" | "ready";
 
 export interface SyncStep {
-  id: number;
+  id: SyncStageId;
+  order: number;
   title: string;
   shortDesc: string;
-  icon: React.ReactNode;
 }
 
 export const SYNC_PIPELINE_STEPS: SyncStep[] = [
   {
-    id: 1,
-    title: "اتصال Edugate",
-    shortDesc: "تشفير الجلسة وشهادة SSL",
-    icon: <ShieldCheck size={14} />,
+    id: "verify",
+    order: 1,
+    title: "التحقق من الحساب",
+    shortDesc: "الاتصال والتحقق من هوية الحساب",
   },
   {
-    id: 2,
-    title: "مصادقة الهوية",
-    shortDesc: "قراءة بيانات الطالب والتخصص",
-    icon: <UserCheck size={14} />,
+    id: "record",
+    order: 2,
+    title: "قراءة السجل الأكاديمي",
+    shortDesc: "جلب السجل والعلامات والساعات",
   },
   {
-    id: 3,
-    title: "كشف العلامات",
-    shortDesc: "سحب المقررات المجتازة والدرجات",
-    icon: <FileSpreadsheet size={14} />,
+    id: "plan",
+    order: 3,
+    title: "مطابقة الخطة الدراسية",
+    shortDesc: "مطابقة السجل بخطة التخصص",
   },
   {
-    id: 4,
-    title: "مطابقة الخطة",
-    shortDesc: "حساب الساعات والمعدل التراكمي",
-    icon: <Network size={14} />,
-  },
-  {
-    id: 5,
-    title: "الجدول الأسبوعي",
-    shortDesc: "بناء الشجرة التفاعلية للفصل",
-    icon: <LayoutDashboard size={14} />,
+    id: "ready",
+    order: 4,
+    title: "جاهز",
+    shortDesc: "السجل والخطة جاهزان",
   },
 ];
 
 interface SyncPipelineRadarProps {
   elapsedSeconds: number;
   activeStepIndex: number;
-  progressPercent: number;
   statusMessage: string;
   isSuccess?: boolean;
+  errorMessage?: string | null;
   onCancel?: () => void;
+  onRetry?: () => void;
   onProceedToPlanner?: () => void;
-  showActionBanner?: boolean;
 }
 
 export const SyncPipelineRadar: React.FC<SyncPipelineRadarProps> = ({
   elapsedSeconds,
   activeStepIndex,
-  progressPercent,
   statusMessage,
   isSuccess = false,
+  errorMessage = null,
   onCancel,
-  onProceedToPlanner,
-  showActionBanner = true,
+  onRetry,
 }) => {
   const formatTime = (secs: number) => {
     const mins = Math.floor(secs / 60);
@@ -83,104 +65,131 @@ export const SyncPipelineRadar: React.FC<SyncPipelineRadarProps> = ({
 
   return (
     <div
-      className="w-full rounded-xl bg-slate-900/90 border border-slate-800 p-2.5 sm:p-3 shadow-lg text-right select-none space-y-2 shrink-0"
+      className="w-full rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5 text-right select-none space-y-4 shrink-0"
       role="region"
-      aria-label="مسار وتفاصيل مزامنة بيانات الطالب المباشرة"
+      aria-label="خطوات مزامنة بيانات الطالب"
     >
-      {/* 1. Header row: Timer, Status Message, Progress %, Cancel */}
-      <div className="flex items-center justify-between gap-2 text-xs">
+      {/* Header row: Status, Elapsed time, Cancel */}
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-950/70 border border-emerald-500/30 text-emerald-400 font-mono text-[11px] font-bold shrink-0">
-            <Clock size={11} className="text-emerald-400 animate-spin" />
-            <span>⏱️ {formatTime(elapsedSeconds)}</span>
-          </div>
-
-          <div className="flex items-center gap-1.5 min-w-0 text-slate-200 truncate">
-            {isSuccess ? (
-              <CheckCircle2 size={13} className="text-emerald-400 shrink-0" />
-            ) : (
-              <Loader2
-                size={13}
-                className="text-emerald-400 animate-spin shrink-0"
-              />
-            )}
-            <span className="truncate text-[11px] sm:text-xs font-medium">
-              {statusMessage}
-            </span>
-          </div>
+          {errorMessage ? (
+            <AlertCircle
+              size={16}
+              className="text-[var(--danger)] shrink-0"
+              aria-hidden="true"
+            />
+          ) : isSuccess ? (
+            <CheckCircle2
+              size={16}
+              className="text-[var(--accent)] shrink-0"
+              aria-hidden="true"
+            />
+          ) : (
+            <Loader2
+              size={16}
+              className="text-[var(--accent)] animate-spin shrink-0"
+              aria-hidden="true"
+            />
+          )}
+          <span className="truncate text-[13px] sm:text-sm font-semibold text-[var(--text)]">
+            {errorMessage || statusMessage}
+          </span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-xs font-bold text-slate-200 font-mono bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-700">
-            {Math.round(progressPercent)}%
-          </span>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1 text-xs text-[var(--text-2)] tabular-nums">
+            <Clock
+              size={12}
+              className="text-[var(--text-3)]"
+              aria-hidden="true"
+            />
+            <span>{formatTime(elapsedSeconds)}</span>
+          </div>
           {onCancel && !isSuccess && (
             <button
               type="button"
               onClick={onCancel}
               title="إلغاء المزامنة والعودة"
-              className="text-[11px] text-slate-400 hover:text-rose-400 hover:underline p-0.5 bg-transparent border-0 cursor-pointer flex items-center gap-1 transition-colors"
+              className="text-xs text-[var(--text-2)] hover:text-[var(--danger)] px-1.5 py-0.5 rounded-[var(--r-control)] hover:bg-[var(--sunken)] cursor-pointer flex items-center gap-1 transition-colors"
             >
-              <AlertCircle size={11} />
+              <X size={12} aria-hidden="true" />
               <span>إلغاء</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* 2. Slim Animated Progress Bar */}
-      <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
-        <div
-          className="bg-linear-to-r from-emerald-500 via-teal-400 to-emerald-300 h-full rounded-full transition-all duration-300 ease-out shadow-[0_0_8px_rgba(16,185,129,0.5)]"
-          style={{ width: `${Math.min(100, Math.max(6, progressPercent))}%` }}
-        />
-      </div>
-
-      {/* 3. Compact Horizontal Stepper Row (All 5 stages in one slim line) */}
-      <div className="grid grid-cols-5 gap-1.5 pt-0.5">
+      {/* Real-stage vertical checklist */}
+      <ol className="space-y-2.5 list-none m-0 p-0">
         {SYNC_PIPELINE_STEPS.map((step, idx) => {
-          const isDone = isSuccess || idx < activeStepIndex;
-          const isCurrent = !isSuccess && idx === activeStepIndex;
+          const isDone = isSuccess || (!errorMessage && idx < activeStepIndex);
+          const isCurrent =
+            !isSuccess && !errorMessage && idx === activeStepIndex;
+          const isFailed = Boolean(errorMessage) && idx === activeStepIndex;
 
           return (
-            <div
+            <li
               key={step.id}
-              className={`py-1.5 px-1 sm:px-2 rounded-lg border transition-all text-center flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 ${
-                isCurrent
-                  ? "bg-slate-800/95 border-emerald-500 shadow-xs shadow-emerald-950/50"
-                  : isDone
-                    ? "bg-emerald-950/25 border-emerald-500/40 text-emerald-300"
-                    : "bg-slate-900/30 border-slate-800/50 opacity-40 text-slate-500"
+              className={`flex items-start gap-3 py-2 px-3 rounded-[var(--r-control)] border transition-colors ${
+                isFailed
+                  ? "bg-[var(--danger-soft)] border-[var(--danger)]/40 text-[var(--text)]"
+                  : isCurrent
+                    ? "bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--text)]"
+                    : isDone
+                      ? "bg-[var(--surface)] border-[var(--line)] text-[var(--text)]"
+                      : "bg-[var(--bg)] border-transparent text-[var(--text-3)]"
               }`}
             >
-              <span className="shrink-0 hidden sm:inline-block">
-                {isDone ? (
-                  <CheckCircle2 size={12} className="text-emerald-400" />
+              <span className="mt-0.5 shrink-0">
+                {isFailed ? (
+                  <AlertCircle
+                    size={15}
+                    className="text-[var(--danger)]"
+                    aria-hidden="true"
+                  />
+                ) : isDone ? (
+                  <CheckCircle2
+                    size={15}
+                    className="text-[var(--accent)]"
+                    aria-hidden="true"
+                  />
                 ) : isCurrent ? (
                   <Loader2
-                    size={12}
-                    className="text-emerald-400 animate-spin"
+                    size={15}
+                    className="text-[var(--accent)] animate-spin"
+                    aria-hidden="true"
                   />
                 ) : (
-                  <span className="text-[10px] font-mono">{step.id}</span>
+                  <span className="w-[15px] h-[15px] rounded-full border border-[var(--line-control)] text-[10px] tabular-nums inline-flex items-center justify-center text-[var(--text-3)]">
+                    {step.order}
+                  </span>
                 )}
               </span>
 
-              <span
-                className={`text-[10px] sm:text-[11px] font-bold truncate leading-none ${
-                  isCurrent
-                    ? "text-emerald-300"
-                    : isDone
-                      ? "text-slate-100"
-                      : "text-slate-400"
-                }`}
-              >
-                {step.title}
-              </span>
-            </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-semibold leading-snug">
+                  {step.title}
+                </div>
+                <p className="text-[11.5px] text-[var(--text-2)] m-0 mt-0.5 leading-relaxed">
+                  {step.shortDesc}
+                </p>
+              </div>
+            </li>
           );
         })}
-      </div>
+      </ol>
+
+      {errorMessage && onRetry && (
+        <div className="pt-2 border-t border-[var(--line)] flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="px-3.5 py-1.5 rounded-[var(--r-control)] bg-[var(--accent)] text-[var(--text-on-accent)] text-xs font-semibold hover:bg-[var(--accent-hover)] cursor-pointer"
+          >
+            إعادة المحاولة
+          </button>
+        </div>
+      )}
     </div>
   );
 };

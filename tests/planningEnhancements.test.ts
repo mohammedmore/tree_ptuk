@@ -308,3 +308,68 @@ test("checkSemesterScheduleFeasibility detects unavoidable time clashes between 
   assert.ok(check.hasConflict);
   assert.equal(check.conflicts.length, 1);
 });
+
+test("OR prerequisites are handled across classifyCourseReadiness, autoPlanToGraduation, and computeMultipleCriticalTracks (2.5c)", () => {
+  const orCourses: Course[] = [
+    {
+      id: "A",
+      name: "برمجة 1",
+      category: "متطلب كلية إجباري",
+      credits: 3,
+      prerequisites: [],
+      availableSemesters: ["first", "second"],
+    },
+    {
+      id: "B",
+      name: "مدخل حاسوب",
+      category: "متطلب كلية إجباري",
+      credits: 3,
+      prerequisites: [],
+      availableSemesters: ["first", "second"],
+    },
+    {
+      id: "C",
+      name: "برمجة متقدمة",
+      category: "متطلب تخصص إجباري",
+      credits: 3,
+      prerequisites: ["A OR B"],
+      availableSemesters: ["first", "second"],
+    },
+    {
+      id: "D",
+      name: "تراكيب بيانات",
+      category: "متطلب تخصص إجباري",
+      credits: 3,
+      prerequisites: ["C|B"],
+      availableSemesters: ["first", "second"],
+    },
+  ];
+
+  const courseC = orCourses[2]!;
+  assert.equal(
+    classifyCourseReadiness(courseC, new Set(["A"]), new Set()),
+    "ready",
+  );
+  assert.equal(
+    classifyCourseReadiness(courseC, new Set(), new Set(["B"])),
+    "in_progress_prereq",
+  );
+  assert.equal(
+    classifyCourseReadiness(courseC, new Set(), new Set()),
+    "locked",
+  );
+
+  const tracks = computeMultipleCriticalTracks(orCourses);
+  assert.ok(tracks.get("A")!.dependentCount >= 2);
+
+  const planned = autoPlanToGraduation(
+    orCourses,
+    "السنة الأولى - الفصل الثاني",
+    new Set(["A"]),
+    {},
+    new Set(),
+    18,
+  );
+  assert.equal(planned["C"], "السنة الأولى - الفصل الثاني");
+  assert.equal(planned["D"], "السنة الثانية - الفصل الأول");
+});

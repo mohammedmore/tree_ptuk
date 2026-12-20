@@ -58,14 +58,16 @@ test("year groups show semester totals and do not inflate years with elective op
     },
   );
 
-  assert.equal(groups[0].id, "year-1");
-  assert.equal(groups[0].totalCredits, 7);
+  const firstGroup = groups[0];
+  assert.ok(firstGroup);
+  assert.equal(firstGroup.id, "year-1");
+  assert.equal(firstGroup.totalCredits, 7);
   assert.deepEqual(
-    groups[0].semesterGroups.map((semester) => semester.totalCredits),
+    firstGroup.semesterGroups.map((semester) => semester.totalCredits),
     [3, 4],
   );
   assert.equal(
-    groups[0].courses.some((course) => course.id === "15200099"),
+    firstGroup.courses.some((course) => course.id === "15200099"),
     false,
   );
 
@@ -74,9 +76,10 @@ test("year groups show semester totals and do not inflate years with elective op
   assert.equal(remedialGroup.totalCredits, 3);
   assert.equal(remedialGroup.completedCredits, 3);
   assert.equal(remedialGroup.semesterGroups.length, 0);
-  assert.equal(remedialGroup.courses[0].id, "15200099");
+  assert.equal(remedialGroup.courses[0]?.id, "15200099");
 
-  const electiveGroup = groups[groups.length - 1];
+  const electiveGroup = groups.find((group) => group.id === "electives");
+  assert.ok(electiveGroup);
   assert.equal(electiveGroup.id, "electives");
   assert.equal(electiveGroup.courses.length, 3);
   assert.equal(electiveGroup.totalCredits, 6);

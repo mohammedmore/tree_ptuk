@@ -10,7 +10,6 @@ import {
   extractCohortYear,
 } from "../src/utils/semesterUtils";
 import { courses as realCatalogCourses } from "../src/data";
-import { REGULAR_SEMESTERS, SEMESTERS } from "../src/constants";
 
 test("semesterUtils normalizeDigits standardizes Arabic and Persian numerals", () => {
   assert.equal(normalizeDigits("٢٠٢٣/٢٠٢٤"), "2023/2024");
@@ -584,4 +583,51 @@ test("semesterUtils autoPopulateUpcomingSemester strictly excludes currently reg
       `Registered course ${regCode} must NEVER be planned into ${targetSemester}`,
     );
   }
+});
+
+test("semesterUtils autoPopulateUpcomingSemester supports OR prerequisites in current and earlier-missing passes (2.5b)", () => {
+  const mockCourses = [
+    {
+      id: "A",
+      name: "Course A",
+      category: "متطلب تخصص إجباري",
+      credits: 3,
+      prerequisites: [],
+      recommendedSemester: "السنة الأولى - الفصل الأول",
+    },
+    {
+      id: "B",
+      name: "Course B",
+      category: "متطلب تخصص إجباري",
+      credits: 3,
+      prerequisites: [],
+      recommendedSemester: "السنة الأولى - الفصل الأول",
+    },
+    {
+      id: "C",
+      name: "Course C (OR prereq)",
+      category: "متطلب تخصص إجباري",
+      credits: 3,
+      prerequisites: ["A OR B"],
+      recommendedSemester: "السنة الأولى - الفصل الثاني",
+    },
+    {
+      id: "D",
+      name: "Earlier Missing (pipe OR)",
+      category: "متطلب كلية إجباري",
+      credits: 3,
+      prerequisites: ["A|B"],
+      recommendedSemester: "السنة الأولى - الفصل الأول",
+    },
+  ];
+
+  const populated = autoPopulateUpcomingSemester(
+    mockCourses as any,
+    "السنة الأولى - الفصل الثاني",
+    new Set(["A"]),
+    {},
+  );
+
+  assert.equal(populated["C"], "السنة الأولى - الفصل الثاني");
+  assert.equal(populated["D"], "السنة الأولى - الفصل الثاني");
 });

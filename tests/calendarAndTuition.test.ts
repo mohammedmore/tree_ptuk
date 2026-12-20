@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import {
   getOfficialTuitionRate,
@@ -65,16 +68,16 @@ test("academicCalendar: returns authentic PTUK semesters and milestones", async 
     await import("../src/data/ptukAcademicCalendar.ts");
 
   assert.equal(AUTHENTIC_PTUK_SEMESTERS.length, 3);
-  assert.equal(AUTHENTIC_PTUK_SEMESTERS[0].id, "20261");
-  assert.equal(AUTHENTIC_PTUK_SEMESTERS[1].id, "20262");
-  assert.equal(AUTHENTIC_PTUK_SEMESTERS[2].id, "20263");
+  assert.equal(AUTHENTIC_PTUK_SEMESTERS[0]?.id, "20261");
+  assert.equal(AUTHENTIC_PTUK_SEMESTERS[1]?.id, "20262");
+  assert.equal(AUTHENTIC_PTUK_SEMESTERS[2]?.id, "20263");
 
   const calendar = getEnrichedAcademicCalendar(new Date("2026-11-01"));
   assert.equal(calendar.success, true);
   assert.equal(calendar.academicYear, "2026/2027");
   assert.equal(calendar.semesters.length, 3);
   assert.ok(calendar.nextUpcomingMilestone !== null);
-  assert.ok(calendar.semesters[0].events.length >= 15);
+  assert.ok((calendar.semesters[0]?.events.length ?? 0) >= 15);
 });
 
 test("academicCalendar: categorizes official PTUK activities accurately", async () => {
@@ -100,9 +103,35 @@ test("academicCalendar: categorizes official PTUK activities accurately", async 
 });
 
 test("academicCalendar: server db returns valid academic calendar without null", async () => {
+  const prevDataDir = process.env.PLANNER_DATA_DIR;
+  const prevSqlitePath = process.env.SQLITE_DB_PATH;
+  const prevNodeEnv = process.env.NODE_ENV;
+  const tempDir = mkdtempSync(join(os.tmpdir(), "ptuk-cal-tuition-test-"));
+  const tempSqlitePath = join(tempDir, "planner.sqlite");
+  process.env.PLANNER_DATA_DIR = tempDir;
+  process.env.SQLITE_DB_PATH = tempSqlitePath;
+  process.env.NODE_ENV = "test";
+
   const db = (await import("../server/db.js")) as any;
-  const cal = db.getAcademicCalendar();
-  assert.ok(cal !== null);
-  assert.equal(cal.success, true);
-  assert.equal(cal.semesters.length, 3);
+  try {
+    await db.initDatabaseStore({
+      dataDir: tempDir,
+      sqlitePath: tempSqlitePath,
+      disableLegacyMigration: true,
+      force: true,
+    });
+    const cal = db.getAcademicCalendar();
+    assert.ok(cal !== null);
+    assert.equal(cal.success, true);
+    assert.equal(cal.semesters.length, 3);
+  } finally {
+    db.closeDatabaseStore();
+    rmSync(tempDir, { recursive: true, force: true });
+    if (prevDataDir === undefined) delete process.env.PLANNER_DATA_DIR;
+    else process.env.PLANNER_DATA_DIR = prevDataDir;
+    if (prevSqlitePath === undefined) delete process.env.SQLITE_DB_PATH;
+    else process.env.SQLITE_DB_PATH = prevSqlitePath;
+    if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = prevNodeEnv;
+  }
 });

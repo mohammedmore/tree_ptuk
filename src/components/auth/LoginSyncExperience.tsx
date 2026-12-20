@@ -1,59 +1,71 @@
 import React, { useState, useEffect, useRef } from "react";
-import CampusRunnerGame from "./CampusRunnerGame";
-import SyncPipelineRadar, { SYNC_PIPELINE_STEPS } from "./SyncPipelineRadar";
-import { Loader2, CheckCircle2, ArrowLeft } from "lucide-react";
+import SyncPipelineRadar, {
+  SYNC_PIPELINE_STEPS,
+  type SyncStageId,
+} from "./SyncPipelineRadar";
+import { UI_COPY } from "../../constants/uiCopy";
+import { CheckCircle2, ArrowLeft, Gamepad2, Loader2 } from "lucide-react";
+
+const CampusRunnerGame = React.lazy(() => import("./CampusRunnerGame"));
 
 interface LoginSyncExperienceProps {
   studentId: string;
+  stage?: SyncStageId;
   isSuccess?: boolean;
+  errorMessage?: string | null;
   onCancel?: () => void;
+  onRetry?: () => void;
   onProceedToPlanner?: () => void;
 }
 
+const STAGE_INDEX_MAP: Record<SyncStageId, number> = {
+  verify: 0,
+  record: 1,
+  plan: 2,
+  ready: 3,
+};
+
 export const LoginSyncExperience: React.FC<LoginSyncExperienceProps> = ({
-  studentId,
+  studentId: _studentId,
+  stage = "verify",
   isSuccess = false,
+  errorMessage = null,
   onCancel,
+  onRetry,
   onProceedToPlanner,
 }) => {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [progressPercent, setProgressPercent] = useState(8);
+  const [showGame, setShowGame] = useState(false);
   const [hasInteractedWithGame, setHasInteractedWithGame] = useState(false);
   const [showSuccessNotice, setShowSuccessNotice] = useState(false);
   const [modalCountdown, setModalCountdown] = useState(3);
   const autoRedirectTriggeredRef = useRef(false);
-  const [isDesktop, setIsDesktop] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return window.innerWidth >= 768;
-  });
-
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const handleUserPlayed = () => {
     setHasInteractedWithGame(true);
   };
 
-  // If student was NOT actively playing the game (or on mobile device):
-  // Enter IMMEDIATELY without waiting or requiring any manual click!
+  // If student did not open/play the optional waiting game, enter immediately upon completion.
   useEffect(() => {
     if (
       isSuccess &&
       !hasInteractedWithGame &&
+      !showGame &&
       onProceedToPlanner &&
       !autoRedirectTriggeredRef.current
     ) {
       autoRedirectTriggeredRef.current = true;
       onProceedToPlanner();
     }
-  }, [isSuccess, hasInteractedWithGame, onProceedToPlanner]);
+  }, [isSuccess, hasInteractedWithGame, showGame, onProceedToPlanner]);
 
-  // Keep the success notice separate from the game while allowing the student to finish the run.
   useEffect(() => {
-    if (isSuccess && hasInteractedWithGame) {
+    if (isSuccess && (hasInteractedWithGame || showGame)) {
       setShowSuccessNotice(true);
       setModalCountdown(3);
     }
-  }, [isSuccess, hasInteractedWithGame]);
+  }, [isSuccess, hasInteractedWithGame, showGame]);
 
   useEffect(() => {
     if (!showSuccessNotice || !onProceedToPlanner) return;
@@ -67,109 +79,63 @@ export const LoginSyncExperience: React.FC<LoginSyncExperienceProps> = ({
     return () => clearTimeout(timer);
   }, [showSuccessNotice, modalCountdown, onProceedToPlanner]);
 
-  // Responsive device listener: completely unmount runner game on mobile devices
+  // Elapsed seconds timer (stops on success or error)
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const mql = window.matchMedia("(min-width: 768px)");
-    const handler = (e: MediaQueryListEvent) => {
-      setIsDesktop(e.matches);
-    };
-    setIsDesktop(mql.matches);
-    if (mql.addEventListener) {
-      mql.addEventListener("change", handler);
-      return () => mql.removeEventListener("change", handler);
-    } else {
-      mql.addListener(handler);
-      return () => mql.removeListener(handler);
+    if (isSuccess || errorMessage) {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      return;
     }
-  }, []);
-
-  // Elapsed seconds timer
-  useEffect(() => {
     timerRef.current = setInterval(() => {
       setElapsedSeconds((prev) => prev + 1);
     }, 1000);
 
     return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
     };
-  }, []);
+  }, [isSuccess, errorMessage]);
 
-  // Smooth progressive progress bar across typical sync duration
-  useEffect(() => {
-    if (isSuccess) {
-      setProgressPercent(100);
-      return;
-    }
+  const activeStepIndex = isSuccess
+    ? SYNC_PIPELINE_STEPS.length - 1
+    : (STAGE_INDEX_MAP[stage] ?? 0);
 
-    const calculated = Math.min(
-      94,
-      10 + Math.floor(Math.atan(elapsedSeconds / 5) * 55),
-    );
-    setProgressPercent((prev) => Math.max(prev, calculated));
-  }, [elapsedSeconds, isSuccess]);
-
-  // Derive active pipeline stage index (0 to 4)
-  const activeStepIndex = Math.min(
-    SYNC_PIPELINE_STEPS.length - 1,
-    isSuccess
-      ? SYNC_PIPELINE_STEPS.length - 1
-      : elapsedSeconds < 4
-        ? 0
-        : elapsedSeconds < 8
-          ? 1
-          : elapsedSeconds < 13
-            ? 2
-            : elapsedSeconds < 18
-              ? 3
-              : 4,
-  );
-
-  // Dynamic status messages based on elapsed time
-  let dynamicStatus = "🔐 جاري الاتصال الآمن بسيرفرات خضوري (Edugate)...";
-  if (isSuccess) {
-    dynamicStatus = "🎉 تمت المزامنة بنجاح! سجلك وخريطتك جاهزة الآن...";
-  } else if (elapsedSeconds >= 23) {
-    dynamicStatus =
-      "⌛ سيرفرات الجامعة تأخذ ثوانٍ إضافية لمعالجة الضغط، نتابع جلب سجلك الأكاديمي بأمان...";
-  } else if (elapsedSeconds >= 18) {
-    dynamicStatus =
-      "⚡ اللمسات الأخيرة... تجهيز الخريطة التفاعلية وجدولك الدراسي...";
-  } else if (elapsedSeconds >= 13) {
-    dynamicStatus =
-      "📊 مطابقة خطة التخصص وحساب الساعات والمعدل التراكمي (GPA)...";
-  } else if (elapsedSeconds >= 8) {
-    dynamicStatus =
-      "📜 جاري استخراج كشف العلامات والمقررات المجتازة من البوابة...";
-  } else if (elapsedSeconds >= 4) {
-    dynamicStatus = "🎓 تم التحقق من الحساب، جاري قراءة الملف الأكاديمي...";
-  }
+  const statusMessage = isSuccess
+    ? UI_COPY.syncDone
+    : errorMessage
+      ? errorMessage
+      : elapsedSeconds >= 20
+        ? "بوابة الجامعة تستغرق وقتاً إضافياً للاستجابة؛ نواصل جلب سجلك الأكاديمي..."
+        : (SYNC_PIPELINE_STEPS[activeStepIndex]?.shortDesc ??
+          "جاري الاتصال ببوابة خضوري (Edugate)...");
 
   return (
     <div
       dir="rtl"
-      className="w-full h-full flex-1 flex flex-col justify-between overflow-hidden select-none relative"
+      className="w-full flex-1 flex flex-col justify-start gap-3 select-none relative"
       role="region"
-      aria-label="مركز المزامنة الذكية ومسار الاتصال ولعبة الطالب"
+      aria-label="حالة مزامنة الحساب الأكاديمي"
     >
-      {/* 1. Upper Section: Compact Sync Pipeline Radar */}
-      <div className="shrink-0 mb-2">
-        <SyncPipelineRadar
-          elapsedSeconds={elapsedSeconds}
-          activeStepIndex={activeStepIndex}
-          progressPercent={progressPercent}
-          statusMessage={dynamicStatus}
-          isSuccess={isSuccess}
-          onCancel={onCancel}
-          onProceedToPlanner={onProceedToPlanner}
-        />
-      </div>
+      <SyncPipelineRadar
+        elapsedSeconds={elapsedSeconds}
+        activeStepIndex={activeStepIndex}
+        statusMessage={statusMessage}
+        isSuccess={isSuccess}
+        errorMessage={errorMessage}
+        onCancel={onCancel}
+        onRetry={onRetry}
+        onProceedToPlanner={onProceedToPlanner}
+      />
 
       {showSuccessNotice && (
         <section
           role="status"
           aria-live="polite"
-          className="w-full max-w-2xl mx-auto mb-2 p-3 sm:p-4 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--accent)] shadow-sm shrink-0"
+          className="w-full p-3.5 sm:p-4 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--accent)] shrink-0"
         >
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-[var(--r-control)] bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
@@ -177,74 +143,81 @@ export const LoginSyncExperience: React.FC<LoginSyncExperienceProps> = ({
             </div>
             <div className="min-w-0 flex-1">
               <h2 className="text-sm sm:text-base font-bold text-[var(--text)] m-0">
-                تم جلب سجلك الأكاديمي بنجاح
+                {UI_COPY.syncDone}
               </h2>
               <p className="text-xs sm:text-[13px] text-[var(--text-2)] leading-relaxed mt-1 mb-0">
                 اكتمل التحقق من المواد المجتازة والمعدل والخطة الدراسية. يمكنك
-                الانتقال للمخطط الآن أو متابعة اللعب.
+                الانتقال للمخطط الآن.
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={onProceedToPlanner}
-                  className="h-9 px-3 rounded-[var(--r-control)] bg-[var(--accent)] text-[var(--text-on-accent)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  className="h-9 px-3.5 rounded-[var(--r-control)] bg-[var(--accent)] text-[var(--text-on-accent)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>الانتقال إلى المخطط</span>
                   <ArrowLeft size={15} />
                 </button>
-                <span className="text-[11px] text-[var(--text-3)]">
+                <span className="text-[11px] text-[var(--text-3)] tabular-nums">
                   انتقال تلقائي خلال {modalCountdown} ثوانٍ
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setShowSuccessNotice(false)}
-                  className="mr-auto px-2 py-1 text-[11px] text-[var(--text-2)] hover:text-[var(--text)] rounded-[var(--r-control)] cursor-pointer"
-                >
-                  متابعة اللعب
-                </button>
+                {showGame && (
+                  <button
+                    type="button"
+                    onClick={() => setShowSuccessNotice(false)}
+                    className="mr-auto px-2 py-1 text-[11px] text-[var(--text-2)] hover:text-[var(--text)] rounded-[var(--r-control)] cursor-pointer"
+                  >
+                    متابعة اللعب
+                  </button>
+                )}
               </div>
             </div>
           </div>
         </section>
       )}
 
-      {/* 2. Lower Section: Runner Game on Desktop or Compact Step on Mobile */}
-      {isDesktop ? (
-        <div className="w-full flex-1 min-h-[160px] flex flex-col justify-end overflow-hidden pb-0">
-          <CampusRunnerGame
-            isSuccess={isSuccess}
-            onProceedToPlanner={onProceedToPlanner}
-            onUserPlayed={handleUserPlayed}
-          />
-        </div>
-      ) : (
-        /* Mobile View */
-        <div className="w-full flex-1 flex flex-col items-center justify-center p-3 text-center my-auto">
-          <div className="w-full max-w-sm rounded-2xl bg-slate-900/90 border border-slate-800 p-4 shadow-xl flex flex-col items-center space-y-3">
-            <div className="w-12 h-12 rounded-xl bg-linear-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-md">
-              {isSuccess ? (
-                <CheckCircle2
-                  size={26}
-                  className="text-emerald-400 animate-bounce"
-                />
-              ) : (
-                <Loader2 size={24} className="text-emerald-400 animate-spin" />
-              )}
-            </div>
+      {!errorMessage && (
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setShowGame((prev) => !prev)}
+            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--r-control)] border border-[var(--line-control)] bg-[var(--surface)] hover:bg-[var(--sunken)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)] transition-colors cursor-pointer"
+          >
+            <Gamepad2 size={14} aria-hidden="true" />
+            <span>
+              {showGame ? UI_COPY.hideWaitingGame : UI_COPY.playWhileWaiting}
+            </span>
+          </button>
 
-            <div className="space-y-1">
-              <h3 className="text-sm font-bold text-white">
-                {isSuccess
-                  ? "🎉 اكتملت المزامنة بنجاح!"
-                  : SYNC_PIPELINE_STEPS[activeStepIndex]?.title}
-              </h3>
-              <p className="text-xs text-slate-300 leading-relaxed px-2">
-                {isSuccess
-                  ? "تم سحب سجلك الأكاديمي، جاري الدخول للمخطط..."
-                  : SYNC_PIPELINE_STEPS[activeStepIndex]?.shortDesc}
-              </p>
-            </div>
-          </div>
+          {isSuccess && onProceedToPlanner && !showSuccessNotice && (
+            <button
+              type="button"
+              onClick={onProceedToPlanner}
+              className="mr-auto h-9 px-4 rounded-[var(--r-control)] bg-[var(--accent)] text-[var(--text-on-accent)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>الانتقال إلى المخطط</span>
+              <ArrowLeft size={14} />
+            </button>
+          )}
+        </div>
+      )}
+
+      {showGame && (
+        <div className="hidden md:flex w-full flex-1 min-h-[180px] flex-col justify-end overflow-hidden">
+          <React.Suspense
+            fallback={
+              <div className="w-full h-[180px] rounded-[var(--r-surface)] border border-[var(--line)] bg-[var(--surface)] flex items-center justify-center gap-2 text-xs text-[var(--text-2)]">
+                <Loader2 size={15} className="animate-spin" />
+                <span>جاري تحميل لعبة الانتظار...</span>
+              </div>
+            }
+          >
+            <CampusRunnerGame
+              isSuccess={isSuccess}
+              onProceedToPlanner={onProceedToPlanner}
+              onUserPlayed={handleUserPlayed}
+            />
+          </React.Suspense>
         </div>
       )}
     </div>

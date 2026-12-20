@@ -2,7 +2,8 @@ import React from "react";
 import { PieChart, Target, CheckCircle2, ArrowUpRight } from "lucide-react";
 import { cn } from "../../utils";
 import type { Course } from "../../data";
-import { categoryRequirements } from "../../data";
+import { categoryRequirements as defaultCategoryRequirements } from "../../data";
+import { useAcademicStore } from "../../stores";
 import {
   REMEDIAL_CATEGORY,
   calculateRemainingCredits,
@@ -16,6 +17,7 @@ interface StatsDashboardProps {
   courses: Course[];
   completedCourses: Set<string>;
   plannedCourses: Record<string, string>;
+  categoryRequirements?: Record<string, number>;
 }
 
 const StatsDashboard: React.FC<StatsDashboardProps> = ({
@@ -26,10 +28,21 @@ const StatsDashboard: React.FC<StatsDashboardProps> = ({
   courses,
   completedCourses,
   plannedCourses,
+  categoryRequirements: propCategoryRequirements,
 }) => {
   const [showCategoryCourses, setShowCategoryCourses] = React.useState<
     string | null
   >(null);
+  const storeCategoryRequirements = useAcademicStore(
+    (s) => s.categoryRequirements,
+  );
+  const categoryRequirements =
+    propCategoryRequirements && Object.keys(propCategoryRequirements).length > 0
+      ? propCategoryRequirements
+      : storeCategoryRequirements &&
+          Object.keys(storeCategoryRequirements).length > 0
+        ? storeCategoryRequirements
+        : defaultCategoryRequirements;
 
   const categories = Object.keys(categoryRequirements);
   const degreeCategories = categories.filter(
@@ -39,14 +52,15 @@ const StatsDashboard: React.FC<StatsDashboardProps> = ({
   const allCategoriesCompleted =
     degreeCategories.every(
       (cat) =>
-        (completedCreditsPerCategory[cat] || 0) >= categoryRequirements[cat],
+        (completedCreditsPerCategory[cat] || 0) >=
+        (categoryRequirements[cat] ?? 0),
     ) && completedCredits >= totalCredits;
 
   const allCategoriesPlanned = degreeCategories.every(
     (cat) =>
       (completedCreditsPerCategory[cat] || 0) +
         (plannedCreditsPerCategory[cat] || 0) >=
-      categoryRequirements[cat],
+      (categoryRequirements[cat] ?? 0),
   );
 
   return (
@@ -65,7 +79,7 @@ const StatsDashboard: React.FC<StatsDashboardProps> = ({
         <div className="flex items-center gap-4 text-right">
           <div
             className={cn(
-              "p-3 rounded-2xl text-white shadow-lg",
+              "p-3 rounded-[var(--r-surface)] text-white shadow-lg",
               allCategoriesCompleted
                 ? "bg-emerald-500 shadow-emerald-200"
                 : allCategoriesPlanned
@@ -98,22 +112,26 @@ const StatsDashboard: React.FC<StatsDashboardProps> = ({
         </div>
 
         <div className="flex w-full sm:w-auto justify-around sm:justify-end gap-2 sm:gap-4 shrink-0">
-          <div className="flex-1 sm:flex-none text-center px-3 sm:px-6 py-2 bg-white/50 dark:bg-slate-900/50 rounded-2xl border border-white dark:border-slate-700">
-            <div className="text-[10px] font-black text-gray-400 uppercase mb-1">
+          <div className="flex-1 sm:flex-none text-center px-3 sm:px-6 py-2 bg-white/50 dark:bg-slate-900/50 rounded-[var(--r-surface)] border border-white dark:border-slate-700">
+            <div className="text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase mb-1">
               إجمالي المنجز
             </div>
             <div className="text-xl font-black text-gray-800 dark:text-slate-100">
               {completedCredits}{" "}
-              <span className="text-xs text-gray-400">ساعة</span>
+              <span className="text-xs text-slate-600 dark:text-slate-400">
+                ساعة
+              </span>
             </div>
           </div>
-          <div className="flex-1 sm:flex-none text-center px-3 sm:px-6 py-2 bg-white/50 dark:bg-slate-900/50 rounded-2xl border border-white dark:border-slate-700">
-            <div className="text-[10px] font-black text-gray-400 uppercase mb-1">
+          <div className="flex-1 sm:flex-none text-center px-3 sm:px-6 py-2 bg-white/50 dark:bg-slate-900/50 rounded-[var(--r-surface)] border border-white dark:border-slate-700">
+            <div className="text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase mb-1">
               المتبقي للتخرج
             </div>
             <div className="text-xl font-black text-orange-600 dark:text-orange-400">
               {calculateRemainingCredits(completedCredits, totalCredits)}{" "}
-              <span className="text-xs text-gray-400">ساعة</span>
+              <span className="text-xs text-slate-600 dark:text-slate-400">
+                ساعة
+              </span>
             </div>
           </div>
         </div>
@@ -121,7 +139,7 @@ const StatsDashboard: React.FC<StatsDashboardProps> = ({
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-1">
         {categories.map((cat, categoryIndex) => {
-          const required = categoryRequirements[cat];
+          const required = categoryRequirements[cat] ?? 0;
           const completed = Math.max(0, completedCreditsPerCategory[cat] || 0);
           const planned = Math.max(0, plannedCreditsPerCategory[cat] || 0);
           const total = completed + planned;
@@ -142,7 +160,7 @@ const StatsDashboard: React.FC<StatsDashboardProps> = ({
             <div
               key={cat}
               className={cn(
-                "bg-white dark:bg-slate-800/50 p-4 rounded-2xl border transition-all duration-300 group",
+                "bg-white dark:bg-slate-800/50 p-4 rounded-[var(--r-surface)] border transition-all duration-300 group",
                 isCompleted
                   ? "border-emerald-100 dark:border-emerald-900/30 bg-emerald-50/10"
                   : isFullyPlanned
@@ -153,7 +171,7 @@ const StatsDashboard: React.FC<StatsDashboardProps> = ({
               <div className="flex justify-between items-start mb-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <h4 className="text-[11px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-wider">
+                    <h4 className="text-[11px] font-black text-slate-600 dark:text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                       {cat}
                     </h4>
                     {cat === REMEDIAL_CATEGORY && (
@@ -166,7 +184,7 @@ const StatsDashboard: React.FC<StatsDashboardProps> = ({
                     <span className="text-xl font-black text-gray-800 dark:text-slate-100">
                       {completed}
                     </span>
-                    <span className="text-xs font-bold text-gray-400">
+                    <span className="text-xs font-bold text-slate-600 dark:text-slate-400">
                       / {required} ساعة
                     </span>
                   </div>
@@ -180,7 +198,7 @@ const StatsDashboard: React.FC<StatsDashboardProps> = ({
                     <Target size={16} />
                   </div>
                 ) : (
-                  <div className="bg-gray-100 dark:bg-slate-800 p-1.5 rounded-full text-gray-400">
+                  <div className="bg-gray-100 dark:bg-slate-800 p-1.5 rounded-full text-slate-600 dark:text-slate-400">
                     <PieChart size={16} />
                   </div>
                 )}
@@ -287,7 +305,7 @@ const StatsDashboard: React.FC<StatsDashboardProps> = ({
                             </span>
                           )}
                         </div>
-                        <span className="shrink-0 font-mono text-gray-400">
+                        <span className="shrink-0 font-mono text-slate-600 dark:text-slate-400">
                           {course.credits} س
                         </span>
                       </div>

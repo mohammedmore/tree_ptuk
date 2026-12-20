@@ -30,10 +30,12 @@ test("normalizes the plan without inventing semesters or elective totals", () =>
     categoryRequirements: { "متطلب تخصص اختياري": 3 },
   });
 
+  const firstCourse = plan.courses[0];
+  assert.ok(firstCourse);
   assert.equal(plan.source, EDUGATE_PLAN_SOURCE);
-  assert.equal(plan.courses[0].code, "12140101");
-  assert.equal(plan.courses[0].credits, 3);
-  assert.equal(plan.courses[0].semester, "");
+  assert.equal(firstCourse.code, "12140101");
+  assert.equal(firstCourse.credits, 3);
+  assert.equal(firstCourse.semester, "");
   assert.equal(plan.categoryRequirements["متطلب تخصص اختياري"], 3);
   assert.equal(plan.totalDegreeCredits, 0);
 });

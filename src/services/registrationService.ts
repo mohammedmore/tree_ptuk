@@ -3,27 +3,7 @@ import type {
   RegistrationPlan,
   RegistrationExecutionSummary,
 } from "../core/semesterRegistration";
-
-function getBaseApiUrl(): string {
-  const envBase =
-    typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE_URL
-      ? import.meta.env.VITE_API_BASE_URL
-      : "";
-
-  if (typeof window !== "undefined") {
-    if (
-      envBase &&
-      !envBase.includes("localhost:3001") &&
-      !envBase.includes("127.0.0.1:3001")
-    ) {
-      return envBase.replace(/\/+$/, "");
-    }
-    return "";
-  }
-
-  if (envBase) return envBase.replace(/\/+$/, "");
-  return "http://localhost:3001";
-}
+import { apiClient, ApiError } from "./apiClient";
 
 export interface PrewarmResult {
   success: boolean;
@@ -40,9 +20,9 @@ export interface CheckSeatsResult {
   name: string;
   sections: Array<{
     sec: string;
-    capacity: number;
-    registered: number;
-    available: number;
+    capacity?: number;
+    registered?: number;
+    available?: number;
     isFull: boolean;
   }>;
 }
@@ -52,190 +32,6 @@ export interface PortalStatusResult {
   status: string;
   message: string;
   rawNotice?: string;
-}
-
-/**
- * Checks real-time availability of https://edugate.ptuk.edu.ps/student/onlineRegistration
- */
-export async function checkPortalRegistrationStatus(
-  studentId: string,
-  password: string,
-): Promise<PortalStatusResult> {
-  const url = `${getBaseApiUrl()}/api/registration/portal-status`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ studentId, password }),
-  });
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({}));
-    throw new Error(err.error || `HTTP ${response.status}`);
-  }
-  const json = await response.json();
-  return json.data;
-}
-
-/**
- * Pre-warms session with university registration portal to ensure fast connection before 8:00 AM.
- */
-export async function prewarmRegistration(
-  studentId: string,
-  password?: string,
-  demoMode = false,
-): Promise<PrewarmResult> {
-  const url = `${getBaseApiUrl()}/api/registration/prewarm`;
-
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
-
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({ studentId, password, demoMode }),
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-
-    const data: PrewarmResult = await response.json();
-    return data;
-  } catch (err: any) {
-    // In live mode with real credentials, never forge simulation successes
-    if (demoMode === false && password) {
-      throw new Error(err.message || "فشل الاتصال المسبق ببوابة Edugate.");
-    }
-    // Offline simulation fallback (Demo mode only)
-    return {
-      success: true,
-      sessionReady: true,
-      pingMs: 38,
-      serverStatus: "ready",
-      message: "جلسة التسجيل جاهزة ومجهزة مسبقاً (محاكاة داخلية).",
-    };
-  }
-}
-
-/**
- * Executes multi-plan registration batch with cascading fallback (A -> B -> C).
- */
-export async function executeRegistration(
-  studentId: string,
-  password: string | undefined,
-  plans: Record<PlanKey, RegistrationPlan>,
-  options: {
-    demoMode?: boolean;
-    targetPlan?: PlanKey;
-    autoFallbackOnFull?: boolean;
-    maxRetries?: number;
-    simulateFinancialIssue?: boolean;
-    idempotencyKey?: string;
-  } = {},
-): Promise<RegistrationExecutionSummary> {
-  const url = `${getBaseApiUrl()}/api/registration/execute`;
-
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
-
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    };
-    if (options.idempotencyKey) {
-      headers["x-idempotency-key"] = options.idempotencyKey;
-    }
-
-    const response = await fetch(url, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        studentId,
-        password,
-        plans,
-        options,
-        idempotencyKey: options.idempotencyKey,
-      }),
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-
-    const json = await response.json();
-    if (json.data) return json.data;
-    throw new Error(json.error || "فشل تنفيذ التسجيل");
-  } catch (err: any) {
-    // In live mode with real credentials, never forge simulation successes
-    if (options.demoMode === false && password) {
-      throw new Error(
-        err.message || "فشل الاتصال المباشر ببوابة الجامعة Edugate.",
-      );
-    }
-
-    // Client-side fallback execution (Demo/Simulation mode only)
-    const items = plans[options.targetPlan || "A"]?.items || [];
-    const results = items.map((item, idx) => ({
-      courseId: item.courseId,
-      courseName: item.courseName,
-      section: item.section,
-      originalPlan: options.targetPlan || "A",
-      effectivePlan: options.targetPlan || "A",
-      effectiveSection: item.section,
-      status: "registered" as const,
-      message: `تم تثبيت تسجيل الشعبة (${item.section}) بنجاح.`,
-      retriesCount: 1,
-      timestamp: new Date().toISOString(),
-      fallbackUsed: false,
-    }));
-
-    return {
-      status: "completed",
-      activePlan: options.targetPlan || "A",
-      startTime: Date.now(),
-      endTime: Date.now() + 650,
-      durationMs: 650,
-      totalItems: items.length,
-      registeredCount: items.length,
-      failedCount: 0,
-      items: results,
-      diagnostics: [],
-    };
-  }
-}
-
-/**
- * Fetches real-time seat capacities for given course codes.
- */
-export async function checkSeatsAvailability(
-  courseCodes: string[],
-): Promise<CheckSeatsResult[]> {
-  const url = `${getBaseApiUrl()}/api/registration/check-seats`;
-
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({ courseCodes }),
-    });
-
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const json = await response.json();
-    return json.courses || [];
-  } catch {
-    return [];
-  }
 }
 
 export interface RegistrationTestResult {
@@ -266,6 +62,285 @@ export interface RegistrationTestResult {
   }>;
 }
 
+export interface SnipeCheckTargetSeat {
+  courseCode: string;
+  sec: string;
+  courseName?: string;
+}
+
+export interface SnipeCheckRequest {
+  studentId: string;
+  password?: string;
+  targetSeats: SnipeCheckTargetSeat[];
+  autoExecute?: boolean;
+  plan?: RegistrationPlan | Record<PlanKey, RegistrationPlan>;
+  semester?: string;
+  demoMode?: boolean;
+}
+
+export interface SnipeCheckSeatStatus {
+  courseCode: string;
+  sec: string;
+  courseName?: string;
+  capacity: number | null;
+  registered: number | null;
+  available: number | null;
+  isFull: boolean;
+  statusText?: string;
+}
+
+export interface SnipeCheckResult {
+  checkedAt: string;
+  checkedCount: number;
+  openedCount: number;
+  openedSeats: SnipeCheckSeatStatus[];
+  seats?: SnipeCheckSeatStatus[];
+  registrationResult?: RegistrationExecutionSummary | null;
+}
+
+function shouldFallbackToDemoSimulation(
+  err: unknown,
+  demoMode: boolean,
+): boolean {
+  if (demoMode !== true) return false;
+  if (
+    err instanceof ApiError &&
+    (err.status === 400 ||
+      err.status === 401 ||
+      err.status === 403 ||
+      err.status === 409 ||
+      err.status === 429)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Checks real-time availability of https://edugate.ptuk.edu.ps/student/onlineRegistration
+ */
+export async function checkPortalRegistrationStatus(
+  studentId: string,
+  password: string,
+): Promise<PortalStatusResult> {
+  const json = await apiClient.post<{
+    success?: boolean;
+    data: PortalStatusResult;
+  }>(
+    "/api/registration/portal-status",
+    { studentId, password },
+    { timeoutMs: 15000 },
+  );
+  return json.data;
+}
+
+/**
+ * Pre-warms session with university registration portal to ensure fast connection before 8:00 AM.
+ */
+export async function prewarmRegistration(
+  studentId: string,
+  password?: string,
+  demoMode = false,
+): Promise<PrewarmResult> {
+  const isExplicitDemo = demoMode === true;
+
+  try {
+    const effectiveId = studentId || (isExplicitDemo ? "demo-student" : "");
+    return await apiClient.post<PrewarmResult>(
+      "/api/registration/prewarm",
+      {
+        studentId: effectiveId,
+        password,
+        demoMode: isExplicitDemo,
+      },
+      { timeoutMs: 6000 },
+    );
+  } catch (err: unknown) {
+    if (!shouldFallbackToDemoSimulation(err, isExplicitDemo)) {
+      throw err instanceof Error
+        ? err
+        : new Error("فشل الاتصال المسبق ببوابة Edugate.");
+    }
+    return {
+      success: true,
+      sessionReady: true,
+      pingMs: 38,
+      serverStatus: "ready",
+      message: "جلسة التسجيل جاهزة ومجهزة مسبقاً (محاكاة داخلية).",
+    };
+  }
+}
+
+/**
+ * Executes multi-plan registration batch with cascading fallback (A -> B -> C).
+ */
+export async function executeRegistration(
+  studentId: string,
+  password: string | undefined,
+  plans: Record<PlanKey, RegistrationPlan>,
+  options: {
+    demoMode?: boolean;
+    targetPlan?: PlanKey;
+    autoFallbackOnFull?: boolean;
+    requireAllOrNothing?: boolean;
+    maxRetries?: number;
+    simulateFinancialIssue?: boolean;
+    semester?: string;
+    idempotencyKey?: string;
+  } = {},
+): Promise<RegistrationExecutionSummary> {
+  const isExplicitDemo = options.demoMode === true;
+
+  try {
+    const headers: Record<string, string> = {};
+    if (options.idempotencyKey) {
+      headers["x-idempotency-key"] = options.idempotencyKey;
+    }
+
+    const json = await apiClient.post<{
+      success?: boolean;
+      data?: RegistrationExecutionSummary;
+      error?: string;
+    }>(
+      "/api/registration/execute",
+      {
+        studentId,
+        password,
+        plans,
+        semester: options.semester,
+        options: {
+          ...options,
+          demoMode: isExplicitDemo,
+        },
+        idempotencyKey: options.idempotencyKey,
+      },
+      {
+        headers,
+        timeoutMs: 15000,
+      },
+    );
+
+    if (json.data) return json.data;
+    throw new Error(json.error || "فشل تنفيذ التسجيل");
+  } catch (err: unknown) {
+    if (!shouldFallbackToDemoSimulation(err, isExplicitDemo)) {
+      throw err instanceof Error
+        ? err
+        : new Error("فشل الاتصال المباشر ببوابة الجامعة Edugate.");
+    }
+
+    // Client-side fallback execution (strictly Demo mode only)
+    const targetPlan = options.targetPlan || "A";
+    const items = plans[targetPlan]?.items || [];
+    const results = items.map((item) => ({
+      courseId: item.courseId,
+      courseName: item.courseName,
+      section: item.section,
+      originalPlan: targetPlan,
+      effectivePlan: targetPlan,
+      effectiveSection: item.section,
+      status: "registered" as const,
+      message: `تم تثبيت تسجيل الشعبة (${item.section}) بنجاح (وضع المحاكاة).`,
+      retriesCount: 1,
+      timestamp: new Date().toISOString(),
+      fallbackUsed: false,
+    }));
+
+    return {
+      status: "completed",
+      activePlan: targetPlan,
+      startTime: Date.now(),
+      endTime: Date.now() + 650,
+      durationMs: 650,
+      totalItems: items.length,
+      registeredCount: items.length,
+      failedCount: 0,
+      items: results,
+      diagnostics: [],
+    };
+  }
+}
+
+/**
+ * Fetches real-time seat capacities for given course codes.
+ */
+export async function checkSeatsAvailability(
+  courseCodes: string[],
+): Promise<CheckSeatsResult[]> {
+  if (!Array.isArray(courseCodes) || courseCodes.length === 0) {
+    return [];
+  }
+
+  try {
+    const json = await apiClient.post<{
+      courses?: Array<{
+        code: string;
+        name: string;
+        sections: Array<{
+          sec: string;
+          capacity?: number | null;
+          registered?: number | null;
+          available?: number | null;
+          isFull: boolean;
+        }>;
+      }>;
+    }>(
+      "/api/registration/check-seats",
+      { courseCodes },
+      { timeoutMs: 8000, skipAuth: true },
+    );
+    if (!Array.isArray(json.courses)) return [];
+    return json.courses.map((course) => ({
+      code: course.code,
+      name: course.name,
+      sections: Array.isArray(course.sections)
+        ? course.sections.map((s) => ({
+            sec: s.sec,
+            capacity: typeof s.capacity === "number" ? s.capacity : undefined,
+            registered:
+              typeof s.registered === "number" ? s.registered : undefined,
+            available:
+              typeof s.available === "number" ? s.available : undefined,
+            isFull: Boolean(s.isFull),
+          }))
+        : [],
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Inspects target closed sections via Seat Sniper and optionally auto-registers on vacancy.
+ */
+export async function snipeCheck(
+  params: SnipeCheckRequest,
+): Promise<SnipeCheckResult> {
+  const isExplicitDemo = params.demoMode === true;
+  const json = await apiClient.post<{
+    success?: boolean;
+    data: SnipeCheckResult;
+    error?: string;
+  }>(
+    "/api/registration/snipe-check",
+    {
+      studentId: params.studentId,
+      password: params.password,
+      targetSeats: params.targetSeats,
+      autoExecute: Boolean(params.autoExecute),
+      plan: params.plan,
+      semester: params.semester || getDefaultSemesterCode(),
+      demoMode: isExplicitDemo,
+    },
+    { timeoutMs: 15000 },
+  );
+
+  if (!json.data) {
+    throw new Error(json.error || "فشل التحقق من توفر المقاعد للقناص.");
+  }
+  return json.data;
+}
+
 export function getDefaultSemesterCode(): string {
   const now = new Date();
   const calYear = now.getFullYear();
@@ -290,44 +365,35 @@ export async function testRegistrationRequest(
   semester = getDefaultSemesterCode(),
   demoMode = false,
 ): Promise<RegistrationTestResult> {
-  const url = `${getBaseApiUrl()}/api/registration/test-request`;
+  const isExplicitDemo = demoMode === true;
 
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
+    const json = await apiClient.post<{
+      success?: boolean;
+      data?: RegistrationTestResult;
+      error?: string;
+    }>(
+      "/api/registration/test-request",
+      {
         studentId,
         password,
         plan,
         semester,
-        demoMode,
-      }),
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
+        demoMode: isExplicitDemo,
+      },
+      { timeoutMs: 8000 },
+    );
 
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-
-    const json = await response.json();
     if (json.data) return json.data;
     throw new Error(json.error || "فشل الفحص التجريبي للطلب");
-  } catch (err: any) {
-    // In live mode with real credentials, never fabricate simulation 200 OK
-    if (demoMode === false && password) {
-      throw new Error(
-        err.message || "فشل الفحص المباشر للطلب مع بوابة Edugate.",
-      );
+  } catch (err: unknown) {
+    if (!shouldFallbackToDemoSimulation(err, isExplicitDemo)) {
+      throw err instanceof Error
+        ? err
+        : new Error("فشل الفحص المباشر للطلب مع بوابة Edugate.");
     }
-    // Client-side fallback dry-run inspection (Demo/offline mode only)
+
+    // Client-side fallback dry-run inspection (strictly Demo mode only)
     const items = plan.items || [];
     return {
       success: true,
@@ -336,21 +402,20 @@ export async function testRegistrationRequest(
       pingMs: 35,
       httpStatus: 200,
       statusCategory: "ready",
-      statusTitle: "الطلب سليم والاتصال بالبوابة جاهز",
+      statusTitle: "الطلب سليم والاتصال بالبوابة جاهز (محاكاة)",
       statusDescription:
-        "تم فحص تركيبة الطلب والتأكد من مطابقة أرقام المواد والشعب دون تنفيذ أي تسجيل فعلي.",
+        "تم فحص تركيبة الطلب والتأكد من مطابقة أرقام المواد والشعب محلياً في وضع المحاكاة دون أي اتصال أو تسجيل فعلي.",
       requestDetails: {
         endpoint: "https://edugate.ptuk.edu.ps/faces/ui/pages/stu/stdReg.xhtml",
         method: "POST",
         headers: {
           Host: "edugate.ptuk.edu.ps",
           "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-          Cookie: `JSESSIONID=ptuk_${studentId.slice(0, 8)}_active; Path=/faces`,
-          "User-Agent":
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122.0.0.0",
+          Cookie: "JSESSIONID=[DEMO_MODE_SIMULATION]",
+          "User-Agent": "PTUK-Planner-DryRun/1.0",
         },
         payloadData: {
-          "javax.faces.ViewState": "j_id1:j_id2:e1s1",
+          "javax.faces.ViewState": "[DEMO_VIEWSTATE]",
           studentNo: studentId,
           termNo: semester,
           coursesCount: items.length,
@@ -368,7 +433,7 @@ export async function testRegistrationRequest(
         section: i.section,
         credits: i.credits,
         isValid: true,
-        message: "الشعبة مدخلة بصيغة صحيحة وجاهزة للإرسال.",
+        message: "الشعبة مدخلة بصيغة صحيحة وجاهزة للإرسال (محاكاة).",
       })),
     };
   }

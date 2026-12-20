@@ -43,21 +43,24 @@ export function useVirtualizer({
   const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafRef = useRef<number | null>(null);
 
+  const safeCount = Math.max(0, count);
+
   // Compute cumulative offset positions and item sizes
   const { offsets, sizes, totalHeight } = useMemo(() => {
-    const offsets = new Array<number>(count);
-    const sizes = new Array<number>(count);
+    const offsets = new Array<number>(safeCount);
+    const sizes = new Array<number>(safeCount);
     let currentOffset = 0;
 
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < safeCount; i++) {
       offsets[i] = currentOffset;
-      const size = estimateSize(i);
+      const rawSize = estimateSize(i);
+      const size = Number.isFinite(rawSize) && rawSize > 0 ? rawSize : 0;
       sizes[i] = size;
       currentOffset += size;
     }
 
     return { offsets, sizes, totalHeight: currentOffset };
-  }, [count, estimateSize]);
+  }, [safeCount, estimateSize]);
 
   // Track container offset relative to page if using window scroll
   const getContainerOffsetTop = useCallback((): number => {
@@ -103,7 +106,6 @@ export function useVirtualizer({
     });
     window.addEventListener("resize", handleScroll, { passive: true });
 
-    // Initial measurement
     handleScroll();
 
     return () => {
@@ -116,14 +118,15 @@ export function useVirtualizer({
 
   // Binary search to find start index
   const startIndex = useMemo(() => {
-    if (count === 0) return 0;
+    if (safeCount === 0) return 0;
     let low = 0;
-    let high = count - 1;
+    let high = safeCount - 1;
 
     while (low <= high) {
       const mid = Math.floor((low + high) / 2);
-      const offset = offsets[mid];
-      const endOffset = offset + sizes[mid];
+      const offset = offsets[mid] ?? 0;
+      const size = sizes[mid] ?? 0;
+      const endOffset = offset + size;
 
       if (endOffset >= scrollTop) {
         high = mid - 1;
@@ -132,44 +135,44 @@ export function useVirtualizer({
       }
     }
 
-    return Math.max(0, Math.min(count - 1, low - overscan));
-  }, [count, offsets, sizes, scrollTop, overscan]);
+    return Math.max(0, Math.min(safeCount - 1, low - overscan));
+  }, [safeCount, offsets, sizes, scrollTop, overscan]);
 
   // Find end index
   const endIndex = useMemo(() => {
-    if (count === 0) return 0;
+    if (safeCount === 0) return 0;
     const bottomBound = scrollTop + viewportHeight;
     let idx = startIndex;
 
-    while (idx < count && offsets[idx] < bottomBound) {
+    while (idx < safeCount && (offsets[idx] ?? 0) < bottomBound) {
       idx++;
     }
 
-    return Math.min(count - 1, idx + overscan);
-  }, [count, offsets, scrollTop, viewportHeight, startIndex, overscan]);
+    return Math.min(safeCount - 1, idx + overscan);
+  }, [safeCount, offsets, scrollTop, viewportHeight, startIndex, overscan]);
 
   // Calculate virtual slice
   const virtualItems = useMemo(() => {
-    if (count === 0) return [];
+    if (safeCount === 0) return [];
     const items: VirtualItem[] = [];
     for (let i = startIndex; i <= endIndex; i++) {
       items.push({
         index: i,
-        offsetTop: offsets[i],
-        size: sizes[i],
+        offsetTop: offsets[i] ?? 0,
+        size: sizes[i] ?? 0,
       });
     }
     return items;
-  }, [startIndex, endIndex, offsets, sizes, count]);
+  }, [startIndex, endIndex, offsets, sizes, safeCount]);
 
-  const paddingTop =
-    virtualItems.length > 0 ? offsets[virtualItems[0].index] : 0;
-  const paddingBottom =
-    virtualItems.length > 0
-      ? totalHeight -
-        (offsets[virtualItems[virtualItems.length - 1].index] +
-          sizes[virtualItems[virtualItems.length - 1].index])
-      : 0;
+  const firstItem = virtualItems[0];
+  const lastItem = virtualItems[virtualItems.length - 1];
+
+  const paddingTop = firstItem ? (offsets[firstItem.index] ?? 0) : 0;
+  const paddingBottom = lastItem
+    ? totalHeight -
+      ((offsets[lastItem.index] ?? 0) + (sizes[lastItem.index] ?? 0))
+    : 0;
 
   return {
     virtualItems,

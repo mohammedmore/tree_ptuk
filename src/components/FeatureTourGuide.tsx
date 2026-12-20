@@ -135,7 +135,8 @@ function findNextStepIndex(
   completed: Set<string>,
 ): number {
   for (let index = startIndex; index < steps.length; index += 1) {
-    if (!completed.has(steps[index].id)) return index;
+    const step = steps[index];
+    if (step && !completed.has(step.id)) return index;
   }
   return -1;
 }
@@ -187,7 +188,8 @@ export default function FeatureTourGuide({
     setActiveIndex(index);
     setIsChecklistOpen(false);
     setIsOpen(steps.length > 0);
-    if (steps[index]) scrollToStep(steps[index]);
+    const step = steps[index];
+    if (step) scrollToStep(step);
   }, [steps]);
 
   useEffect(() => {
@@ -198,7 +200,10 @@ export default function FeatureTourGuide({
     setActiveIndex(nextIndex);
     setIsOpen(nextIndex !== -1);
     setIsChecklistOpen(false);
-    if (nextIndex !== -1) scrollToStep(steps[nextIndex]);
+    if (nextIndex !== -1) {
+      const step = steps[nextIndex];
+      if (step) scrollToStep(step);
+    }
   }, [page, steps]);
 
   useEffect(() => {
@@ -240,9 +245,10 @@ export default function FeatureTourGuide({
         return;
       }
 
+      const nextStep = steps[nextIndex];
+      if (!nextStep) return;
       setActiveIndex(nextIndex);
       setIsChecklistOpen(false);
-      const nextStep = steps[nextIndex];
       scrollToStep(nextStep);
     },
     [persistCompleted, steps],
@@ -310,8 +316,9 @@ export default function FeatureTourGuide({
       const completed = new Set(completedRef.current);
       completed.add(step.id);
       const nextIndex = findNextStepIndex(steps, activeIndex + 1, completed);
-      if (nextIndex !== -1 && !getVisibleTarget(steps[nextIndex].id)) {
-        return;
+      if (nextIndex !== -1) {
+        const nextStep = steps[nextIndex];
+        if (!nextStep || !getVisibleTarget(nextStep.id)) return;
       }
 
       persistCompleted(completed);

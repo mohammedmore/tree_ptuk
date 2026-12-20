@@ -53,19 +53,23 @@ export function buildCourseYearGroups(
   }));
   const remedialGroup = groups[groups.length - 2];
   const electivesGroup = groups[groups.length - 1];
+  if (!remedialGroup || !electivesGroup) {
+    throw new Error("Course year groups are missing requirement groups.");
+  }
 
   for (const course of filteredCourses) {
     const isElective = course.category.includes("اختياري");
     const isRemedial = course.category.includes("استدراكي");
     const semester = getRecommendedSemesterOfCourse(course);
-    const group =
-      groups[
-        isElective
-          ? groups.length - 1
-          : isRemedial
-            ? groups.length - 2
-            : getYearGroupIndex(semester)
-      ];
+    const groupIndex = isElective
+      ? groups.length - 1
+      : isRemedial
+        ? groups.length - 2
+        : getYearGroupIndex(semester);
+    const group = groups[groupIndex];
+    if (!group) {
+      throw new Error(`Course year group ${groupIndex} does not exist.`);
+    }
 
     group.courses.push(course);
     if (isElective || isRemedial) continue;
