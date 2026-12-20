@@ -246,8 +246,7 @@ export class ApiClient {
       }
 
       if (!response.ok) {
-        const message =
-          getApiErrorMessage(parsed) || `HTTP ${response.status}`;
+        const message = getApiErrorMessage(parsed) || `HTTP ${response.status}`;
         const code = getApiErrorCode(parsed) || `HTTP_${response.status}`;
         throw new ApiError({
           status: response.status,
