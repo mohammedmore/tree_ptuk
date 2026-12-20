@@ -78,7 +78,7 @@ export function useSeatWatcher({
         try {
           new Notification("جامعة فلسطين التقنية - خضوري", {
             body: `${msg} يمكنك التسجيل الآن.`,
-            icon: "/favicon.ico",
+            icon: "/favicon.svg",
           });
         } catch {
           // Ignore browser notification errors

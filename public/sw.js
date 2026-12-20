@@ -5,11 +5,11 @@
  * Never cache sensitive student records, registration credentials, or private transcripts.
  */
 
-const CACHE_VERSION = "ptuk-pwa-v4-neutral";
+const CACHE_VERSION = "ptuk-pwa-v5-api-assets";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 
-const CORE_ASSETS = ["/", "/index.html", "/manifest.json"];
+const CORE_ASSETS = ["/", "/index.html", "/manifest.json", "/favicon.svg"];
 
 const CACHEABLE_ORIGINS = [
   self.location.origin,

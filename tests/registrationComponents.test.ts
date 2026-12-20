@@ -547,7 +547,7 @@ test("SeatWatcherPanel, PlanItemsTable, and useSeatWatcher enforce snipeCheck, S
   );
   assert.ok(seatWatcherHookSrc.includes("snipeCheck"));
   assert.ok(seatWatcherHookSrc.includes("useRealtimeRegistrationStream"));
-  assert.ok(seatWatcherHookSrc.includes("/favicon.ico"));
+  assert.ok(seatWatcherHookSrc.includes("/favicon.svg"));
   assert.equal(seatWatcherHookSrc.includes("/vite.svg"), false);
 
   const seatWatcherPanelSrc = fs.readFileSync(

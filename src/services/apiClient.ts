@@ -98,6 +98,45 @@ export interface ApiClientConfig {
   tokenProvider?: () => string | null;
 }
 
+function getApiErrorMessage(payload: unknown): string | undefined {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return undefined;
+  }
+
+  const body = payload as Record<string, unknown>;
+  const nestedError =
+    body.error && typeof body.error === "object" && !Array.isArray(body.error)
+      ? (body.error as Record<string, unknown>)
+      : undefined;
+  const candidates = [
+    typeof body.error === "string" ? body.error : undefined,
+    nestedError?.message,
+    nestedError?.error,
+    nestedError?.detail,
+    body.message,
+    body.detail,
+  ];
+
+  return candidates.find(
+    (candidate): candidate is string =>
+      typeof candidate === "string" && candidate.trim().length > 0,
+  );
+}
+
+function getApiErrorCode(payload: unknown): string | undefined {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return undefined;
+  }
+
+  const body = payload as Record<string, unknown>;
+  const nestedError =
+    body.error && typeof body.error === "object" && !Array.isArray(body.error)
+      ? (body.error as Record<string, unknown>)
+      : undefined;
+  const code = body.code ?? nestedError?.code;
+  return typeof code === "string" ? code : undefined;
+}
+
 export class ApiClient {
   private readonly explicitBaseUrl?: string;
   private readonly defaultTimeoutMs: number;
@@ -208,20 +247,12 @@ export class ApiClient {
 
       if (!response.ok) {
         const message =
-          (parsed &&
-            typeof parsed === "object" &&
-            (parsed.error || parsed.message)) ||
-          `HTTP ${response.status}`;
-        const code =
-          parsed &&
-          typeof parsed === "object" &&
-          typeof parsed.code === "string"
-            ? parsed.code
-            : `HTTP_${response.status}`;
+          getApiErrorMessage(parsed) || `HTTP ${response.status}`;
+        const code = getApiErrorCode(parsed) || `HTTP_${response.status}`;
         throw new ApiError({
           status: response.status,
           code,
-          message: String(message),
+          message,
           details: parsed,
         });
       }
