@@ -23,7 +23,7 @@ import {
 } from "../src/services/registrationService";
 import { fetchSyncStatus } from "../src/services/syncService";
 import { FALLBACK_MAJORS } from "../src/services/majorService";
-import { ApiError } from "../src/services/apiClient";
+import { ApiClient, ApiError } from "../src/services/apiClient";
 import { SEMESTERS } from "../src/constants";
 import type { RegistrationPlan } from "../src/core/semesterRegistration";
 import { hasStudentAcademicWarning } from "../src/core/academicPolicy";
@@ -358,6 +358,35 @@ describe("M3.1 Transport, Auth Injection, Strict demoMode & Honest Offline Statu
     totalCredits: 3,
     estimatedTuition: 98,
   };
+
+  test("ApiClient extracts a message and code from a structured API error", async () => {
+    const env = setupMockBrowserEnv();
+    cleanupEnv = env.restore;
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          error: {
+            code: "BACKEND_OFFLINE",
+            message: "تعذر الاتصال بالخادم.",
+          },
+        }),
+        { status: 503 },
+      )) as typeof fetch;
+
+    const client = new ApiClient({
+      baseUrl: "https://api.example.test",
+      tokenProvider: () => null,
+    });
+
+    await assert.rejects(
+      client.get("/api/student/sync"),
+      (error: unknown) =>
+        error instanceof ApiError &&
+        error.status === 503 &&
+        error.code === "BACKEND_OFFLINE" &&
+        error.message === "تعذر الاتصال بالخادم.",
+    );
+  });
 
   test("registrationService injects Authorization: Bearer token and supports snipeCheck", async () => {
     const env = setupMockBrowserEnv();
