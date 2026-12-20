@@ -6,9 +6,7 @@ import {
   ChevronUp,
   Download,
   GraduationCap,
-  LayoutList,
   Lock,
-  Map as MapIcon,
   Plus,
   RefreshCw,
   Search,
@@ -128,34 +126,36 @@ export const PlanHeader: React.FC<PlanHeaderProps> = (props) => {
               {UI_COPY.planPageTitle}
             </h1>
 
-            <div className="hidden md:flex items-center border border-[var(--line-control)] rounded-[var(--r-control)] overflow-hidden bg-[var(--surface)]">
+            <div
+              role="group"
+              aria-label="طريقة العرض"
+              className="hidden md:grid grid-cols-2 gap-0.5 p-0.5 rounded-md bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
+            >
               <button
                 type="button"
                 aria-pressed={viewMode === "map"}
                 onClick={() => setViewMode("map")}
                 className={cn(
-                  "px-3 py-1 text-[13px] font-medium transition-colors cursor-pointer flex items-center gap-1",
+                  "h-7 px-3 rounded text-[12.5px] transition-colors cursor-pointer",
                   viewMode === "map"
-                    ? "bg-[var(--accent)] text-[var(--text-on-accent)]"
-                    : "text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)]",
+                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-card)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
                 )}
               >
-                <MapIcon size={14} />
-                <span>الخريطة</span>
+                خريطة
               </button>
               <button
                 type="button"
                 aria-pressed={viewMode === "list"}
                 onClick={() => setViewMode("list")}
                 className={cn(
-                  "px-3 py-1 text-[13px] font-medium transition-colors cursor-pointer flex items-center gap-1",
+                  "h-7 px-3 rounded text-[12.5px] transition-colors cursor-pointer",
                   viewMode === "list"
-                    ? "bg-[var(--accent)] text-[var(--text-on-accent)]"
-                    : "text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)]",
+                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-card)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
                 )}
               >
-                <LayoutList size={14} />
-                <span>القوائم</span>
+                قائمة
               </button>
             </div>
           </div>
@@ -214,7 +214,7 @@ export const PlanHeader: React.FC<PlanHeaderProps> = (props) => {
               {activeMajorName ||
                 (isCseMajor(activeMajorId)
                   ? "هندسة أنظمة الحاسوب"
-                  : "تخصص الطالب")}
+                  : "اختر التخصص")}
             </span>
             <ChevronDown size={13} className="text-[var(--text-2)] shrink-0" />
           </button>

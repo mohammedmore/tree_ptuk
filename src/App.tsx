@@ -83,7 +83,7 @@ export function App() {
       dir={shell.language === "ar" ? "rtl" : "ltr"}
       data-privacy-mask={shell.isPrivacyMasked ? "true" : undefined}
       className={cn(
-        "min-h-screen bg-[var(--bg)] text-[var(--text)] flex flex-row font-['IBM_Plex_Sans_Arabic',system-ui,sans-serif]",
+        "min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-row font-['IBM_Plex_Sans_Arabic',sans-serif]",
         shell.isPrivacyMasked && "privacy-mask-active",
       )}
     >
@@ -341,7 +341,7 @@ export function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-[var(--surface)] text-[var(--text)] border border-[var(--accent)] px-4 py-2.5 rounded-[var(--r-surface)] shadow-[var(--shadow-pop)] flex items-center gap-2 text-sm font-semibold"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-strong)] px-3.5 py-2 rounded-lg shadow-[var(--shadow-pop)] flex items-center gap-2 text-[13px] font-medium"
         >
           <CheckCircle2 size={16} className="text-[var(--accent)] shrink-0" />
           <span>{ui.toastMessage}</span>

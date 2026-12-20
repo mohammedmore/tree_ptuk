@@ -264,7 +264,7 @@ function PlanFlowContent(props: PlanPageProps) {
             activeMajorId ||
             (activeMajorName?.includes("أنظمة") ? "cse-2023" : "general")
           }
-          currentMajorName={activeMajorName || "تخصص الطالب"}
+          currentMajorName={activeMajorName || "اختر التخصص"}
           completedCourses={completedCourses}
           courseGrades={courseGrades}
           allCourses={courses}
@@ -304,7 +304,7 @@ function PlanFlowContent(props: PlanPageProps) {
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[var(--surface)] text-[var(--text)] border border-[var(--accent)] px-4 py-2.5 rounded-[var(--r-surface)] shadow-[var(--shadow-pop)] flex items-center gap-2 text-sm font-semibold"
+            className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-strong)] px-3.5 py-2 rounded-lg shadow-[var(--shadow-pop)] flex items-center gap-2 text-[13px] font-medium"
           >
             <CheckCircle2 size={16} className="text-[var(--accent)] shrink-0" />
             <span>{vm.toastMessage}</span>

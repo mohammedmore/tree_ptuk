@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
-import { X, Pin, Check, Flame, Share2 } from "lucide-react";
+import { X, Pin, Check, Share2 } from "lucide-react";
 import type { Course } from "../../data";
 import { UI_COPY } from "../../constants/uiCopy";
 import { getCourseDetails } from "../../core/courseExplanations";
@@ -155,15 +155,15 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
         aria-label={`تفاصيل مادة ${course.name}`}
         tabIndex={-1}
         className={cn(
-          "bg-[var(--surface)] border-r border-[var(--line)] flex flex-col z-50 transition-all duration-[var(--dur-2)]",
+          "bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] flex flex-col z-50 transition-all duration-[var(--dur-2)]",
           "md:w-[360px] md:h-full md:overflow-y-auto md:static",
-          "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[85vh] max-md:rounded-t-3xl max-md:border-t max-md:border-r-0 max-md:overflow-hidden",
+          "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[85vh] max-md:rounded-t-lg max-md:border-t max-md:border-r-0 max-md:shadow-[var(--shadow-pop)] max-md:overflow-hidden",
         )}
       >
-        <div className="w-10 h-1 bg-[var(--line-control)] rounded-full mx-auto mt-2.5 mb-0.5 md:hidden" />
+        <div className="w-10 h-1 bg-[var(--border-strong)] rounded-full mx-auto mt-2.5 mb-0.5 md:hidden" />
 
-        <div className="p-4 border-b border-[var(--line)] flex items-start justify-between gap-3">
-          <h2 className="text-[20px] font-semibold text-[var(--text)] leading-snug m-0">
+        <div className="p-4 border-b border-[var(--border-subtle)] flex items-start justify-between gap-3">
+          <h2 className="text-[17px] font-semibold text-[var(--text-primary)] leading-snug m-0">
             {course.name}
           </h2>
           <div className="flex items-center gap-1 shrink-0">
@@ -275,28 +275,20 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
           </div>
 
           {matchingCriticalPaths.length > 0 && (
-            <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-[var(--r-control)] space-y-1.5 text-[12px]">
-              <div className="flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300">
-                <Flame
-                  size={15}
-                  className="fill-current text-amber-700 dark:text-amber-300 shrink-0"
-                />
-                <span>مساق يقع في المسار الحرج للتخرج</span>
+            <div className="p-3 bg-[var(--warn-soft)] border border-[var(--warn)]/30 rounded-md space-y-1.5 text-[12px]">
+              <div className="font-semibold text-[var(--warn)]">
+                مساق يقع في المسار الحرج للتخرج ({matchingCriticalPaths.length})
               </div>
-              <p className="text-[11.5px] text-amber-900 dark:text-amber-200 leading-relaxed m-0">
-                يقع هذا المساق ضمن {matchingCriticalPaths.length} مسار(ات) تخرج
-                رئيسية:
-              </p>
-              <ul className="list-disc list-inside space-y-0.5 text-[11px] text-amber-950 dark:text-amber-100">
+              <ul className="list-disc list-inside space-y-0.5 text-[11.5px] text-[var(--text-primary)]">
                 {matchingCriticalPaths.map((p) => (
                   <li key={p.id}>
-                    <strong>{p.name}</strong> (سلسلة من {p.length} فصول متتالية)
+                    <strong>{p.name}</strong> ({p.length} فصول متتالية)
                   </li>
                 ))}
               </ul>
-              <p className="text-[11px] text-amber-800 dark:text-amber-300 font-semibold m-0 pt-0.5">
-                تنبيه: الرسوب أو التأخر في تسجيل هذا المساق يؤخر موعد التخرج
-                بمقدار فصل دراسي كامل على الأقل.
+              <p className="text-[11px] text-[var(--text-secondary)] m-0 pt-0.5">
+                تنبيه: التأخر في تسجيل هذا المساق يؤخر موعد التخرج فصلاً دراسياً
+                على الأقل.
               </p>
             </div>
           )}
@@ -370,46 +362,51 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
           />
         </div>
 
-        <div className="p-4 max-md:pb-12 border-t border-[var(--line)] space-y-2 shrink-0 bg-[var(--surface)]">
+        <div className="p-3.5 max-md:pb-10 border-t border-[var(--border-subtle)] space-y-2 shrink-0 bg-[var(--bg-surface)]">
           <button
             type="button"
             onClick={() => onToggleComplete(course.id)}
-            className="w-full min-h-[var(--control-h)] px-4 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] font-medium text-[15px] rounded-[var(--r-control)] transition-colors cursor-pointer flex items-center justify-center"
+            className="w-full h-9 px-4 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-contrast)] font-medium text-[13.5px] rounded-md transition-colors cursor-pointer flex items-center justify-center"
           >
-            {isCompleted ? "إلغاء الإنجاز" : "تمت دراستها"}
+            {isCompleted ? "إلغاء الإنجاز" : "تحديد كمنجزة"}
           </button>
 
-          {!isCompleted && (
-            <button
-              type="button"
-              onClick={() => onPlanCourse(course.id)}
-              className="w-full min-h-[var(--control-h)] px-4 text-[var(--text-2)] hover:text-[var(--text)] hover:underline text-[15px] transition-colors cursor-pointer flex items-center justify-center"
-            >
-              {isPlanned ? "إزالة من مواد الفصل" : "إضافة للفصل"}
-            </button>
-          )}
+          <div className="grid grid-cols-2 gap-2">
+            {!isCompleted && (
+              <button
+                type="button"
+                onClick={() => onPlanCourse(course.id)}
+                className="h-8 px-3 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-[12.5px] font-medium transition-colors cursor-pointer flex items-center justify-center"
+              >
+                {isPlanned ? "إزالة من الفصل" : "إضافة للفصل"}
+              </button>
+            )}
 
-          {onTogglePin && (
-            <button
-              type="button"
-              onClick={() => onTogglePin(course.id)}
-              className="w-full min-h-[var(--control-h)] px-4 text-[var(--text-2)] hover:text-[var(--text)] text-[14px] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              <Pin
-                size={15}
-                className={isPinned ? "text-[var(--accent)] fill-current" : ""}
-              />
-              <span>
-                {isPinned ? "إلغاء تثبيت المسار" : "تثبيت كامل المسار"}
-              </span>
-            </button>
-          )}
+            {onTogglePin && (
+              <button
+                type="button"
+                onClick={() => onTogglePin(course.id)}
+                className={cn(
+                  "h-8 px-3 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-[12.5px] transition-colors cursor-pointer flex items-center justify-center gap-1.5",
+                  isCompleted && "col-span-2",
+                )}
+              >
+                <Pin
+                  size={13}
+                  className={
+                    isPinned ? "text-[var(--accent-primary)] fill-current" : ""
+                  }
+                />
+                <span>{isPinned ? "إلغاء التثبيت" : "تثبيت المسار"}</span>
+              </button>
+            )}
+          </div>
 
           {onViewSections && (
             <button
               type="button"
               onClick={() => onViewSections(course.id)}
-              className="w-full min-h-[var(--control-h)] px-4 text-[var(--text-2)] hover:text-[var(--text)] text-[13px] transition-colors cursor-pointer flex items-center justify-center"
+              className="w-full h-8 px-3 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] text-[12.5px] transition-colors cursor-pointer flex items-center justify-center"
             >
               عرض الشعب والمواعيد
             </button>
