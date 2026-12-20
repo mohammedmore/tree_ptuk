@@ -46,32 +46,31 @@ function normalizeImportedItems(value: unknown): RegistrationSectionItem[] {
     if (!courseId) return [];
     const credits = Number(raw.credits);
     const priority = Number(raw.priority);
-    return [{
-      courseId,
-      courseName: String(raw.courseName ?? courseId).trim() || courseId,
-      section: String(raw.section ?? "1").trim() || "1",
-      reserveSection:
-        typeof raw.reserveSection === "string" && raw.reserveSection.trim()
-          ? raw.reserveSection.trim()
+    return [
+      {
+        courseId,
+        courseName: String(raw.courseName ?? courseId).trim() || courseId,
+        section: String(raw.section ?? "1").trim() || "1",
+        reserveSection:
+          typeof raw.reserveSection === "string" && raw.reserveSection.trim()
+            ? raw.reserveSection.trim()
+            : undefined,
+        credits: Number.isFinite(credits) && credits >= 0 ? credits : 3,
+        priority:
+          Number.isFinite(priority) && priority >= 1 && priority <= 3
+            ? priority
+            : 1,
+        category: typeof raw.category === "string" ? raw.category : undefined,
+        instructor:
+          typeof raw.instructor === "string" ? raw.instructor : undefined,
+        room: typeof raw.room === "string" ? raw.room : undefined,
+        timeText: typeof raw.timeText === "string" ? raw.timeText : undefined,
+        isOnline: typeof raw.isOnline === "boolean" ? raw.isOnline : undefined,
+        blocks: Array.isArray(raw.blocks)
+          ? (raw.blocks as RegistrationSectionItem["blocks"])
           : undefined,
-      credits: Number.isFinite(credits) && credits >= 0 ? credits : 3,
-      priority:
-        Number.isFinite(priority) && priority >= 1 && priority <= 3
-          ? priority
-          : 1,
-      category:
-        typeof raw.category === "string" ? raw.category : undefined,
-      instructor:
-        typeof raw.instructor === "string" ? raw.instructor : undefined,
-      room: typeof raw.room === "string" ? raw.room : undefined,
-      timeText:
-        typeof raw.timeText === "string" ? raw.timeText : undefined,
-      isOnline:
-        typeof raw.isOnline === "boolean" ? raw.isOnline : undefined,
-      blocks: Array.isArray(raw.blocks)
-        ? raw.blocks as RegistrationSectionItem["blocks"]
-        : undefined,
-    }];
+      },
+    ];
   });
 }
 

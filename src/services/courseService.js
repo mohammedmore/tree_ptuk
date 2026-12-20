@@ -127,8 +127,7 @@ function parseSection(section) {
       typeof section.available === "number" ? section.available : undefined,
     isOnline:
       typeof section.isOnline === "boolean" ? section.isOnline : undefined,
-    rawTime:
-      typeof section.rawTime === "string" ? section.rawTime : undefined,
+    rawTime: typeof section.rawTime === "string" ? section.rawTime : undefined,
     blocks: Array.isArray(rawBlocks) ? rawBlocks.map(parseBlock) : [],
   };
 }
@@ -159,8 +158,7 @@ function parseCourse(course) {
         : undefined,
     prerequisites: Array.isArray(prerequisites) ? prerequisites : [],
     coPrerequisites: Array.isArray(coPrerequisites) ? coPrerequisites : [],
-    seasonal:
-      typeof course.seasonal === "string" ? course.seasonal : undefined,
+    seasonal: typeof course.seasonal === "string" ? course.seasonal : undefined,
     availableSemesters: Array.isArray(course.availableSemesters)
       ? course.availableSemesters
       : undefined,
