@@ -15,7 +15,7 @@
       name="description"
       content="المنصة الأكاديمية الذكية الشاملة لطلبة جامعة فلسطين التقنية - خضوري: تخطيط الفصول، تدقيق التخرج، حساب المعدل، وجدولة التسجيل الفصلي."
     />
-    <meta name="theme-color" content="#F1F2ED" />
+    <meta name="theme-color" content="#F7F8FA" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Naskh+Arabic:wght@600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@600&display=swap"
     />
     <script>
       (function () {
@@ -31,14 +31,10 @@
         try {
           t = localStorage.getItem("theme");
         } catch (e) {}
-        if (t !== "light" && t !== "dark") {
-          t = matchMedia("(prefers-color-scheme: dark)").matches
-            ? "dark"
-            : "light";
-        }
+        if (!t) t = "light";
         document.documentElement.dataset.theme = t;
         document.documentElement.classList.toggle("dark", t === "dark");
-        var bg = t === "dark" ? "#212724" : "#F1F2ED";
+        var bg = t === "dark" ? "#09090B" : "#F7F8FA";
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute("content", bg);
       })();

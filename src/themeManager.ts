@@ -312,7 +312,7 @@ export class ThemeManager {
   }
 
   public get currentTheme(): ThemeMode {
-    if (typeof window === "undefined") return "ptuk-editorial";
+    if (typeof window === "undefined") return "light";
     try {
       const stored = localStorage.getItem(THEME_STORAGE_KEY);
       if (stored && ALL_THEME_MODES.includes(stored as ThemeMode)) {
@@ -322,10 +322,7 @@ export class ThemeManager {
       // Fallback on storage errors
     }
 
-    const prefersDark =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-color-scheme: dark)")?.matches;
-    return prefersDark ? "dark" : "light";
+    return "light";
   }
 
   public getTheme(): ThemeMode {
@@ -629,6 +626,8 @@ export class ThemeManager {
         color = "#0047AB";
         break;
       case "dark":
+        color = "#09090B";
+        break;
       case "warm-espresso":
         color = "#161816";
         break;
@@ -646,10 +645,12 @@ export class ThemeManager {
         color = tokens.bg || tokens["--bg"] || "#F8F7F3";
         break;
       }
-      case "light":
       case "ptuk-editorial":
-      default:
         color = "#F8F7F3";
+        break;
+      case "light":
+      default:
+        color = "#F7F8FA";
         break;
     }
     metaTheme.setAttribute("content", color);

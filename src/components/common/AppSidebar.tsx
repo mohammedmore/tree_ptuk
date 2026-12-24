@@ -324,7 +324,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
          ========================================================================= */}
       <aside
         className={cn(
-          "hidden md:flex flex-col fixed top-0 bottom-0 start-0 z-[var(--z-sidebar)] bg-[var(--surface)] border-inline-end border-[var(--line)] overflow-hidden transition-[width] duration-200 ease select-none",
+          "hidden flex-col fixed top-0 bottom-0 start-0 z-[var(--z-sidebar)] bg-[var(--surface)] border-inline-end border-[var(--line)] overflow-hidden transition-[width] duration-200 ease select-none",
           collapsed ? "w-[68px]" : "w-[260px]",
         )}
         aria-label={isAr ? "القائمة الجانبية للتنقل" : "Sidebar Navigation"}

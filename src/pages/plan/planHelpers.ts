@@ -361,8 +361,8 @@ export function buildCanvasEdges(params: {
       return {
         ...baseEdge,
         style: {
-          stroke: "var(--line-control)",
-          strokeWidth: 1.5,
+          stroke: "var(--border-strong)",
+          strokeWidth: 1.25,
           strokeDasharray: "4 4",
           opacity: activePathDetails || activeCriticalCourses ? 0.2 : 0.8,
         },
@@ -374,13 +374,13 @@ export function buildCanvasEdges(params: {
     return {
       ...baseEdge,
       style: {
-        stroke: "var(--line)",
-        strokeWidth: 1,
+        stroke: "var(--edge-default)",
+        strokeWidth: 1.25,
         opacity: activePathDetails || activeCriticalCourses ? 0.15 : 1,
       },
       markerEnd: {
         type: MarkerType.ArrowClosed,
-        color: "var(--line)",
+        color: "var(--edge-default)",
         width: 10,
         height: 10,
       },
