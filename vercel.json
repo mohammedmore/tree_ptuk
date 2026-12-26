@@ -1,4 +1,4 @@
-﻿{
+{
   "redirects": [
     { "source": "/(.*)", "destination": "https://tree-ptuk.onrender.com/$1", "permanent": false }
   ]
