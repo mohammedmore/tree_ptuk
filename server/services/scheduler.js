@@ -10,12 +10,16 @@ import {
 } from "../db.js";
 import {
   optimizeSqliteDb,
+  backupSqliteDb,
   sqlitePruneExpiredSecurityState,
 } from "../sqliteDb.js";
 import { edugateCircuitBreaker } from "../utils/circuitBreaker.js";
 
 const DEFAULT_SCHEDULE = process.env.SYNC_CRON_SCHEDULE || "*/30 * * * *";
+const DEFAULT_BACKUP_SCHEDULE =
+  process.env.BACKUP_CRON_SCHEDULE || "0 3 * * *";
 let cronJob = null;
+let backupCronJob = null;
 
 /**
  * Execute a complete PTUK schedule sync cycle.
@@ -143,7 +147,26 @@ export async function runDatabaseMaintenance() {
 }
 
 /**
- * Initializes and starts the background sync scheduler.
+ * Runs a daily online SQLite backup (keeps last 7 backups by default) alongside maintenance.
+ */
+export async function runDatabaseBackup(options = {}) {
+  try {
+    optimizeSqliteDb();
+    sqlitePruneExpiredSecurityState();
+    const result = await backupSqliteDb(options);
+    console.log(
+      `💾 تم إنشاء نسخة احتياطية لقاعدة SQLite بنجاح: ${result.backupPath} (المحتفظ بها: ${result.totalBackups}، المحذوفة: ${result.prunedCount})`,
+    );
+    return result;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`❌ فشل النسخ الاحتياطي لقاعدة SQLite: ${message}`);
+    return { success: false, error: message };
+  }
+}
+
+/**
+ * Initializes and starts the background sync and daily backup schedulers.
  */
 export function startScheduler() {
   if (cronJob) {
@@ -163,6 +186,16 @@ export function startScheduler() {
     },
   );
 
+  backupCronJob = cron.schedule(
+    DEFAULT_BACKUP_SCHEDULE,
+    () => {
+      void runDatabaseBackup();
+    },
+    {
+      name: "ptuk-daily-sqlite-backup",
+    },
+  );
+
   // Calculate approximate next sync time
   const nextRun = new Date(Date.now() + 30 * 60 * 1000).toISOString();
   updateSyncStatus({
@@ -172,12 +205,16 @@ export function startScheduler() {
 }
 
 /**
- * Stop background scheduler.
+ * Stop background schedulers.
  */
 export function stopScheduler() {
   if (cronJob) {
     cronJob.stop();
     cronJob = null;
     console.log("🛑 تم إيقاف مجدول المزامنة التلقائي.");
+  }
+  if (backupCronJob) {
+    backupCronJob.stop();
+    backupCronJob = null;
   }
 }

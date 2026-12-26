@@ -140,6 +140,7 @@ router.get("/", async (req, res) => {
     }
 
     const enriched = enrichCalendarWithActiveMilestones(calendarData);
+    res.set("Cache-Control", "public, max-age=3600, stale-while-revalidate=300");
     return res.json({
       success: true,
       ...enriched,
@@ -211,6 +212,10 @@ router.get(
         customExchangeRate: exchangeRate ?? null,
       });
 
+      res.set(
+        "Cache-Control",
+        "public, max-age=3600, stale-while-revalidate=300",
+      );
       return res.json({
         success: true,
         officialFixedFees: OFFICIAL_FIXED_FEES,

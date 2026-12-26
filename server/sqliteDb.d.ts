@@ -1,5 +1,14 @@
 export function getSqliteDb(): any;
 export function optimizeSqliteDb(): boolean;
+export function backupSqliteDb(options?: {
+  backupDir?: string;
+  maxBackups?: number;
+}): Promise<{
+  success: boolean;
+  backupPath: string;
+  prunedCount: number;
+  totalBackups: number;
+}>;
 export function getSqliteMetrics(): any;
 export function sqliteGetStudent(studentId: string): any;
 export function sqliteSaveStudent(

@@ -74,6 +74,7 @@ router.get("/", validateQuery(coursesQuerySchema), async (req, res) => {
 
     res.set("X-Last-Sync-Time", syncStatus.lastSyncTime || "");
     res.set("X-Total-Courses", String(data.length));
+    res.set("Cache-Control", "public, max-age=300, stale-while-revalidate=60");
 
     return res.json(data);
   } catch (err) {
@@ -97,6 +98,7 @@ router.get(
       if (!course) {
         return res.status(404).json({ error: "المساق غير موجود." });
       }
+      res.set("Cache-Control", "public, max-age=300, stale-while-revalidate=60");
       return res.json(course);
     } catch (err) {
       console.error("Course by code error:", err);

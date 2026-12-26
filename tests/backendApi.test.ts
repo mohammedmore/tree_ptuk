@@ -450,8 +450,65 @@ test("GET /metrics requires admin auth and GET /api/health/ready stays 200 even 
     // Deleted /api/registration routes must return 404
     const regRes = await fetch(`${baseUrl}/api/registration/stream`);
     assert.equal(regRes.status, 404);
+
+    // Public read-only endpoints emit appropriate Cache-Control headers
+    const coursesRes = await fetch(`${baseUrl}/api/courses?limit=5`);
+    assert.equal(coursesRes.status, 200);
+    assert.ok(
+      (coursesRes.headers.get("cache-control") || "").includes("max-age=300"),
+      "GET /api/courses should emit 5-minute public Cache-Control",
+    );
+
+    const majorsRes = await fetch(`${baseUrl}/api/majors`);
+    assert.equal(majorsRes.status, 200);
+    assert.ok(
+      (majorsRes.headers.get("cache-control") || "").includes("max-age=3600"),
+      "GET /api/majors should emit 1-hour public Cache-Control",
+    );
+
+    const tuitionRes = await fetch(
+      `${baseUrl}/api/calendar/tuition-fees?credits=12`,
+    );
+    assert.equal(tuitionRes.status, 200);
+    assert.ok(
+      (tuitionRes.headers.get("cache-control") || "").includes("max-age=3600"),
+      "GET /api/calendar/tuition-fees should emit 1-hour public Cache-Control",
+    );
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test("backupSqliteDb creates online SQLite backups and enforces rolling retention", async () => {
+  const { existsSync, mkdtempSync, readdirSync, rmSync } = await import(
+    "node:fs"
+  );
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { backupSqliteDb } = await import("../server/sqliteDb.js");
+
+  const tmpBackupDir = mkdtempSync(path.join(os.tmpdir(), "ptuk-backup-test-"));
+  try {
+    const r1 = await backupSqliteDb({ backupDir: tmpBackupDir, maxBackups: 2 });
+    assert.equal(r1.success, true);
+    assert.ok(existsSync(r1.backupPath));
+
+    await new Promise((r) => setTimeout(r, 15));
+    const r2 = await backupSqliteDb({ backupDir: tmpBackupDir, maxBackups: 2 });
+    assert.equal(r2.success, true);
+
+    await new Promise((r) => setTimeout(r, 15));
+    const r3 = await backupSqliteDb({ backupDir: tmpBackupDir, maxBackups: 2 });
+    assert.equal(r3.success, true);
+    assert.equal(r3.prunedCount, 1);
+    assert.equal(r3.totalBackups, 2);
+
+    const remaining = readdirSync(tmpBackupDir).filter((f) =>
+      f.endsWith(".sqlite"),
+    );
+    assert.equal(remaining.length, 2);
+  } finally {
+    rmSync(tmpBackupDir, { recursive: true, force: true });
   }
 });
 

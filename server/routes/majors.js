@@ -20,6 +20,7 @@ const router = express.Router();
 router.get("/", (req, res) => {
   try {
     const majors = getMajors();
+    res.set("Cache-Control", "public, max-age=3600, stale-while-revalidate=300");
     return res.json(majors);
   } catch (err) {
     console.error("Majors list error:", err.message || err);
@@ -40,6 +41,7 @@ router.get("/:majorId", validateParams(majorParamSchema), (req, res) => {
       return res.status(404).json({ error: `التخصص (${majorId}) غير موجود.` });
     }
 
+    res.set("Cache-Control", "public, max-age=3600, stale-while-revalidate=300");
     return res.json(major);
   } catch (err) {
     console.error("Major by id error:", err.message || err);

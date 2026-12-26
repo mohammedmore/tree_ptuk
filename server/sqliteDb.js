@@ -1,5 +1,11 @@
 import Database from "better-sqlite3";
-import { existsSync, mkdirSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  statSync,
+  unlinkSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -1128,3 +1134,52 @@ export function sqliteRemoveTrackedSeat(studentId, courseCode, secNumber) {
   `,
   ).run(studentId, String(courseCode).trim(), String(secNumber).trim());
 }
+
+/**
+ * Creates a consistent online backup of the active SQLite database using
+ * better-sqlite3's `.backup()` API and prunes old snapshots beyond `maxBackups`.
+ * Safe to run while WAL mode is actively serving requests.
+ */
+export async function backupSqliteDb({
+  backupDir,
+  maxBackups = 7,
+} = {}) {
+  const db = getSqliteDb();
+  const targetDir = backupDir || join(configuredDataDir, "backups");
+  if (!existsSync(targetDir)) {
+    mkdirSync(targetDir, { recursive: true });
+  }
+
+  const stamp = new Date()
+    .toISOString()
+    .replace(/[:.]/g, "-")
+    .replace("T", "_")
+    .replace("Z", "");
+  const backupPath = join(targetDir, `planner-${stamp}.sqlite`);
+
+  await db.backup(backupPath);
+
+  const keep = Math.max(1, Math.floor(Number(maxBackups) || 7));
+  const backups = readdirSync(targetDir)
+    .filter((f) => /^planner-.*\.sqlite$/.test(f))
+    .sort()
+    .reverse();
+
+  let prunedCount = 0;
+  for (const oldFile of backups.slice(keep)) {
+    try {
+      unlinkSync(join(targetDir, oldFile));
+      prunedCount += 1;
+    } catch {
+      // Non-fatal cleanup failure
+    }
+  }
+
+  return {
+    success: true,
+    backupPath,
+    prunedCount,
+    totalBackups: Math.min(backups.length, keep),
+  };
+}
+
