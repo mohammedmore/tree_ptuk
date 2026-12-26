@@ -56,7 +56,7 @@ function PlanFlowContent(props: PlanPageProps) {
     <PlannerNodeActionsContext.Provider value={vm.plannerActions}>
       <div
         dir="rtl"
-        className="w-full flex-1 min-h-0 md:h-[calc(100dvh-var(--topbar-h))] flex flex-col bg-[var(--bg)] overflow-hidden"
+        className="w-full flex-1 min-h-0 md:h-[calc(100dvh-var(--topbar-h))] flex flex-col bg-[var(--bg-canvas)] overflow-hidden"
       >
         <div data-feature-tour="plan-overview plan-major-search plan-view-options plan-filters plan-sync">
           <PlanHeader

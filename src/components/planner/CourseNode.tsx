@@ -121,9 +121,9 @@ const CourseNodeComponent = ({
     : isCompleted
       ? "bg-[var(--status-completed)]"
       : isPrerequisite
-        ? "bg-blue-500"
+        ? "bg-[var(--status-available)]"
         : isDependent
-          ? "bg-emerald-500"
+          ? "bg-[var(--status-completed)]"
           : isLocked
             ? "bg-[var(--status-locked)]"
             : "bg-[var(--status-available)]";
@@ -132,9 +132,9 @@ const CourseNodeComponent = ({
     isInActiveCriticalPath && !isCompleted
       ? "border-[var(--status-critical)] ring-2 ring-[var(--status-critical)]/60"
       : isPrerequisite
-        ? "border-blue-500 ring-1 ring-blue-500/45"
+        ? "border-[var(--status-available)] ring-1 ring-[var(--status-available)]/45"
         : isDependent
-          ? "border-emerald-500 ring-1 ring-emerald-500/45"
+          ? "border-[var(--status-completed)] ring-1 ring-[var(--status-completed)]/45"
           : "border-[var(--border-subtle)] hover:border-[var(--border-strong)]";
 
   const isHighlighted = isFocused || isPinned || isSelected;
@@ -190,7 +190,7 @@ const CourseNodeComponent = ({
       onClick={handleDetails}
       className={cn(
         "group relative flex flex-col justify-between gap-1 overflow-hidden select-none cursor-pointer box-border",
-        "w-[220px] h-[76px] min-h-[68px] pt-[10px] pr-[14px] pb-[9px] pl-[10px]",
+        "w-[220px] h-[76px] min-h-[68px] pt-[10px] pr-[14px] pb-[10px] pl-[12px]",
         "rounded-lg border bg-[var(--bg-surface)] shadow-[var(--shadow-card)]",
         "transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]",
         "hover:bg-[var(--bg-subtle)]",
@@ -201,7 +201,7 @@ const CourseNodeComponent = ({
           !isDimmed &&
           !isPrerequisite &&
           !isDependent &&
-          "opacity-[0.75]",
+          "opacity-[0.72]",
         isDimmed && "opacity-30 grayscale-[35%]",
       )}
     >
@@ -219,7 +219,7 @@ const CourseNodeComponent = ({
 
       <span
         className={cn(
-          "block text-[13px] font-semibold leading-snug line-clamp-2 text-right",
+          "block text-[13.5px] font-semibold leading-snug line-clamp-2 text-right",
           isLocked
             ? "text-[var(--text-secondary)]"
             : "text-[var(--text-primary)]",
@@ -230,12 +230,12 @@ const CourseNodeComponent = ({
 
       <div className="flex items-center justify-between gap-1.5 min-h-[20px]">
         <div className="flex items-center gap-1.5 min-w-0 tabular-nums">
-          <bdi className="truncate text-[11px] text-[var(--text-subtle)] tabular-nums">
+          <bdi className="truncate text-[11px] text-[var(--text-muted)] tabular-nums">
             {id}
           </bdi>
           <span
             aria-hidden="true"
-            className="text-[11px] text-[var(--text-subtle)]"
+            className="text-[11px] text-[var(--text-muted)]"
           >
             ·
           </span>
@@ -256,7 +256,7 @@ const CourseNodeComponent = ({
                 "px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] border text-[10px] font-semibold tabular-nums leading-none privacy-sensitive",
                 grade >= 60 || grade === -1
                   ? "text-[var(--text-secondary)] border-[var(--border-subtle)]"
-                  : "text-[var(--danger)] bg-[var(--danger-soft)] border-[var(--danger)]/40",
+                  : "text-[var(--status-danger)] bg-[var(--danger-soft)] border-[var(--status-danger)]/40",
               )}
               title={
                 grade === -1 ? "معفى / معادلة" : `العلامة المكتسبة: ${grade}`
@@ -278,7 +278,7 @@ const CourseNodeComponent = ({
               "w-5 h-5 rounded flex items-center justify-center transition-colors cursor-pointer",
               isPinned
                 ? "text-[var(--accent-primary)] bg-[var(--accent-soft)]"
-                : "text-[var(--text-subtle)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]",
+                : "text-[var(--text-muted)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]",
             )}
           >
             <Pin size={11} className={cn(isPinned && "fill-current")} />

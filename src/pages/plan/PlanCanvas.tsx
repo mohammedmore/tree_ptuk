@@ -1,5 +1,12 @@
-import React from "react";
-import { ReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ControlButton,
+  Controls,
+  ReactFlow,
+  type Edge,
+  type Node,
+  type NodeProps,
+} from "@xyflow/react";
 import { Maximize2, PinOff } from "lucide-react";
 import CourseNode from "../../components/planner/CourseNode";
 import ListView from "../../components/planner/ListView";
@@ -17,7 +24,7 @@ const ColumnHeaderComponent = React.memo(({ data }: NodeProps) => {
       <span className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
         {(data.title as string).replace(" - ", " · ")}
       </span>
-      <span className="text-[12px] text-[var(--text-subtle)] tabular-nums shrink-0">
+      <span className="text-[12px] text-[var(--text-muted)] tabular-nums shrink-0">
         {data.totalCredits as number} س
       </span>
     </div>
@@ -130,6 +137,30 @@ export const PlanCanvas: React.FC<PlanCanvasProps> = ({
     ? courses.filter((course) => course.prerequisites.includes(pathFocusId))
     : [];
 
+  const [isLegendOpen, setIsLegendOpen] = useState(false);
+  const legendRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!isLegendOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (
+        legendRef.current &&
+        !legendRef.current.contains(e.target as globalThis.Node)
+      ) {
+        setIsLegendOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsLegendOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [isLegendOpen]);
+
   if (isMobile) {
     return (
       <div className="flex-1 overflow-y-auto min-h-0">
@@ -190,126 +221,164 @@ export const PlanCanvas: React.FC<PlanCanvasProps> = ({
     <div
       role="region"
       aria-label="خريطة الخطة الأكاديمية"
-      className="flex-1 h-full min-h-[420px] relative bg-[var(--bg)]"
+      className="flex-1 h-full min-h-[420px] relative bg-[var(--bg-canvas)]"
     >
       <aside
+        ref={legendRef}
         dir="rtl"
         aria-label="دليل مسارات المتطلبات"
-        className="absolute left-3 bottom-3 z-10 w-[min(290px,calc(100%-1.5rem))] pointer-events-none"
+        className="absolute left-16 bottom-3 z-10 w-[min(290px,calc(100%-5rem))] pointer-events-none flex flex-col items-start gap-2"
       >
-        <div className="pointer-events-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-[var(--shadow-pop)]">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="m-0 truncate text-xs font-bold text-[var(--text)]">
-                {pinnedCourseId
-                  ? `مسار مثبت: ${pathFocusName}`
-                  : hoveredCourseId
-                    ? `معاينة: ${pathFocusName}`
-                    : "مرّر على مساق لمعاينة مساره"}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-[var(--text-2)]">
-                <span className="inline-flex items-center gap-1">
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 rounded-full bg-blue-500"
-                  />
-                  المتطلبات السابقة
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 rounded-full bg-emerald-500"
-                  />
-                  المساقات التي يفتحها
-                </span>
-              </div>
-              <p className="m-0 mt-2 text-[10px] text-[var(--text-2)]">
-                التنقل بين المساقات: الأسهم • التفاصيل: Enter • الإجراءات: Tab
-              </p>
-              {pathFocusCourse && (
-                <div
-                  aria-live="polite"
-                  className="mt-2 grid max-h-28 grid-cols-1 gap-1 overflow-y-auto border-t border-[var(--line)] pt-2 text-[10.5px] leading-relaxed"
-                >
-                  <div className="grid gap-1">
-                    <strong className="text-blue-700 dark:text-blue-300">
-                      المتطلبات المباشرة ({directPrerequisites.length})
-                    </strong>
-                    {directPrerequisites.length > 0 ? (
-                      directPrerequisites.map((course) => (
-                        <button
-                          key={course.id}
-                          type="button"
-                          onClick={() => onFocusCourse(course.id)}
-                          className="min-h-8 rounded px-1 text-right text-[var(--text)] hover:bg-[var(--sunken)] hover:text-[var(--accent)]"
-                        >
-                          {course.name} <bdi>({course.id})</bdi>
-                        </button>
-                      ))
-                    ) : (
-                      <span>لا يوجد</span>
-                    )}
-                  </div>
-                  <div className="grid gap-1">
-                    <strong className="text-emerald-700 dark:text-emerald-300">
-                      تفتح مباشرة ({directDependents.length})
-                    </strong>
-                    {directDependents.length > 0 ? (
-                      directDependents.map((course) => (
-                        <button
-                          key={course.id}
-                          type="button"
-                          onClick={() => onFocusCourse(course.id)}
-                          className="min-h-8 rounded px-1 text-right text-[var(--text)] hover:bg-[var(--sunken)] hover:text-[var(--accent)]"
-                        >
-                          {course.name} <bdi>({course.id})</bdi>
-                        </button>
-                      ))
-                    ) : (
-                      <span>لا يوجد</span>
-                    )}
-                  </div>
+        {isLegendOpen && (
+          <div className="pointer-events-auto w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-[var(--shadow-pop)]">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 w-full">
+                <p className="m-0 truncate text-xs font-semibold text-[var(--text-primary)]">
+                  {pinnedCourseId
+                    ? `مسار مثبت: ${pathFocusName}`
+                    : hoveredCourseId
+                      ? `معاينة: ${pathFocusName}`
+                      : "دليل الألوان والمسارات"}
+                </p>
+                <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] text-[var(--text-secondary)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-[3px] rounded-full bg-[var(--status-completed)]"
+                    />
+                    منجزة
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-[3px] rounded-full bg-[var(--status-available)]"
+                    />
+                    متاحة
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-[3px] rounded-full bg-[var(--status-locked)]"
+                    />
+                    مغلقة
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-[3px] rounded-full bg-[var(--status-critical)]"
+                    />
+                    مسار حرج
+                  </span>
                 </div>
+                <div className="mt-2 pt-2 border-t border-[var(--border-subtle)] flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-[var(--text-muted)]">
+                  <span className="inline-flex items-center gap-1">
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-full bg-[var(--status-available)]"
+                    />
+                    المتطلبات السابقة
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-full bg-[var(--status-completed)]"
+                    />
+                    المساقات التي يفتحها
+                  </span>
+                </div>
+                <p className="m-0 mt-2 text-[10px] text-[var(--text-muted)]">
+                  التنقل بين المساقات: الأسهم · التفاصيل: Enter · الإجراءات: Tab
+                </p>
+                {pathFocusCourse && (
+                  <div
+                    aria-live="polite"
+                    className="mt-2 grid max-h-28 grid-cols-1 gap-1 overflow-y-auto border-t border-[var(--border-subtle)] pt-2 text-[10.5px] leading-relaxed"
+                  >
+                    <div className="grid gap-1">
+                      <strong className="text-[var(--status-available)]">
+                        المتطلبات المباشرة ({directPrerequisites.length})
+                      </strong>
+                      {directPrerequisites.length > 0 ? (
+                        directPrerequisites.map((course) => (
+                          <button
+                            key={course.id}
+                            type="button"
+                            onClick={() => onFocusCourse(course.id)}
+                            className="min-h-8 rounded px-1 text-right text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-primary)] cursor-pointer"
+                          >
+                            {course.name}{" "}
+                            <bdi className="tabular-nums">({course.id})</bdi>
+                          </button>
+                        ))
+                      ) : (
+                        <span className="text-[var(--text-muted)]">
+                          لا يوجد
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid gap-1">
+                      <strong className="text-[var(--status-completed)]">
+                        تفتح مباشرة ({directDependents.length})
+                      </strong>
+                      {directDependents.length > 0 ? (
+                        directDependents.map((course) => (
+                          <button
+                            key={course.id}
+                            type="button"
+                            onClick={() => onFocusCourse(course.id)}
+                            className="min-h-8 rounded px-1 text-right text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-primary)] cursor-pointer"
+                          >
+                            {course.name}{" "}
+                            <bdi className="tabular-nums">({course.id})</bdi>
+                          </button>
+                        ))
+                      ) : (
+                        <span className="text-[var(--text-muted)]">
+                          لا يوجد
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+              {pinnedCourseId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPinnedCourseId(null);
+                    setHoveredCourseId(null);
+                  }}
+                  aria-label="إلغاء تثبيت المسار"
+                  title="إلغاء تثبيت المسار"
+                  className="min-h-8 min-w-8 shrink-0 rounded-md border border-[var(--border-strong)] text-[var(--accent-primary)] hover:bg-[var(--bg-subtle)] flex items-center justify-center cursor-pointer"
+                >
+                  <PinOff size={14} />
+                </button>
               )}
             </div>
-            {pinnedCourseId && (
-              <button
-                type="button"
-                onClick={() => {
-                  setPinnedCourseId(null);
-                  setHoveredCourseId(null);
-                }}
-                aria-label="إلغاء تثبيت المسار"
-                title="إلغاء تثبيت المسار"
-                className="min-h-8 min-w-8 shrink-0 rounded-lg border border-[var(--line-control)] text-[var(--accent)] hover:bg-[var(--sunken)] flex items-center justify-center cursor-pointer"
-              >
-                <PinOff size={14} />
-              </button>
-            )}
           </div>
-          <button
-            type="button"
-            onClick={onFitPlan}
-            className="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--line-control)] bg-[var(--sunken)] px-2.5 text-[11px] font-semibold text-[var(--text)] hover:border-[var(--accent)] cursor-pointer"
-            title="إظهار الخطة كاملة"
-          >
-            <Maximize2 size={13} />
-            إظهار الخطة كاملة
-          </button>
-        </div>
+        )}
+        <button
+          type="button"
+          aria-expanded={isLegendOpen}
+          onClick={() => setIsLegendOpen((prev) => !prev)}
+          className="pointer-events-auto h-8 px-3 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+        >
+          دليل الألوان
+        </button>
       </aside>
       {filteredCourseIds && filteredCourseIds.size === 0 && (
-        <div className="absolute inset-x-0 top-1/4 z-20 mx-auto max-w-sm p-6 rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)] text-center space-y-2.5 pointer-events-auto">
-          <p className="text-[14.5px] font-bold text-[var(--text)] m-0">
+        <div className="absolute inset-x-0 top-1/4 z-20 mx-auto max-w-sm p-6 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--shadow-pop)] text-center space-y-2.5 pointer-events-auto">
+          <p className="text-[14.5px] font-semibold text-[var(--text-primary)] m-0">
             لا توجد مواد مطابقة للبحث أو التصفية الحالية
           </p>
-          <p className="text-[12px] text-[var(--text-2)] leading-relaxed m-0">
+          <p className="text-[12px] text-[var(--text-secondary)] leading-relaxed m-0">
             جرب تعديل كلمة البحث أو إعادة تعيين الفلاتر المحددة
           </p>
           <button
             type="button"
             onClick={clearAllFilters}
-            className="mt-2 px-4 py-1.5 text-[12.5px] font-semibold bg-[var(--accent)] text-[var(--text-on-accent)] rounded-[var(--r-control)] hover:opacity-90 cursor-pointer"
+            className="mt-2 px-4 h-8 text-[12.5px] font-semibold bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-text)] rounded-md transition-colors cursor-pointer"
           >
             إلغاء جميع الفلاتر
           </button>
@@ -335,9 +404,24 @@ export const PlanCanvas: React.FC<PlanCanvasProps> = ({
         onNodeMouseEnter={onNodeMouseEnter}
         onNodeMouseLeave={onNodeMouseLeave}
         onPaneClick={onPaneClick}
-        className="bg-[var(--bg)]"
+        className="bg-[var(--bg-canvas)]"
         proOptions={{ hideAttribution: true }}
-      />
+      >
+        <Controls
+          position="bottom-left"
+          showInteractive={false}
+          showFitView={false}
+          className="plan-canvas-controls"
+        >
+          <ControlButton
+            onClick={onFitPlan}
+            title="إظهار الخطة كاملة"
+            aria-label="إظهار الخطة كاملة"
+          >
+            <Maximize2 size={13} />
+          </ControlButton>
+        </Controls>
+      </ReactFlow>
     </div>
   );
 };

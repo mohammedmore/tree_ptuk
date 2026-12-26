@@ -23,7 +23,7 @@ export const PlanCategoryBreakdown: React.FC<PlanCategoryBreakdownProps> = ({
   ];
 
   return (
-    <div className="p-3.5 bg-[var(--surface)] border border-[var(--line)] rounded-[var(--r-control)] space-y-3.5 text-[12px]">
+    <div className="space-y-3.5 text-[12px]">
       <div>
         <div className="text-[11.5px] font-bold text-[var(--text-2)] mb-2 flex items-center justify-between">
           <span>
