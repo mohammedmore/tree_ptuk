@@ -235,14 +235,6 @@ export const FEATURE_TOUR_STEPS: Partial<Record<AppRoute, FeatureTourStep[]>> =
           "يمكنك المتابعة كضيف أو استرجاع جدول محفوظ باستخدام الرمز بدلاً من تسجيل الدخول.",
       },
     ],
-    registration: [
-      {
-        id: "registration-status",
-        title: "تسجيل الفصل",
-        description:
-          "هذه الصفحة قيد التطوير حالياً؛ استخدم بوابة الجامعة الرسمية للتسجيل.",
-      },
-    ],
   };
 
 export const FEATURE_TOUR_PAGE_TITLES: Partial<Record<AppRoute, string>> = {
@@ -252,5 +244,4 @@ export const FEATURE_TOUR_PAGE_TITLES: Partial<Record<AppRoute, string>> = {
   schedule: "الجدول الأسبوعي",
   gpa: "المعدل والدرجات",
   login: "الدخول والمزامنة",
-  registration: "تسجيل الفصل",
 };

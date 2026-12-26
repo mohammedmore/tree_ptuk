@@ -328,7 +328,7 @@ describe("Editorial Sidebar & Shell Navigation Verification Suite (Milestone 3)"
   // =========================================================================
   // 4. 6 Navigation Routes Mapping and Active State Logic
   // =========================================================================
-  describe("4. 6 Navigation Routes Mapping and Active State Logic", () => {
+  describe("4. 5 Navigation Routes Mapping and Active State Logic", () => {
     const EXPECTED_ROUTES = [
       { route: "plan", href: "#/plan", arLabel: "الخطة" },
       {
@@ -338,30 +338,22 @@ describe("Editorial Sidebar & Shell Navigation Verification Suite (Milestone 3)"
       },
       { route: "courses", href: "#/courses", arLabel: "المواد" },
       { route: "schedule", href: "#/schedule", arLabel: "الجدول الأسبوعي" },
-      { route: "registration", href: "#/registration", arLabel: "تسجيل الفصل" },
       { route: "gpa", href: "#/gpa", arLabel: "المعدل والدرجات" },
     ];
 
-    test("declares all 6 primary routes in SIDEBAR_NAV_ITEMS", async () => {
+    test("declares all 5 primary routes in SIDEBAR_NAV_ITEMS", async () => {
       const { SIDEBAR_NAV_ITEMS } =
         await import("../src/components/common/AppSidebar");
       assert.equal(
         SIDEBAR_NAV_ITEMS.length,
-        6,
-        "Must define exactly 6 primary navigation routes",
+        5,
+        "Must define exactly 5 primary navigation routes",
       );
       const routes = SIDEBAR_NAV_ITEMS.map((item: any) => item.route);
       assert.deepEqual(
         routes,
-        [
-          "plan",
-          "semester-planning",
-          "courses",
-          "schedule",
-          "registration",
-          "gpa",
-        ],
-        "Must map exactly to the 6 primary academic routes",
+        ["plan", "semester-planning", "courses", "schedule", "gpa"],
+        "Must map exactly to the 5 primary academic routes",
       );
     });
 

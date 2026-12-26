@@ -99,7 +99,7 @@ export interface SidebarNavItem {
 }
 
 /**
- * The 6 canonical navigation routes of PTUK Academic Planner
+ * The 5 canonical navigation routes of PTUK Academic Planner
  */
 export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
   {
@@ -137,15 +137,6 @@ export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
     icon: Clock,
     descriptionAr: "الجدول الأسبوعي التفاعلي",
     descriptionEn: "Interactive weekly timetable",
-  },
-  {
-    route: "registration",
-    href: "#/registration",
-    labelAr: "تسجيل الفصل",
-    labelEn: "Registration",
-    icon: ClipboardList,
-    descriptionAr: "تسجيل الفصل ومساعد المقاعد",
-    descriptionEn: "Course registration assistant",
   },
   {
     route: "gpa",
@@ -324,7 +315,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
          ========================================================================= */}
       <aside
         className={cn(
-          "hidden md:flex flex-col fixed top-0 bottom-0 start-0 z-[var(--z-sidebar)] bg-[var(--surface)] border-inline-end border-[var(--line)] overflow-hidden transition-[width] duration-200 ease select-none",
+          "hidden flex-col fixed top-0 bottom-0 start-0 z-[var(--z-sidebar)] bg-[var(--surface)] border-inline-end border-[var(--line)] overflow-hidden transition-[width] duration-200 ease select-none",
           collapsed ? "w-[68px]" : "w-[260px]",
         )}
         aria-label={isAr ? "القائمة الجانبية للتنقل" : "Sidebar Navigation"}

@@ -1,24 +1,9 @@
 import React, { useEffect, useRef } from "react";
-import {
-  Download,
-  FileSpreadsheet,
-  GraduationCap,
-  LogOut,
-  Menu,
-  MessageCircle,
-  MoreHorizontal,
-  Plus,
-  Printer,
-  RotateCcw,
-  Search,
-  Share2,
-  Sliders,
-  Upload,
-} from "lucide-react";
-import { UI_COPY } from "../../constants/uiCopy";
+import { Menu, MoreHorizontal, Search } from "lucide-react";
 import type { AppRoute } from "../../router";
 import { useUIStore } from "../../stores/useUIStore";
-import { SyncStatusPill } from "./SyncStatusPill";
+import { cn } from "../../utils";
+import { SIDEBAR_NAV_ITEMS } from "./AppSidebar";
 
 export interface AppHeaderProps {
   currentRoute: AppRoute;
@@ -27,6 +12,16 @@ export interface AppHeaderProps {
   syncTimeText: string;
   isAdmin: boolean;
   hasCurrentStudent: boolean;
+  studentName?: string;
+  isPrivacyMasked: boolean;
+  themeMode: string;
+  onLogin: () => void;
+  onOpenRecords: () => void;
+  onOpenCalendar: () => void;
+  onOpenThemeStudio: () => void;
+  onToggleLanguage: () => void;
+  onCycleTheme: () => void;
+  onTogglePrivacyMask: () => void;
   onOpenMobileSidebar: () => void;
   onOpenCommandPalette: () => void;
   onOpenSystemHealth: () => void;
@@ -44,17 +39,6 @@ export interface AppHeaderProps {
   showAppToast: (message: string) => void;
 }
 
-const ROUTE_TITLES: Record<AppRoute, { ar: string; en: string }> = {
-  plan: { ar: UI_COPY.planPageTitle, en: UI_COPY.planPageTitleEn },
-  "semester-planning": { ar: "تخطيط الفصل", en: "Semester Planning" },
-  courses: { ar: "دليل المساقات", en: "Course Catalog" },
-  schedule: { ar: "الجدول الأسبوعي", en: "Weekly Schedule" },
-  registration: { ar: "تسجيل الفصل", en: "Online Registration" },
-  gpa: { ar: "المعدل والدرجات", en: "GPA Calculator" },
-  login: { ar: "تسجيل الدخول", en: "Student Portal Login" },
-  calendar: { ar: "التقويم الأكاديمي", en: "Academic Calendar" },
-};
-
 export const AppHeader: React.FC<AppHeaderProps> = ({
   currentRoute,
   language,
@@ -62,6 +46,16 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   syncTimeText,
   isAdmin,
   hasCurrentStudent,
+  studentName,
+  isPrivacyMasked,
+  themeMode,
+  onLogin,
+  onOpenRecords,
+  onOpenCalendar,
+  onOpenThemeStudio,
+  onToggleLanguage,
+  onCycleTheme,
+  onTogglePrivacyMask,
   onOpenMobileSidebar,
   onOpenCommandPalette,
   onOpenSystemHealth,
@@ -91,112 +85,168 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         setIsToolsMenuOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsToolsMenuOpen(false);
+      }
+    };
     document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [setIsToolsMenuOpen]);
 
-  const routeLabel =
-    ROUTE_TITLES[currentRoute]?.[language] ??
-    (language === "ar" ? "بوابة التخطيط" : "Planner");
+  const isAr = language === "ar";
+  const navLinks = SIDEBAR_NAV_ITEMS;
+  const studentLabel = studentName ?? (isAr ? "حسابي" : "Account");
+  const displayMajorName =
+    activeMajorName && activeMajorName !== "تخصص الطالب"
+      ? activeMajorName
+      : isAr
+        ? "اختر التخصص"
+        : "Select Major";
+  const themeLabel =
+    themeMode === "dark"
+      ? isAr
+        ? "داكن"
+        : "Dark"
+      : themeMode === "light"
+        ? isAr
+          ? "فاتح"
+          : "Light"
+        : isAr
+          ? "حسب النظام"
+          : "System";
+
+  const isOnline = typeof navigator !== "undefined" ? navigator.onLine : true;
+
+  const onSyncInfo = () => {
+    if (isAdmin) {
+      onOpenSystemHealth();
+      return;
+    }
+    showAppToast(
+      isOnline
+        ? `${isAr ? "حالة الاتصال: متصل • آخر تحديث لقواعد البيانات:" : "Status: Online • Last updated:"} ${syncTimeText}`
+        : isAr
+          ? "أنت تعمل حالياً في وضع عدم الاتصال (Offline)."
+          : "You are currently working in offline mode.",
+    );
+  };
+
+  const closeAnd = (fn: () => void) => () => {
+    setIsToolsMenuOpen(false);
+    fn();
+  };
+
+  const menuItemClass =
+    "w-full h-8 px-3.5 text-start text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors flex items-center justify-between gap-2 cursor-pointer";
 
   return (
-    <header className="h-[46px] bg-[var(--bg)] border-b border-[var(--line)] sticky top-0 z-[var(--z-sticky)] px-3 sm:px-4 flex items-center justify-between overflow-x-clip select-none shrink-0">
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+    <header className="h-[var(--topbar-h)] bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] sticky top-0 z-[var(--z-sticky)] px-3 sm:px-5 flex items-center justify-between gap-4 select-none shrink-0">
+      <div className="flex items-center gap-3 lg:gap-6 min-w-0 h-full">
         <button
           type="button"
           onClick={onOpenMobileSidebar}
           aria-label={
-            language === "ar"
-              ? "فتح القائمة الجانبية للتنقل"
-              : "Open navigation sidebar"
+            isAr ? "فتح القائمة الجانبية للتنقل" : "Open navigation sidebar"
           }
-          className="md:hidden p-1.5 -ms-1 text-[var(--text-2)] hover:text-[var(--text)] hover:bg-[var(--sunken)] rounded-[var(--r-control)] transition-colors cursor-pointer"
+          className="md:hidden p-1.5 -ms-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] rounded-md transition-colors cursor-pointer"
         >
           <Menu size={18} />
         </button>
 
-        <div className="flex items-center gap-1.5 text-[13px] sm:text-[14px] truncate">
-          <span className="text-[var(--text-2)] font-medium hidden sm:inline">
-            {language === "ar" ? "بوابة خضوري" : "PTUK"}
-          </span>
-          <span className="text-[var(--text-3)] hidden sm:inline">/</span>
-          <span className="font-semibold text-[var(--text)] font-['Noto_Naskh_Arabic',serif] truncate">
-            {routeLabel}
-          </span>
-
-          {activeMajorName && (
-            <span className="hidden lg:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--sunken)] text-[var(--text-2)] border border-[var(--line-control)] truncate max-w-[200px]">
-              {activeMajorName}
-            </span>
-          )}
-        </div>
-
         <a
-          href="#/registration"
-          className="sr-only focus:not-sr-only text-[12px] text-[var(--accent)]"
+          href="#/plan"
+          className="text-[15px] font-semibold text-[var(--text-primary)] whitespace-nowrap shrink-0"
         >
-          {language === "ar" ? "تسجيل الفصل" : "Online Registration"}
+          {isAr ? "خطتي · خضوري" : "PTUK Planner"}
         </a>
+
+        <nav
+          aria-label={isAr ? "التنقل الرئيسي" : "Primary navigation"}
+          className="hidden md:flex items-stretch gap-4 lg:gap-5 h-full min-w-0 overflow-x-auto [scrollbar-width:none]"
+        >
+          {navLinks.map((item) => {
+            const active = item.route === currentRoute;
+            const navLabel =
+              item.route === "plan"
+                ? isAr
+                  ? "الخطة"
+                  : "Plan"
+                : isAr
+                  ? item.labelAr
+                  : item.labelEn;
+            return (
+              <a
+                key={item.route}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "relative flex items-center text-[13px] lg:text-[14px] whitespace-nowrap transition-colors",
+                  active
+                    ? "text-[var(--text-primary)] font-semibold after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-[var(--accent-primary)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+                )}
+              >
+                {navLabel}
+              </a>
+            );
+          })}
+        </nav>
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div className="flex items-center gap-2 shrink-0">
         <button
           type="button"
           onClick={onOpenCommandPalette}
-          className="flex items-center gap-1.5 h-8 px-2 sm:px-2.5 text-[12px] sm:text-[13px] text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line-control)] rounded-[var(--r-control)] bg-[var(--surface)] hover:bg-[var(--sunken)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          title={
-            language === "ar" ? "لوحة الأوامر السريعة" : "Quick Command Palette"
-          }
+          className="flex items-center gap-2 h-8 px-2.5 text-[13px] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer whitespace-nowrap"
+          title={isAr ? "لوحة الأوامر السريعة" : "Quick Command Palette"}
+          aria-label={isAr ? "بحث" : "Search"}
         >
           <Search size={14} className="shrink-0" />
-          <span className="hidden sm:inline whitespace-nowrap">
-            {language === "ar" ? "أوامر" : "Commands"}
+          <span className="hidden sm:inline">
+            {isAr ? "بحث..." : "Search..."}
           </span>
-          <kbd className="hidden md:inline-block kbd-desktop-only px-1 py-0.2 rounded text-[10px] font-mono bg-[var(--sunken)] border border-[var(--line-control)] whitespace-nowrap">
-            Ctrl+K
+          <kbd className="hidden md:inline-block kbd-desktop-only text-[10px] font-mono tabular-nums text-[var(--text-muted)]">
+            Ctrl K
           </kbd>
         </button>
 
-        <div className="hidden lg:flex items-center shrink-0">
-          <SyncStatusPill
-            isOnline={
-              typeof navigator !== "undefined" ? navigator.onLine : true
-            }
-            lastSyncText={syncTimeText}
-            onClick={() => {
-              if (isAdmin) {
-                onOpenSystemHealth();
-              } else {
-                const online =
-                  typeof navigator !== "undefined" ? navigator.onLine : true;
-                showAppToast(
-                  online
-                    ? `${language === "ar" ? "حالة الاتصال: متصل • آخر تحديث لقواعد البيانات:" : "Status: Online • Last updated:"} ${syncTimeText}`
-                    : language === "ar"
-                      ? "أنت تعمل حالياً في وضع عدم الاتصال (Offline)."
-                      : "You are currently working in offline mode.",
-                );
-              }
-            }}
-          />
-        </div>
+        {hasCurrentStudent ? (
+          <button
+            type="button"
+            onClick={onOpenRecords}
+            className={cn(
+              "hidden sm:flex items-center h-8 px-2.5 max-w-[160px] text-[13px] font-medium text-[var(--text-primary)] rounded-md hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer truncate",
+              isPrivacyMasked && "blur-xs select-none",
+            )}
+            title={studentLabel}
+          >
+            <span className="truncate">{studentLabel}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onLogin}
+            className="h-8 px-3 text-[13px] font-semibold rounded-md bg-[var(--accent-primary)] text-[var(--accent-primary-text)] hover:bg-[var(--accent-primary-hover)] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {isAr ? "تسجيل الدخول" : "Sign in"}
+          </button>
+        )}
 
         <div className="relative" ref={toolsMenuRef}>
           <button
             type="button"
             onClick={() => setIsToolsMenuOpen(!isToolsMenuOpen)}
             aria-label={
-              language === "ar"
-                ? "قائمة الخيارات والأدوات"
-                : "Tools and options menu"
+              isAr ? "قائمة الخيارات والأدوات" : "Tools and options menu"
             }
-            title={
-              language === "ar"
-                ? "قائمة الأدوات والإعدادات"
-                : "Tools and options"
-            }
+            title={isAr ? "قائمة الأدوات والإعدادات" : "Tools and options"}
             aria-expanded={isToolsMenuOpen}
-            className="w-8 h-8 flex items-center justify-center rounded-[var(--r-control)] text-[var(--text)] hover:bg-[var(--sunken)] active:scale-95 transition-all cursor-pointer"
+            className="w-8 h-8 flex items-center justify-center rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
           >
             <MoreHorizontal size={18} />
           </button>
@@ -204,136 +254,163 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           {isToolsMenuOpen && (
             <div
               role="menu"
-              className="absolute end-0 top-full mt-1.5 w-60 bg-[var(--surface)] border border-[var(--line)] rounded-[var(--r-surface)] shadow-[var(--shadow-pop)] py-1 z-[var(--z-menu)] divide-y divide-[var(--line)] text-start"
+              className="absolute end-0 top-full mt-1.5 w-64 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg shadow-[var(--shadow-pop)] py-1 z-[var(--z-menu)] divide-y divide-[var(--border-subtle)] text-start"
             >
               <div className="py-1">
                 <button
                   type="button"
                   onClick={() => {
-                    setIsToolsMenuOpen(false);
-                    onOpenMajorSelector();
+                    onCycleTheme();
                   }}
-                  className="w-full h-8 px-3.5 text-start text-[13px] text-[var(--text)] hover:bg-[var(--sunken)] transition-colors flex items-center justify-between cursor-pointer"
+                  className={menuItemClass}
+                >
+                  <span>{isAr ? "المظهر" : "Theme"}</span>
+                  <span className="text-[12px] text-[var(--text-muted)]">
+                    {themeLabel}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onTogglePrivacyMask}
+                  className={menuItemClass}
+                  aria-pressed={isPrivacyMasked}
                 >
                   <span>
-                    {language === "ar"
-                      ? `تغيير التخصص (${activeMajorName})`
-                      : `Change Major (${activeMajorName})`}
+                    {isAr ? "إخفاء البيانات الشخصية" : "Privacy mask"}
                   </span>
-                  <GraduationCap size={15} className="text-[var(--text-3)]" />
+                  <span className="text-[12px] text-[var(--text-muted)]">
+                    {isPrivacyMasked
+                      ? isAr
+                        ? "مفعّل"
+                        : "On"
+                      : isAr
+                        ? "متوقف"
+                        : "Off"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={closeAnd(onToggleLanguage)}
+                  className={menuItemClass}
+                >
+                  <span>{isAr ? "اللغة" : "Language"}</span>
+                  <span className="text-[12px] text-[var(--text-muted)]">
+                    {isAr ? "English" : "العربية"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={closeAnd(onOpenThemeStudio)}
+                  className={menuItemClass}
+                >
+                  <span>{isAr ? "استوديو الألوان" : "Theme studio"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={closeAnd(onOpenCalendar)}
+                  className={menuItemClass}
+                >
+                  <span>
+                    {isAr ? "التقويم الأكاديمي" : "Academic calendar"}
+                  </span>
+                </button>
+              </div>
+
+              <div className="py-1">
+                <button
+                  type="button"
+                  onClick={closeAnd(onOpenMajorSelector)}
+                  className={menuItemClass}
+                >
+                  <span className="truncate">
+                    {isAr
+                      ? `تغيير التخصص (${displayMajorName})`
+                      : `Change Major (${displayMajorName})`}
+                  </span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsToolsMenuOpen(false);
-                    onOpenAddCourse();
-                  }}
-                  className="w-full h-8 px-3.5 text-start text-[13px] text-[var(--text)] hover:bg-[var(--sunken)] transition-colors flex items-center justify-between cursor-pointer"
+                  onClick={closeAnd(onOpenAddCourse)}
+                  className={menuItemClass}
                 >
                   <span>
-                    {language === "ar"
+                    {isAr
                       ? "إضافة مادة خاصة / معادلة"
                       : "Add Custom / Transferred Course"}
                   </span>
-                  <Plus size={14} className="text-[var(--text-3)]" />
                 </button>
               </div>
 
               <div className="py-1">
                 <button
                   type="button"
-                  onClick={onOpenShare}
-                  className="w-full h-8 px-3.5 text-start text-[13px] text-[var(--text)] hover:bg-[var(--sunken)] transition-colors flex items-center justify-between cursor-pointer"
+                  onClick={closeAnd(onOpenShare)}
+                  className={menuItemClass}
                 >
                   <span>
-                    {language === "ar"
+                    {isAr
                       ? "مشاركة الجدول / رمز QR"
                       : "Share Schedule / QR Code"}
                   </span>
-                  <Share2 size={14} className="text-[var(--text-3)]" />
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsToolsMenuOpen(false);
-                    onOpenLoadSchedule();
-                  }}
-                  className="w-full h-8 px-3.5 text-start text-[13px] text-[var(--text)] hover:bg-[var(--sunken)] transition-colors flex items-center justify-between cursor-pointer"
+                  onClick={closeAnd(onOpenLoadSchedule)}
+                  className={menuItemClass}
                 >
                   <span>
-                    {language === "ar"
+                    {isAr
                       ? "استرجاع جدول سحابي برمز"
                       : "Load Cloud Schedule by Code"}
                   </span>
-                  <Download size={14} className="text-[var(--text-3)]" />
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsToolsMenuOpen(false);
-                    onOpenExport();
-                  }}
-                  className="w-full h-8 px-3.5 text-start text-[13px] text-[var(--text)] hover:bg-[var(--sunken)] transition-colors flex items-center justify-between cursor-pointer"
+                  onClick={closeAnd(onOpenExport)}
+                  className={menuItemClass}
                 >
                   <span>
-                    {language === "ar"
+                    {isAr
                       ? "تصدير الخطة (PDF / صور)"
                       : "Export Plan (PDF / Images)"}
                   </span>
-                  <Download size={14} className="text-[var(--text-3)]" />
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsToolsMenuOpen(false);
-                    onTriggerImportCsv();
-                  }}
-                  className="w-full h-8 px-3.5 text-start text-[13px] text-[var(--text)] hover:bg-[var(--sunken)] transition-colors flex items-center justify-between cursor-pointer"
+                  onClick={closeAnd(onTriggerImportCsv)}
+                  className={menuItemClass}
                 >
                   <span>
-                    {language === "ar"
-                      ? "استيراد خطة من CSV"
-                      : "Import Plan from CSV"}
+                    {isAr ? "استيراد خطة من CSV" : "Import Plan from CSV"}
                   </span>
-                  <Upload size={14} className="text-[var(--text-3)]" />
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsToolsMenuOpen(false);
-                    onExportCsv();
-                  }}
-                  className="w-full h-8 px-3.5 text-start text-[13px] text-[var(--text)] hover:bg-[var(--sunken)] transition-colors flex items-center justify-between cursor-pointer"
+                  onClick={closeAnd(onExportCsv)}
+                  className={menuItemClass}
                 >
                   <span>
-                    {language === "ar"
-                      ? "تصدير الخطة إلى CSV"
-                      : "Export Plan to CSV"}
+                    {isAr ? "تصدير الخطة إلى CSV" : "Export Plan to CSV"}
                   </span>
-                  <FileSpreadsheet size={14} className="text-[var(--text-3)]" />
                 </button>
               </div>
 
               <div className="py-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsToolsMenuOpen(false);
-                    onOpenComparison();
-                  }}
-                  className="w-full h-8 px-3.5 text-start text-[13px] text-[var(--text)] hover:bg-[var(--sunken)] transition-colors flex items-center justify-between cursor-pointer"
+                  onClick={closeAnd(onOpenComparison)}
+                  className={menuItemClass}
                 >
                   <span>
-                    {language === "ar"
+                    {isAr
                       ? "مقارنة المساقات الاختيارية"
                       : "Compare Elective Courses"}
                   </span>
-                  <Sliders size={14} className="text-[var(--text-3)]" />
                 </button>
 
                 <button
@@ -342,63 +419,54 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                     setIsToolsMenuOpen(false);
                     window.print();
                   }}
-                  className="w-full h-8 px-3.5 text-start text-[13px] text-[var(--text)] hover:bg-[var(--sunken)] transition-colors flex items-center justify-between cursor-pointer"
+                  className={menuItemClass}
                 >
                   <span>
-                    {language === "ar"
+                    {isAr
                       ? "طباعة الخطة الورقية (A4)"
                       : "Print Academic Plan (A4)"}
                   </span>
-                  <Printer size={14} className="text-[var(--text-3)]" />
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsToolsMenuOpen(false);
-                    onOpenSupport();
-                  }}
-                  className="w-full h-8 px-3.5 text-start text-[13px] text-[var(--text)] hover:bg-[var(--sunken)] transition-colors flex items-center justify-between cursor-pointer"
+                  onClick={closeAnd(onOpenSupport)}
+                  className={menuItemClass}
                 >
                   <span>
-                    {language === "ar"
-                      ? "الدعم والملاحظات"
-                      : "Support & Feedback"}
+                    {isAr ? "الدعم والملاحظات" : "Support & Feedback"}
                   </span>
-                  <MessageCircle size={14} className="text-[var(--text-3)]" />
                 </button>
               </div>
 
               <div className="py-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsToolsMenuOpen(false);
-                    onOpenResetConfirm();
-                  }}
-                  className="w-full h-8 px-3.5 text-start text-[13px] text-[var(--danger)] hover:bg-[var(--danger-soft)] transition-colors flex items-center justify-between cursor-pointer font-medium"
+                  onClick={closeAnd(onSyncInfo)}
+                  className={menuItemClass}
+                >
+                  <span>{isAr ? "آخر مزامنة" : "Last sync"}</span>
+                  <span className="text-[12px] text-[var(--text-muted)] tabular-nums">
+                    {isOnline ? syncTimeText : isAr ? "غير متصل" : "Offline"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={closeAnd(onOpenResetConfirm)}
+                  className="w-full h-8 px-3.5 text-start text-[13px] text-[var(--status-danger)] hover:bg-[var(--danger-soft)] transition-colors flex items-center justify-between cursor-pointer font-medium"
                 >
                   <span>
-                    {language === "ar"
-                      ? "إعادة ضبط الخطة"
-                      : "Reset Academic Plan"}
+                    {isAr ? "إعادة ضبط الخطة" : "Reset Academic Plan"}
                   </span>
-                  <RotateCcw size={14} />
                 </button>
 
                 {hasCurrentStudent && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setIsToolsMenuOpen(false);
-                      onLogout();
-                    }}
-                    className="w-full h-8 px-3.5 text-start text-[13px] text-[var(--text-2)] hover:bg-[var(--sunken)] transition-colors flex items-center justify-between cursor-pointer"
+                    onClick={closeAnd(onLogout)}
+                    className="w-full h-8 px-3.5 text-start text-[13px] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] transition-colors flex items-center justify-between cursor-pointer"
                   >
-                    <span>
-                      {language === "ar" ? "تسجيل الخروج" : "Sign Out"}
-                    </span>
-                    <LogOut size={14} />
+                    <span>{isAr ? "تسجيل الخروج" : "Sign Out"}</span>
                   </button>
                 )}
               </div>

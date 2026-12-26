@@ -6,7 +6,6 @@ export type AppRoute =
   | "schedule"
   | "gpa"
   | "semester-planning"
-  | "registration"
   | "calendar"
   | "login";
 
@@ -21,8 +20,6 @@ function parseHash(hash: string): AppRoute {
       return "gpa";
     case "semester-planning":
       return "semester-planning";
-    case "registration":
-      return "registration";
     case "calendar":
       return "calendar";
     case "login":

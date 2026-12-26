@@ -1,8 +1,8 @@
 import React from "react";
-import { CheckCircle2, Info, LogIn, X } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppRoute } from "./router";
 import { triggerHaptic } from "./utils/haptics";
-import { SEMESTERS } from "./constants";
 import { lazyWithRetry } from "./utils/lazyWithRetry";
 import {
   AppHeader,
@@ -33,9 +33,6 @@ const SemesterPlanningPage = lazyWithRetry(
   () => import("./pages/SemesterPlanningPage"),
 );
 const LoginPage = lazyWithRetry(() => import("./pages/LoginPage"));
-const RegistrationPage = lazyWithRetry(
-  () => import("./pages/RegistrationPage"),
-);
 
 const PageLoadingFallback = () => (
   <div
@@ -70,13 +67,57 @@ const PageLoadingFallback = () => (
 export function App() {
   const [currentRoute, navigateTo] = useAppRoute();
   const authStudent = useAuthStore((s) => s.currentStudent);
-  const academic = useAcademicStore();
-  const schedule = useScheduleStore();
-  const ui = useUIStore();
+  const academic = useAcademicStore(
+    useShallow((s) => ({
+      courses: s.courses,
+      completedCourses: s.completedCourses,
+      plannedCourses: s.plannedCourses,
+      courseGrades: s.courseGrades,
+      failedCourseIds: s.failedCourseIds,
+      selectedElectives: s.selectedElectives,
+      activeMajorId: s.activeMajorId,
+      activeMajorName: s.activeMajorName,
+      currentPlanningSemester: s.currentPlanningSemester,
+      categoryRequirements: s.categoryRequirements,
+      setSelectedElectives: s.setSelectedElectives,
+      setPlannedCourses: s.setPlannedCourses,
+      setCourseGrades: s.setCourseGrades,
+      setFailedCourseIds: s.setFailedCourseIds,
+    })),
+  );
+  const schedule = useScheduleStore(
+    useShallow((s) => ({
+      weeklySchedule: s.weeklySchedule,
+      setWeeklySchedule: s.setWeeklySchedule,
+    })),
+  );
+  const ui = useUIStore(
+    useShallow((s) => ({
+      isSidebarCollapsed: s.isSidebarCollapsed,
+      toggleSidebarCollapsed: s.toggleSidebarCollapsed,
+      isMobileSidebarOpen: s.isMobileSidebarOpen,
+      setMobileSidebarOpen: s.setMobileSidebarOpen,
+      toastMessage: s.toastMessage,
+      undoSnapshot: s.undoSnapshot,
+      setUndoSnapshot: s.setUndoSnapshot,
+      setShowMajorSelector: s.setShowMajorSelector,
+      setRecordsModalOpen: s.setRecordsModalOpen,
+      setCalendarModalOpen: s.setCalendarModalOpen,
+      setExportModalOpen: s.setExportModalOpen,
+      setCommandPaletteOpen: s.setCommandPaletteOpen,
+      setThemeStudioOpen: s.setThemeStudioOpen,
+      setSystemHealthModalOpen: s.setSystemHealthModalOpen,
+      setAddCourseModalOpen: s.setAddCourseModalOpen,
+      setLoadScheduleOpen: s.setLoadScheduleOpen,
+      setComparisonOpen: s.setComparisonOpen,
+      setShowSupportModal: s.setShowSupportModal,
+      setShowResetConfirm: s.setShowResetConfirm,
+      setWeeklyScheduleModalOpen: s.setWeeklyScheduleModalOpen,
+    })),
+  );
 
   const shell = usePlannerShell(navigateTo);
   const currentStudent = authStudent ?? shell.currentStudent;
-  const activeSem = academic.currentPlanningSemester || (SEMESTERS[0] ?? "");
 
   return (
     <div
@@ -124,12 +165,7 @@ export function App() {
         isAdmin={shell.isAdmin}
       />
 
-      <div
-        className={cn(
-          "flex-1 flex flex-col min-w-0 transition-[margin-inline-start] duration-200 ease",
-          ui.isSidebarCollapsed ? "md:ms-[68px]" : "md:ms-[260px]",
-        )}
-      >
+      <div className="flex-1 flex flex-col min-w-0">
         <OfflineBanner />
 
         <AppHeader
@@ -139,6 +175,19 @@ export function App() {
           syncTimeText={shell.syncTimeText}
           isAdmin={shell.isAdmin}
           hasCurrentStudent={Boolean(currentStudent)}
+          studentName={currentStudent?.studentName || currentStudent?.studentId}
+          isPrivacyMasked={shell.isPrivacyMasked}
+          themeMode={shell.themeMode}
+          onLogin={() => navigateTo("login")}
+          onOpenRecords={() => ui.setRecordsModalOpen(true)}
+          onOpenCalendar={() => ui.setCalendarModalOpen(true)}
+          onOpenThemeStudio={() => ui.setThemeStudioOpen(true)}
+          onToggleLanguage={() => {
+            triggerHaptic("selection");
+            shell.toggleLanguage();
+          }}
+          onCycleTheme={shell.cycleTheme}
+          onTogglePrivacyMask={shell.togglePrivacyMask}
           onOpenMobileSidebar={() => ui.setMobileSidebarOpen(true)}
           onOpenCommandPalette={() => ui.setCommandPaletteOpen(true)}
           onOpenSystemHealth={() => ui.setSystemHealthModalOpen(true)}
@@ -157,43 +206,6 @@ export function App() {
           }}
           showAppToast={shell.showAppToast}
         />
-
-        {!currentStudent &&
-          currentRoute !== "login" &&
-          !ui.isGuestBannerDismissed && (
-            <div className="px-4 sm:px-6 py-2 bg-[var(--accent-soft)] border-b border-[var(--accent)]/20 flex items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2 min-w-0 text-[var(--text)]">
-                <Info size={14} className="text-[var(--accent)] shrink-0" />
-                <span className="truncate sm:whitespace-normal font-medium">
-                  {shell.language === "ar"
-                    ? "أنت تتصفح كضيف — سجّل دخولك بحساب Edugate لسحب خطتك وعلاماتك تلقائياً."
-                    : "Browsing as guest — sign in with Edugate to sync your study plan and grades automatically."}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => navigateTo("login")}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--r-control)] bg-[var(--accent)] text-[var(--text-on-accent)] font-bold hover:opacity-90 transition-opacity cursor-pointer"
-                >
-                  <LogIn size={13} />
-                  <span>
-                    {shell.language === "ar" ? "سحب خطتي" : "Sync Plan"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => ui.setGuestBannerDismissed(true)}
-                  aria-label={
-                    shell.language === "ar" ? "إغلاق التنبيه" : "Dismiss banner"
-                  }
-                  className="p-1 text-[var(--text-3)] hover:text-[var(--text)] rounded-[var(--r-control)] hover:bg-[var(--sunken)] transition-colors cursor-pointer"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            </div>
-          )}
 
         <main
           id="main-content"
@@ -300,27 +312,6 @@ export function App() {
                   categoryRequirements={academic.categoryRequirements}
                   totalDegreeCredits={shell.degreeTotalCredits}
                 />
-              )}
-
-              {currentRoute === "registration" && (
-                <div data-feature-tour="registration-status">
-                  <RegistrationPage
-                    courses={academic.courses}
-                    selectedSemester={activeSem}
-                    isAdmin={shell.isAdmin}
-                    currentWeeklySchedule={
-                      schedule.weeklySchedule[activeSem] || {}
-                    }
-                    onApplyRegisteredSchedule={(sch) => {
-                      schedule.adoptSemesterSchedule(activeSem, sch);
-                      shell.showAppToast(
-                        "تم تطبيق الجدول الدراسي المسجل بنجاح.",
-                      );
-                    }}
-                    onNavigateToSchedule={() => navigateTo("schedule")}
-                    onOpenCalendarModal={() => ui.setCalendarModalOpen(true)}
-                  />
-                </div>
               )}
 
               {currentRoute === "login" && (

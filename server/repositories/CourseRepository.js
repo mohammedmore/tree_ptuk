@@ -6,19 +6,14 @@ import {
 } from "../sqliteDb.js";
 
 export class CourseRepository {
-  constructor({
-    majorRepository,
-    supabaseAdapter,
-    calendarSyncRepository,
-  } = {}) {
+  constructor({ majorRepository, calendarSyncRepository } = {}) {
     this.majorRepository = majorRepository || null;
-    this.supabaseAdapter = supabaseAdapter || null;
     this.calendarSyncRepository = calendarSyncRepository || null;
   }
 
   /**
-   * Queries courses across Supabase (if configured) or SQLite with consistent
-   * codes, majorId, search, limit, offset, and whitelisted fields filtering.
+   * Queries courses from SQLite with consistent codes, majorId, search, limit,
+   * offset, and whitelisted fields filtering.
    */
   async getCourses(filter = {}) {
     const { codes, search, majorId, limit = 500, offset = 0, fields } = filter;
@@ -64,29 +59,6 @@ export class CourseRepository {
       }
     }
 
-    if (this.supabaseAdapter?.isConfigured()) {
-      const remoteCourses = await this.supabaseAdapter.fetchCourses({
-        codes: effectiveCodes,
-        majorCourseCodes: majorCourseCodes || undefined,
-        search,
-        limit,
-        offset,
-        fields,
-      });
-
-      if (Array.isArray(remoteCourses)) {
-        // Cache full course objects locally only when not field-projected
-        if ((!fields || fields.length === 0) && remoteCourses.length > 0) {
-          try {
-            sqliteUpsertCoursesBatch(remoteCourses);
-          } catch {
-            // Non-fatal local cache refresh failure
-          }
-        }
-        return remoteCourses;
-      }
-    }
-
     return sqliteGetCourses({
       codes: effectiveCodes || undefined,
       search,
@@ -105,12 +77,7 @@ export class CourseRepository {
     if (!norm) return null;
 
     const localRows = sqliteGetCourses({ codes: [norm], limit: 1, offset: 0 });
-    if (localRows.length > 0) {
-      return localRows[0];
-    }
-
-    const remoteRows = await this.getCourses({ codes: [norm], limit: 1 });
-    return remoteRows[0] || null;
+    return localRows[0] || null;
   }
 
   /**

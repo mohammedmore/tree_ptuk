@@ -59,7 +59,7 @@
   --z-toast: 50;
 
   /* Shell Layout Dimensions */
-  --topbar-h: 46px; /* Contextual editorial header strip */
+  --topbar-h: 56px;
   --sidebar-w: 260px; /* Expanded editorial sidebar width */
   --sidebar-collapsed-w: 68px; /* Collapsed icon-only sidebar width */
   --control-h: 36px; /* Standard input & button height */

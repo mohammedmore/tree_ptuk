@@ -420,3 +420,34 @@ html[data-privacy-mask="true"] .privacy-sensitive {
     page-break-inside: avoid !important;
   }
 }
+
+.plan-canvas-controls {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.plan-canvas-controls .react-flow__controls-button {
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  width: 30px;
+  height: 30px;
+}
+
+.plan-canvas-controls .react-flow__controls-button:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.plan-canvas-controls .react-flow__controls-button:last-child {
+  border-bottom: none;
+}
+
+.plan-canvas-controls .react-flow__controls-button svg {
+  fill: currentColor;
+  max-width: 13px;
+  max-height: 13px;
+}

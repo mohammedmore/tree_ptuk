@@ -7,8 +7,6 @@ import {
   getSyncStatus,
   acquireSyncLock,
   releaseSyncLock,
-  batchUpsertToSupabase,
-  supabase,
 } from "../db.js";
 import {
   optimizeSqliteDb,
@@ -77,20 +75,8 @@ export async function runSyncCycle(_options = {}) {
       throw new Error("لم يتم إرجاع أي مواد أو شعب من خوادم خضوري.");
     }
 
-    // 3. Upsert into local database
+    // 3. Upsert into local SQLite database (single source of truth)
     const upsertStats = await upsertCatalogCourses(catalog);
-
-    // 4. Batch upsert into Supabase with retry handling
-    if (supabase) {
-      try {
-        console.log(
-          "☁️ مزامنة البيانات بالدفعات مع Supabase (Batch Upsert)...",
-        );
-        await batchUpsertToSupabase(catalog);
-      } catch (sbErr) {
-        console.warn("⚠️ تعذر التحديث في Supabase:", sbErr.message);
-      }
-    }
 
     const durationSeconds = Number(
       ((Date.now() - startTime) / 1000).toFixed(2),
@@ -145,33 +131,15 @@ export async function runSyncCycle(_options = {}) {
 }
 
 /**
- * Prunes expired shared schedules and runs SQLite maintenance (Item 140).
+ * Runs periodic SQLite maintenance and prunes expired security state.
  */
 export async function runDatabaseMaintenance() {
   console.log("🧹 بدء دورة الصيانة الدورية وتفريغ البيانات المنتهية...");
   optimizeSqliteDb();
   sqlitePruneExpiredSecurityState();
 
-  let prunedCount = 0;
-  if (supabase) {
-    try {
-      const { count, error } = await supabase
-        .from("shared_schedules")
-        .delete({ count: "exact" })
-        .lt("expires_at", new Date().toISOString());
-
-      if (!error && typeof count === "number") {
-        prunedCount = count;
-      }
-    } catch (err) {
-      console.warn("⚠️ Pruning expired shared schedules error:", err.message);
-    }
-  }
-
-  console.log(
-    `✨ اكتملت الصيانة الدورية بنجاح (تم تفريغ ${prunedCount} جدول منتهي الصلاحية).`,
-  );
-  return { success: true, prunedSharedSchedules: prunedCount };
+  console.log("✨ اكتملت الصيانة الدورية لقاعدة SQLite بنجاح.");
+  return { success: true, prunedSharedSchedules: 0 };
 }
 
 /**

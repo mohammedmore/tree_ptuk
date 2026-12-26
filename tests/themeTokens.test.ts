@@ -48,8 +48,8 @@ describe("Design System Tokens & 7 Curated Themes Verification", () => {
   describe("1. Structural Design Tokens (tokens.css)", () => {
     test("defines editorial shell dimensions correctly", () => {
       assert.ok(
-        tokensCss.includes("--topbar-h: 46px;"),
-        "Must define --topbar-h as 46px",
+        tokensCss.includes("--topbar-h: 56px;"),
+        "Must define --topbar-h as 56px",
       );
       assert.ok(
         tokensCss.includes("--sidebar-w: 260px;"),

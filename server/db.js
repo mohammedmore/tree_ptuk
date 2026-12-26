@@ -1,40 +1,16 @@
-import { createClient } from "@supabase/supabase-js";
 import { optimizeSqliteDb } from "./sqliteDb.js";
 import {
   initDatabaseStore as repoInitDatabaseStore,
   closeDatabaseStore as repoCloseDatabaseStore,
   getRepositories,
-  getSupabaseAdapter,
 } from "./repositories/index.js";
-
-function createDefaultSupabaseClient() {
-  if (
-    process.env.NODE_ENV === "test" &&
-    process.env.ALLOW_REMOTE_SUPABASE_IN_TEST !== "true"
-  ) {
-    return null;
-  }
-  const supabaseUrl = process.env.SUPABASE_URL?.trim();
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!supabaseUrl || !supabaseKey) return null;
-  try {
-    return createClient(supabaseUrl, supabaseKey);
-  } catch (err) {
-    console.warn("⚠️ Could not initialize Supabase client:", err.message);
-    return null;
-  }
-}
-
-let supabase = createDefaultSupabaseClient();
 
 /**
  * Explicitly and idempotently initializes the SQLite-WAL persistence store and repositories.
  * Zero import-time disk or SQLite side effects occur until this (or a db method) is called.
  */
 export async function initDatabaseStore(options = {}) {
-  const result = await repoInitDatabaseStore(options);
-  supabase = getSupabaseAdapter().getClient();
-  return result;
+  return repoInitDatabaseStore(options);
 }
 
 /**
@@ -162,16 +138,6 @@ export function getMajorCohortPlan(majorId, cohortYear) {
 }
 
 /**
- * Batch upserts catalog courses, sections, and blocks into Supabase with atomic RPC and retry fallback.
- */
-export async function batchUpsertToSupabase(catalog, batchSize = 500) {
-  return getRepositories().supabaseAdapter.batchUpsertCatalog(
-    catalog,
-    batchSize,
-  );
-}
-
-/**
  * Saves Academic Calendar payload to SQLite.
  */
 export function saveAcademicCalendar(calendarData) {
@@ -186,5 +152,3 @@ export function saveAcademicCalendar(calendarData) {
 export function getAcademicCalendar() {
   return getRepositories().calendarSyncRepository.getAcademicCalendar();
 }
-
-export { supabase };

@@ -9,7 +9,6 @@ import coursesRouter from "./routes/courses.js";
 import majorsRouter from "./routes/majors.js";
 import studentRouter from "./routes/student.js";
 import syncRouter from "./routes/sync.js";
-import registrationRouter from "./routes/registration.js";
 import calendarRouter from "./routes/calendar.js";
 import { startScheduler } from "./services/scheduler.js";
 import * as db from "./db.js";
@@ -34,8 +33,6 @@ import {
   globalLimiter,
   authLimiter,
   syncLimiter,
-  registrationLimiter,
-  concurrencyLimiter,
 } from "./middleware/rateLimiters.js";
 import { responseCompression } from "./middleware/compression.js";
 import { telemetryMiddleware } from "./middleware/telemetry.js";
@@ -186,13 +183,18 @@ app.use(globalLimiter);
 // ─── CSRF Verification for Mutating Requests ──────────────────────────────
 app.use(verifyCsrfOrigin(allowedOrigins));
 
-export { authLimiter, syncLimiter, registrationLimiter, globalLimiter };
+export { authLimiter, syncLimiter, globalLimiter };
 
-// ─── Prometheus Metrics Endpoint ──────────────────────────────────────────
-app.get("/metrics", (req, res) => {
-  res.setHeader("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
-  return res.send(toPrometheusFormat());
-});
+// ─── Prometheus Metrics Endpoint (Admin Only) ─────────────────────────────
+app.get(
+  "/metrics",
+  authenticateStudentSession,
+  requireAdminAuth,
+  (req, res) => {
+    res.setHeader("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
+    return res.send(toPrometheusFormat());
+  },
+);
 
 // ─── Health & Metrics Endpoint ──────────────────────────────────────────
 app.get("/api/health", (req, res) => {
@@ -214,7 +216,7 @@ app.get("/api/health", (req, res) => {
       sqliteHealthy && circuitStatus.state !== "OPEN" ? "healthy" : "degraded",
     timestamp: new Date().toISOString(),
     database: {
-      engine: "SQLite (better-sqlite3) + Supabase",
+      engine: "SQLite (better-sqlite3)",
       sqliteHealthy,
       metrics: sqliteMetrics,
     },
@@ -241,6 +243,8 @@ app.get("/api/health/live", (req, res) => {
 });
 
 // ─── Readiness Probe ──────────────────────────────────────────────────────
+// Readiness depends strictly on local SQLite availability; upstream Edugate outages
+// must not mark this server unready since the planner operates from local cache.
 app.get("/api/health/ready", (req, res) => {
   let sqliteHealthy = false;
   try {
@@ -250,7 +254,7 @@ app.get("/api/health/ready", (req, res) => {
   } catch {}
 
   const circuitStatus = edugateCircuitBreaker.getStatus();
-  const isReady = sqliteHealthy && circuitStatus.state !== "OPEN";
+  const isReady = sqliteHealthy;
 
   return res.status(isReady ? 200 : 503).json({
     status: isReady ? "ready" : "not_ready",
@@ -295,12 +299,6 @@ app.use("/api/majors", majorsRouter);
 app.use("/api/student", studentRouter);
 app.use("/api/sync", syncRouter);
 app.use("/api/calendar", calendarRouter);
-app.use(
-  "/api/registration",
-  registrationLimiter,
-  concurrencyLimiter,
-  registrationRouter,
-);
 
 // Legacy backward-compatibility routes
 app.post("/api/sync-ptuk", (req, res, next) => {

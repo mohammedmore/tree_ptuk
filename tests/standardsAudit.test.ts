@@ -313,7 +313,6 @@ describe("Global Standards Verification Suite (Milestone M2)", () => {
         "server/services/studentPortalService.js",
         "src/App.tsx",
         "src/components/modals/WeeklyScheduleModal.tsx",
-        "src/pages/RegistrationPage.tsx",
         "src/pages/CoursesPage.tsx",
         "src/pages/SemesterPlanningPage.tsx",
         "src/pages/GPAPage.tsx",
@@ -487,9 +486,6 @@ describe("Global Standards Verification Suite (Milestone M2)", () => {
         "src/pages/courses/GpaImpactModal.tsx",
         "src/pages/courses/SeatTrackingModal.tsx",
         "src/pages/gpa/WhatIfCoursePickerModal.tsx",
-        "src/pages/registration/RegistrationActionModals.tsx",
-        "src/pages/registration/RegistrationInspectModals.tsx",
-        "src/pages/registration/SectionBrowserModal.tsx",
         "src/pages/schedule/SectionDetailsModal.tsx",
         "src/pages/semesterPlanning/ClearSemesterModal.tsx",
         "src/pages/semesterPlanning/MobilePlannedSheet.tsx",
@@ -503,21 +499,7 @@ describe("Global Standards Verification Suite (Milestone M2)", () => {
       }
     });
 
-    test("dynamic seat watcher alerts and status toasts include aria-live regions", () => {
-      const seatWatcherContent = fs.readFileSync(
-        path.join(
-          SRC_DIR,
-          "components",
-          "registration",
-          "SeatWatcherPanel.tsx",
-        ),
-        "utf8",
-      );
-      assert.ok(
-        seatWatcherContent.includes("aria-live"),
-        "SeatWatcherPanel.tsx must include aria-live region for real-time seat alerts",
-      );
-
+    test("status toasts include aria-live regions", () => {
       const undoToastContent = fs.readFileSync(
         path.join(SRC_DIR, "components", "common", "UndoToast.tsx"),
         "utf8",
@@ -525,15 +507,6 @@ describe("Global Standards Verification Suite (Milestone M2)", () => {
       assert.ok(
         undoToastContent.includes("aria-live"),
         "UndoToast.tsx must include aria-live region",
-      );
-
-      const regPageContent = fs.readFileSync(
-        path.join(SRC_DIR, "pages", "RegistrationPage.tsx"),
-        "utf8",
-      );
-      assert.ok(
-        regPageContent.includes("aria-live"),
-        "RegistrationPage.tsx toast announcements must include aria-live",
       );
 
       const appContent = fs.readFileSync(path.join(SRC_DIR, "App.tsx"), "utf8");
@@ -597,81 +570,13 @@ describe("Global Standards Verification Suite (Milestone M2)", () => {
         `Emerald-600 (${emerald600Ratio}:1) fails WCAG AA threshold`,
       );
     });
-
-    test("form input labeling audit enforces htmlFor/id associations in PlanItemsTable.tsx and RegistrationPage.tsx", () => {
-      const tableContent = fs.readFileSync(
-        path.join(SRC_DIR, "components", "registration", "PlanItemsTable.tsx"),
-        "utf8",
-      );
-      const tableLabelTags = tableContent.match(/<label\b[\s\S]*?>/g) || [];
-      const tableLabels = tableLabelTags.filter(
-        (tag) => !tag.includes("htmlFor"),
-      );
-      assert.equal(
-        tableLabels.length,
-        0,
-        `PlanItemsTable.tsx must have 0 disconnected <label> tags without htmlFor, found ${tableLabels.length}`,
-      );
-      assert.ok(
-        tableContent.includes("htmlFor={primarySectionInputId}") &&
-          tableContent.includes("htmlFor={reserveSectionInputId}"),
-        "PlanItemsTable.tsx must bind htmlFor to primarySectionInputId and reserveSectionInputId",
-      );
-
-      const regDir = path.join(SRC_DIR, "pages", "registration");
-      const regFiles = [
-        path.join(SRC_DIR, "pages", "RegistrationPage.tsx"),
-        ...fs
-          .readdirSync(regDir)
-          .filter((f) => f.endsWith(".tsx"))
-          .map((f) => path.join(regDir, f)),
-      ];
-      for (const filePath of regFiles) {
-        const content = fs.readFileSync(filePath, "utf8");
-        const regLabelTags = content.match(/<label\b[\s\S]*?>/g) || [];
-        const unlinkedLabels = regLabelTags.filter(
-          (tag) => !tag.includes("htmlFor"),
-        );
-        assert.equal(
-          unlinkedLabels.length,
-          0,
-          `${path.relative(ROOT_DIR, filePath)} must have 0 disconnected <label> tags without htmlFor, found ${unlinkedLabels.length}`,
-        );
-      }
-    });
   });
 
   // =========================================================================
   // 5. OWASP ASVS Security Standards Audit
   // =========================================================================
   describe("5. OWASP ASVS Security Standards", () => {
-    test("OWASP A01 / BOLA audit: registration route enforces authenticateStudentSession and strict demoMode isolation", () => {
-      const regRoutePath = path.join(SERVER_DIR, "routes", "registration.js");
-      const regRouteContent = fs.readFileSync(regRoutePath, "utf8");
-
-      // Old bypass condition must be gone
-      assert.equal(
-        regRouteContent.includes(
-          "if (req.studentSession && !options.demoMode)",
-        ),
-        false,
-        "registration.js must NOT contain the old BOLA bypass condition",
-      );
-
-      // Must import and enforce authenticateStudentSession + authorizeRegistrationAccess
-      assert.ok(
-        regRouteContent.includes("authenticateStudentSession"),
-        "registration.js must use authenticateStudentSession middleware",
-      );
-      assert.ok(
-        regRouteContent.includes("function authorizeRegistrationAccess") &&
-          regRouteContent.includes(
-            "allowDemo && demoMode === true && !hasPassword",
-          ) &&
-          regRouteContent.includes("if (!req.studentSession)"),
-        "registration.js must enforce authorizeRegistrationAccess with strict demoMode === true isolation",
-      );
-
+    test("OWASP A01 / BOLA audit: security middleware verifies JWT session tokens", () => {
       const secMiddlewarePath = path.join(
         SERVER_DIR,
         "middleware",
@@ -859,20 +764,6 @@ describe("Global Standards Verification Suite (Milestone M2)", () => {
         explanationSource,
         /\? \(DESCRIPTIONS\[id\] \?\? null\)\s*:\s*null;/,
       );
-    });
-
-    test("student-facing registration diagnostics are gated to admins or development", () => {
-      const registrationHeader = fs.readFileSync(
-        path.join(SRC_DIR, "pages", "registration", "RegistrationHeader.tsx"),
-        "utf8",
-      );
-
-      assert.match(
-        registrationHeader,
-        /isAdmin \|\| \(typeof import\.meta !== "undefined" && import\.meta\.env\?\.DEV\)/,
-      );
-      assert.match(registrationHeader, /البوابة متاحة/);
-      assert.match(registrationHeader, /البوابة غير متاحة/);
     });
   });
 });

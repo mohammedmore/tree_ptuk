@@ -2,10 +2,8 @@ import express from "express";
 import {
   getSyncStatus,
   upsertCatalogCourses,
-  batchUpsertToSupabase,
   acquireSyncLock,
   releaseSyncLock,
-  supabase,
 } from "../db.js";
 import { runSyncCycle } from "../services/scheduler.js";
 import scrapePTUKSchedules from "../services/scrapers/ptukScraper.js";
@@ -121,25 +119,11 @@ router.post(
 
       const upsertStats = await upsertCatalogCourses(catalog);
 
-      // Also update Supabase in batches if configured
-      let supabaseResult = null;
-      if (supabase) {
-        try {
-          supabaseResult = await batchUpsertToSupabase(catalog);
-        } catch (sbErr) {
-          console.warn(
-            "⚠️ تحذير: فشل تحديث Supabase، تم الاكتفاء بالتخزين المحلي:",
-            sbErr.message,
-          );
-        }
-      }
-
       return res.json({
         success: true,
         message: `تمت مزامنة ${upsertStats.insertedCourses} مساق بنجاح.`,
         stats: {
           ...upsertStats,
-          supabase: supabaseResult,
         },
       });
     } catch (err) {
