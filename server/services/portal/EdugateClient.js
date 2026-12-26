@@ -14,7 +14,10 @@ import {
 } from "./TranscriptParser.js";
 import { CurriculumBuilder } from "./CurriculumBuilder.js";
 import { DemoProfileGenerator } from "./DemoProfileGenerator.js";
-import { normalizeEdugateMajorPlan } from "../majorPlanParser.js";
+import {
+  EDUGATE_PLAN_SOURCE,
+  normalizeEdugateMajorPlan,
+} from "../majorPlanParser.js";
 import { parseExemptionExamRows } from "../exemptionExamParser.js";
 import {
   domExtractLandingMetadata,
@@ -319,6 +322,9 @@ export class EdugateClient {
       const existing = this.getStudentRecord(normId);
       if (
         existing &&
+        existing.planSource === EDUGATE_PLAN_SOURCE &&
+        Array.isArray(existing.planCourses) &&
+        existing.planCourses.length > 0 &&
         existing.authHash &&
         (await verifyStudentPassword(rawPassword, existing.authHash))
       ) {
@@ -635,6 +641,7 @@ export class EdugateClient {
 
           // 3.7. Scrape Major Plan (/student/majorPlan)
           let scrapedPlanCourses = [];
+          let scrapedPlanSource = null;
           let scrapedMajorCategoryRequirements = {};
           let scrapedMajorTotalCredits = 0;
           try {
@@ -753,6 +760,7 @@ export class EdugateClient {
                 : scrapedPlanResult,
             );
             scrapedPlanCourses = normalizedPlan.courses;
+            scrapedPlanSource = normalizedPlan.source;
             scrapedMajorCategoryRequirements =
               normalizedPlan.categoryRequirements;
             scrapedMajorTotalCredits = normalizedPlan.totalDegreeCredits;
@@ -787,6 +795,7 @@ export class EdugateClient {
               scrapedDegree,
               structuredSemesters,
               scrapedPlanCourses,
+              scrapedPlanSource,
               scrapedMajorCategoryRequirements,
               scrapedMajorTotalCredits,
               passedCourseIds,
@@ -913,6 +922,7 @@ export class EdugateClient {
             financialBalance: financialBalance || "0",
             earnedCredits: curriculum.earnedCredits,
             totalCredits: curriculum.finalTotalCredits,
+            planSource: curriculum.planSource || scrapedPlanSource || undefined,
             gpa: curriculum.gpa,
             courseGrades,
             planCourses: curriculum.coursesWithStatus,
@@ -968,7 +978,13 @@ export class EdugateClient {
       }
 
       const existingSaved = this.getStudentRecord(normId);
-      if (existingSaved && existingSaved.isLiveEdugate) {
+      if (
+        existingSaved &&
+        existingSaved.isLiveEdugate &&
+        existingSaved.planSource === EDUGATE_PLAN_SOURCE &&
+        Array.isArray(existingSaved.planCourses) &&
+        existingSaved.planCourses.length > 0
+      ) {
         if (
           rawPassword &&
           existingSaved.authHash &&

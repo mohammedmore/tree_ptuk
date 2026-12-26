@@ -4,8 +4,8 @@
   "description": "نظام تخطيط المساقات وحساب المعدل التراكمي وجدولة المواد لطلبة جامعة فلسطين التقنية - خضوري",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#047857",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "dir": "rtl",
   "lang": "ar",
   "icons": [

@@ -312,7 +312,7 @@ export class ThemeManager {
   }
 
   public get currentTheme(): ThemeMode {
-    if (typeof window === "undefined") return "light";
+    if (typeof window === "undefined") return "oled-pitch-black";
     try {
       const stored = localStorage.getItem(THEME_STORAGE_KEY);
       if (stored && ALL_THEME_MODES.includes(stored as ThemeMode)) {
@@ -322,7 +322,7 @@ export class ThemeManager {
       // Fallback on storage errors
     }
 
-    return "light";
+    return "oled-pitch-black";
   }
 
   public getTheme(): ThemeMode {
@@ -367,7 +367,7 @@ export class ThemeManager {
     if (typeof window === "undefined") return;
     const targetTheme = ALL_THEME_MODES.includes(theme)
       ? theme
-      : "ptuk-editorial";
+      : "oled-pitch-black";
     try {
       localStorage.setItem(THEME_STORAGE_KEY, targetTheme);
     } catch (err) {
@@ -470,7 +470,7 @@ export class ThemeManager {
     if (typeof window !== "undefined") {
       try {
         localStorage.removeItem(CUSTOM_TOKENS_STORAGE_KEY);
-        localStorage.setItem(THEME_STORAGE_KEY, "ptuk-editorial");
+        localStorage.setItem(THEME_STORAGE_KEY, "oled-pitch-black");
       } catch (err) {
         console.warn(
           "Failed to reset custom theme tokens in localStorage:",
@@ -479,7 +479,7 @@ export class ThemeManager {
       }
     }
     this.clearCustomTokenStyles();
-    this.setTheme("ptuk-editorial");
+    this.setTheme("oled-pitch-black");
   }
 
   public exportThemeJson(): string {
@@ -615,7 +615,7 @@ export class ThemeManager {
     const metaTheme = document.querySelector?.('meta[name="theme-color"]');
     if (!metaTheme) return;
 
-    let color = "#F8F7F3";
+    let color = "#000000";
     switch (theme) {
       case "oled":
       case "oled-pitch-black":
@@ -642,15 +642,17 @@ export class ThemeManager {
         break;
       case "custom": {
         const tokens = this.getCustomTokens();
-        color = tokens.bg || tokens["--bg"] || "#F8F7F3";
+        color = tokens.bg || tokens["--bg"] || "#000000";
         break;
       }
       case "ptuk-editorial":
         color = "#F8F7F3";
         break;
       case "light":
-      default:
         color = "#F7F8FA";
+        break;
+      default:
+        color = "#000000";
         break;
     }
     metaTheme.setAttribute("content", color);

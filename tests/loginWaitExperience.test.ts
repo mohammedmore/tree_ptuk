@@ -130,7 +130,7 @@ test("Fast Cache 0-Second Authentication: retrieves existing student in 0 second
   const testPassword = "CampusPassword#99";
   const authHash = await hashStudentPassword(testPassword);
 
-  // Pre-seed a cached student record
+  // Pre-seed a cached student record with verified Edugate plan
   saveStudentRecord(testStudentId, {
     studentId: testStudentId,
     studentName: "طالب مجتهد",
@@ -140,6 +140,17 @@ test("Fast Cache 0-Second Authentication: retrieves existing student in 0 second
     gpa: 88.5,
     passedCourseIds: ["19030101", "15200101"],
     registeredCourseIds: ["19030201"],
+    planSource: "edugate_major_plan",
+    planCourses: [
+      {
+        id: "19030101",
+        code: "19030101",
+        name: "مقدمة في البرمجة",
+        credits: 3,
+        category: "متطلب تخصص إجباري",
+        prerequisites: [],
+      },
+    ],
     isLiveEdugate: true,
     authHash,
   });
@@ -153,6 +164,7 @@ test("Fast Cache 0-Second Authentication: retrieves existing student in 0 second
 
   assert.ok(cachedResult, "Must return student record");
   assert.equal(cachedResult.fromCache, true, "Must flag fromCache as true");
+  assert.equal(cachedResult.planSource, "edugate_major_plan");
   assert.equal(cachedResult.studentId, testStudentId);
   assert.equal(cachedResult.studentName, "طالب مجتهد");
   assert.ok(

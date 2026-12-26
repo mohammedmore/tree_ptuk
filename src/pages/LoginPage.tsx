@@ -1,5 +1,5 @@
 import React, { useState, useRef } from "react";
-import { AlertCircle, Lock, FlaskConical } from "lucide-react";
+import { AlertCircle, Lock } from "lucide-react";
 import { formatUserError, FormattedError } from "../utils/errorHandler";
 import {
   syncStudentProfile,
@@ -37,7 +37,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
-  const [demoMode, setDemoMode] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [syncStage, setSyncStage] = useState<SyncStageId>("verify");
   const [isSuccess, setIsSuccess] = useState(false);
@@ -91,7 +90,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       usernameInputRef.current?.focus();
       return;
     }
-    if (!demoMode && !password) {
+    if (!password) {
       setPasswordError("أدخل كلمة المرور للدخول الحي عبر بوابة Edugate.");
       passwordInputRef.current?.focus();
       return;
@@ -121,13 +120,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       setSyncStage("record");
       const profile = await syncStudentProfile(
         cleanUser,
-        demoMode ? password || "demo" : password,
-        demoMode,
+        password,
+        false,
         controller.signal,
       );
 
       setSyncStage("plan");
-      if (profile.fromCache || demoMode || Date.now() - startTime < 800) {
+      if (profile.fromCache || Date.now() - startTime < 800) {
         setSyncStage("ready");
         onLoginSuccess(profile);
         return;
@@ -255,31 +254,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           />
         ) : !showRetrieveInline ? (
           <>
-            <div
-              className={cn(
-                "mb-3.5 p-3 rounded-[var(--r-control)] border text-[12.5px] flex items-start gap-2.5",
-                demoMode
-                  ? "bg-amber-500/10 border-amber-500/30 text-[var(--text)]"
-                  : "bg-[var(--sunken)] border-[var(--line-control)] text-[var(--text-2)]",
-              )}
-            >
-              {demoMode ? (
-                <FlaskConical
-                  size={16}
-                  className="text-amber-800 dark:text-amber-300 shrink-0 mt-0.5"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Lock
-                  size={16}
-                  className="text-emerald-700 dark:text-emerald-300 shrink-0 mt-0.5"
-                  aria-hidden="true"
-                />
-              )}
+            <div className="mb-3.5 p-3 rounded-[var(--r-control)] border text-[12.5px] flex items-start gap-2.5 bg-[var(--sunken)] border-[var(--line-control)] text-[var(--text-2)]">
+              <Lock
+                size={16}
+                className="text-emerald-700 dark:text-emerald-300 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
               <p className="m-0 leading-relaxed text-[12.5px]">
-                {demoMode
-                  ? "الوضع التجريبي مفعّل: سيتم إنشاء ملف طالب تجريبي محاكي للتجربة السريعة دون الاتصال ببوابة الجامعة (Edugate)."
-                  : "المزامنة الحية مع Edugate: بيانات الدخول مشفرة وتُعالج مباشرة مع بوابة الجامعة دون تخزين كلمة مرورك على أي خادم."}
+                المزامنة الحية مع Edugate: بيانات الدخول مشفرة وتُعالج مباشرة مع
+                بوابة الجامعة دون تخزين كلمة مرورك على أي خادم.
               </p>
             </div>
 
@@ -335,9 +318,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   htmlFor="password-input"
                   className="block text-[13px] font-medium text-[var(--text-2)] mb-1.5"
                 >
-                  {demoMode
-                    ? "كلمة المرور (اختياري في الوضع التجريبي)"
-                    : "كلمة مرور بوابة Edugate"}
+                  كلمة مرور بوابة Edugate
                 </label>
                 <div className="relative">
                   <input
@@ -405,26 +386,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     تذكر الحساب
                   </label>
                 </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    id="demo-mode-toggle"
-                    type="checkbox"
-                    checked={demoMode}
-                    onChange={(e) => {
-                      const next = e.target.checked;
-                      setDemoMode(next);
-                      if (next && passwordError) setPasswordError("");
-                    }}
-                    className="w-4 h-4 rounded-[4px] border-[var(--line-control)] text-[var(--accent)] accent-[var(--accent)] cursor-pointer"
-                  />
-                  <label
-                    htmlFor="demo-mode-toggle"
-                    className="text-[13px] text-[var(--text-2)] cursor-pointer select-none"
-                  >
-                    الوضع التجريبي (Demo)
-                  </label>
-                </div>
               </div>
 
               <button
@@ -433,7 +394,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 aria-busy={isLoading}
                 className="w-full h-[var(--control-h)] px-4 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] font-medium text-[15px] rounded-[var(--r-control)] transition-colors cursor-pointer flex items-center justify-center mt-2 disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                {demoMode ? "دخول بالوضع التجريبي" : "دخول وجلب السجل"}
+                دخول وجلب السجل
               </button>
             </form>
           </>

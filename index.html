@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="oled-pitch-black" class="dark oled-black">
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark light" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://va.vercel-scripts.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self';"
@@ -15,10 +15,13 @@
       name="description"
       content="المنصة الأكاديمية الذكية الشاملة لطلبة جامعة فلسطين التقنية - خضوري: تخطيط الفصول، تدقيق التخرج، حساب المعدل، وجدولة التسجيل الفصلي."
     />
-    <meta name="theme-color" content="#F7F8FA" />
+    <meta name="theme-color" content="#000000" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -31,10 +34,23 @@
         try {
           t = localStorage.getItem("theme");
         } catch (e) {}
-        if (!t) t = "light";
-        document.documentElement.dataset.theme = t;
-        document.documentElement.classList.toggle("dark", t === "dark");
-        var bg = t === "dark" ? "#09090B" : "#F7F8FA";
+        if (!t) t = "oled-pitch-black";
+        var attr = t === "oled" ? "oled-black" : t;
+        document.documentElement.dataset.theme = attr;
+        var isOled =
+          t === "oled" || t === "oled-black" || t === "oled-pitch-black";
+        var isDark =
+          isOled ||
+          t === "dark" ||
+          t === "warm-espresso" ||
+          t === "nordic-pine" ||
+          t === "deep-forest" ||
+          t === "midnight-forest" ||
+          t === "oxford-blue" ||
+          t === "deep-navy";
+        document.documentElement.classList.toggle("dark", isDark);
+        document.documentElement.classList.toggle("oled-black", isOled);
+        var bg = isOled ? "#000000" : isDark ? "#09090B" : "#F7F8FA";
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute("content", bg);
       })();

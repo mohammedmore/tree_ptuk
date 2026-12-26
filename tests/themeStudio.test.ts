@@ -367,7 +367,25 @@ describe("Theme Studio & ThemeManager Engine Verification (Milestone 2)", () => 
 
   // 4. Reset functionality
   describe("4. Reset Functionality", () => {
-    test("resetToDefault() restores ptuk-editorial, clears custom overrides and storage", () => {
+    test("initializes to oled-pitch-black by default when no theme is stored", () => {
+      assert.equal(themeMgr.currentTheme, "oled-pitch-black");
+      assert.equal(themeMgr.isDarkMode, true);
+      assert.equal(themeMgr.isOled, true);
+      assert.equal(
+        mockDocument.documentElement.dataset.theme,
+        "oled-pitch-black",
+      );
+      assert.equal(
+        mockDocument.documentElement.classList.contains("dark"),
+        true,
+      );
+      assert.equal(
+        mockDocument.documentElement.classList.contains("oled-black"),
+        true,
+      );
+    });
+
+    test("resetToDefault() restores oled-pitch-black, clears custom overrides and storage", () => {
       themeMgr.setCustomTokens({
         bg: "#1A1A1A",
         surface: "#262626",
@@ -381,17 +399,17 @@ describe("Theme Studio & ThemeManager Engine Verification (Milestone 2)", () => 
 
       themeMgr.resetToDefault();
 
-      assert.equal(themeMgr.currentTheme, "ptuk-editorial");
+      assert.equal(themeMgr.currentTheme, "oled-pitch-black");
       assert.equal(
         mockDocument.documentElement.dataset.theme,
-        "ptuk-editorial",
+        "oled-pitch-black",
       );
       assert.equal(
         mockStorage.getItem("ptuk_custom_theme_tokens"),
         null,
         "Custom tokens must be removed from localStorage",
       );
-      assert.equal(mockStorage.getItem("theme"), "ptuk-editorial");
+      assert.equal(mockStorage.getItem("theme"), "oled-pitch-black");
 
       // Verify DOM style property overrides are cleared
       const style = mockDocument.documentElement.style;
@@ -403,7 +421,11 @@ describe("Theme Studio & ThemeManager Engine Verification (Milestone 2)", () => 
 
       assert.equal(
         mockDocument.documentElement.classList.contains("dark"),
-        false,
+        true,
+      );
+      assert.equal(
+        mockDocument.documentElement.classList.contains("oled-black"),
+        true,
       );
       assert.deepEqual(themeMgr.getCustomTokens(), {});
     });

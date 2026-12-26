@@ -107,7 +107,7 @@ export const SemesterPlanningPage: React.FC<SemesterPlanningPageProps> = (
         <div className="flex-1 flex flex-col md:flex-row divide-y md:divide-y-0 md:divide-x md:divide-x-reverse divide-[var(--line)] overflow-hidden min-h-0">
           <div
             data-feature-tour="semester-course-pool semester-course-details"
-            className="flex-1 min-w-0"
+            className="flex-1 md:flex-none md:w-[54%] lg:w-[52%] flex flex-col min-w-0 min-h-0 overflow-hidden"
           >
             <AvailableCoursesPanel
               searchQuery={vm.searchQuery}
@@ -138,7 +138,7 @@ export const SemesterPlanningPage: React.FC<SemesterPlanningPageProps> = (
 
           <div
             data-feature-tour="semester-schedule semester-summary"
-            className="flex-1 min-w-0"
+            className="hidden md:flex md:w-[46%] lg:w-[48%] flex-col min-w-0 min-h-0 overflow-hidden"
           >
             <PlannedCoursesPanel
               activeSemester={vm.activeSemester}

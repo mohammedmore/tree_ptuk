@@ -76,7 +76,7 @@ export const AvailableCoursesPanel: React.FC<AvailableCoursesPanelProps> = ({
   const isActiveSemesterLocked = lockedSemesters.has(activeSemester);
 
   return (
-    <section className="flex-1 md:w-[60%] flex flex-col bg-[var(--bg)] min-h-0 overflow-hidden">
+    <section className="flex-1 w-full flex flex-col bg-[var(--bg)] min-h-0 overflow-hidden">
       <div className="p-3 sm:p-4 border-b border-[var(--line)] space-y-2.5 bg-[var(--bg)] shrink-0">
         <div className="relative">
           <Search

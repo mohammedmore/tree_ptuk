@@ -67,7 +67,7 @@ export const PlannedCoursesPanel: React.FC<PlannedCoursesPanelProps> = ({
   const isLocked = lockedSemesters.has(activeSemester);
 
   return (
-    <section className="hidden md:flex md:w-[40%] flex-col bg-[var(--surface)] min-h-0 overflow-hidden">
+    <section className="hidden md:flex w-full flex-1 flex-col bg-[var(--surface)] min-h-0 overflow-hidden">
       <div className="p-3 sm:p-4 border-b border-[var(--line)] flex items-center justify-between shrink-0 gap-2">
         <div className="flex items-center gap-2 min-w-0 flex-wrap">
           <h2 className="text-[15px] sm:text-[16px] font-bold text-[var(--text)] truncate m-0">

@@ -9,6 +9,7 @@ import {
   getCourses,
 } from "../../db.js";
 import { AI_CURRICULUM_COURSES } from "../../majorsData.js";
+import { EDUGATE_PLAN_SOURCE } from "../majorPlanParser.js";
 import { isRemedialCourseCode } from "./TranscriptParser.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -505,6 +506,7 @@ export class CurriculumBuilder {
     scrapedDegree = "",
     structuredSemesters = [],
     scrapedPlanCourses = [],
+    scrapedPlanSource = null,
     scrapedMajorCategoryRequirements = {},
     scrapedMajorTotalCredits = 0,
     passedCourseIds = new Set(),
@@ -548,10 +550,12 @@ export class CurriculumBuilder {
     const baseMajor = existingCohortPlan || this.getMajorById(majorId);
 
     let baseCourses = [];
+    let planSource = null;
     if (Array.isArray(scrapedPlanCourses) && scrapedPlanCourses.length > 0) {
       console.log(
         `📋 تم استخدام الخطة المسحوبة مباشرة من بوابة الطالب (${scrapedPlanCourses.length} مادة).`,
       );
+      planSource = scrapedPlanSource || EDUGATE_PLAN_SOURCE;
       baseCourses = applyCurriculumPrerequisitesAndSemesters(
         scrapedPlanCourses,
         majorId,
@@ -567,6 +571,7 @@ export class CurriculumBuilder {
       console.log(
         `📦 استخدام الخطة المعتمدة المحفوظة للتخصص: ${majorName} (${baseMajor.courses.length} مادة).`,
       );
+      planSource = baseMajor.planSource || null;
       baseCourses = applyCurriculumPrerequisitesAndSemesters(
         baseMajor.courses,
         majorId,
@@ -983,6 +988,7 @@ export class CurriculumBuilder {
       categoryRequirements: calculatedCategoryReqs,
       description: `الخطة الاسترشادية العامة لتخصص ${majorName} (دفعة ${resolvedCohort})`,
       courses: cleanGeneralCourses,
+      ...(planSource ? { planSource } : {}),
       updatedAt: new Date().toISOString(),
     };
 
@@ -1001,6 +1007,7 @@ export class CurriculumBuilder {
       finalTotalCredits,
       resolvedDegree,
       calculatedCategoryReqs,
+      planSource,
     };
   }
 }
