@@ -15,12 +15,16 @@ if (!rootElement) {
   throw new Error('Could not find the application root element "#root".');
 }
 
+const isVercelHost =
+  typeof window !== "undefined" &&
+  window.location.hostname.endsWith(".vercel.app");
+
 createRoot(rootElement).render(
   <StrictMode>
     <ErrorBoundary>
       <App />
-      <Analytics />
-      <SpeedInsights />
+      {isVercelHost && <Analytics />}
+      {isVercelHost && <SpeedInsights />}
     </ErrorBoundary>
   </StrictMode>,
 );

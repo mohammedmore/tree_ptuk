@@ -114,13 +114,20 @@ export interface StudentSyncProfile {
 }
 
 export const EDUGATE_PLAN_SOURCE = "edugate_major_plan";
+export const EDUGATE_LIVE_CURRICULUM_SOURCE = "edugate_live_curriculum";
+
+export function isVerifiedEdugatePlanSource(source?: string | null): boolean {
+  return (
+    source === EDUGATE_PLAN_SOURCE || source === EDUGATE_LIVE_CURRICULUM_SOURCE
+  );
+}
 
 export function hasVerifiedEdugatePlan(
   profile: Partial<StudentSyncProfile> | null | undefined,
 ): boolean {
   return Boolean(
     profile?.isLiveEdugate === true &&
-    profile.planSource === EDUGATE_PLAN_SOURCE &&
+    isVerifiedEdugatePlanSource(profile.planSource) &&
     Array.isArray(profile.planCourses) &&
     profile.planCourses.length > 0,
   );

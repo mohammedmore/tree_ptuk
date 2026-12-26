@@ -19,6 +19,7 @@ import { DemoProfileGenerator } from "./portal/DemoProfileGenerator.js";
 import { EdugateClient } from "./portal/EdugateClient.js";
 import {
   EDUGATE_PLAN_SOURCE,
+  EDUGATE_LIVE_CURRICULUM_SOURCE,
   normalizeEdugateMajorPlan,
 } from "./majorPlanParser.js";
 
@@ -54,5 +55,6 @@ export {
   DemoProfileGenerator,
   EdugateClient,
   EDUGATE_PLAN_SOURCE,
+  EDUGATE_LIVE_CURRICULUM_SOURCE,
   normalizeEdugateMajorPlan,
 };

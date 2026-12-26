@@ -1,4 +1,5 @@
 export const EDUGATE_PLAN_SOURCE: "edugate_major_plan";
+export const EDUGATE_LIVE_CURRICULUM_SOURCE: "edugate_live_curriculum";
 
 export interface NormalizedEdugateCourse {
   id: string;

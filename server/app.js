@@ -65,6 +65,8 @@ app.use(
           "https://*.supabase.co",
           "wss://*.supabase.co",
           "https://va.vercel-scripts.com",
+          "https://fonts.googleapis.com",
+          "https://fonts.gstatic.com",
         ],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"],
@@ -313,13 +315,27 @@ app.use("/api", (req, res) => {
   });
 });
 
+// ─── Non-Vercel Host Analytics No-Op ──────────────────────────────────────
+app.use("/_vercel", (_req, res) => {
+  return res.status(200).type("application/javascript").send("");
+});
+
 // ─── Conditional Production Static Serving & SPA Fallback ─────────────────
 const __appDir = dirname(fileURLToPath(import.meta.url));
 const distDir = join(__appDir, "..", "dist");
 const distIndexPath = join(distDir, "index.html");
 
 if (existsSync(distIndexPath)) {
-  app.use(express.static(distDir, { index: "index.html" }));
+  app.use(
+    express.static(distDir, {
+      index: "index.html",
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith("sw.js") || filePath.endsWith("index.html")) {
+          res.setHeader("Cache-Control", "no-cache, must-revalidate");
+        }
+      },
+    }),
+  );
   app.get("*", (req, res, next) => {
     if (
       req.path.startsWith("/api") ||
@@ -328,6 +344,7 @@ if (existsSync(distIndexPath)) {
     ) {
       return next();
     }
+    res.setHeader("Cache-Control", "no-cache, must-revalidate");
     return res.sendFile(distIndexPath);
   });
 }

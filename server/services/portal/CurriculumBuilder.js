@@ -9,7 +9,10 @@ import {
   getCourses,
 } from "../../db.js";
 import { AI_CURRICULUM_COURSES } from "../../majorsData.js";
-import { EDUGATE_PLAN_SOURCE } from "../majorPlanParser.js";
+import {
+  EDUGATE_PLAN_SOURCE,
+  EDUGATE_LIVE_CURRICULUM_SOURCE,
+} from "../majorPlanParser.js";
 import { isRemedialCourseCode } from "./TranscriptParser.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -514,6 +517,7 @@ export class CurriculumBuilder {
     failedCourseIds = new Set(),
     courseGrades = {},
     parsedGpa = null,
+    isLiveEdugate = false,
   }) {
     const allTranscriptCourses = structuredSemesters.flatMap(
       (s) => s.courses || [],
@@ -752,6 +756,10 @@ export class CurriculumBuilder {
         majorId,
         majorName,
       );
+    }
+
+    if (!planSource && isLiveEdugate && baseCourses.length > 0) {
+      planSource = EDUGATE_LIVE_CURRICULUM_SOURCE;
     }
 
     const baseCourseIds = new Set(baseCourses.map((c) => c.id || c.code));

@@ -16,6 +16,7 @@ import { CurriculumBuilder } from "./CurriculumBuilder.js";
 import { DemoProfileGenerator } from "./DemoProfileGenerator.js";
 import {
   EDUGATE_PLAN_SOURCE,
+  EDUGATE_LIVE_CURRICULUM_SOURCE,
   normalizeEdugateMajorPlan,
 } from "../majorPlanParser.js";
 import { parseExemptionExamRows } from "../exemptionExamParser.js";
@@ -30,40 +31,48 @@ import {
   cleanStudentName,
 } from "./edugateDomExtractors.js";
 
+function isVerifiedEdugatePlanSource(source) {
+  return (
+    source === EDUGATE_PLAN_SOURCE || source === EDUGATE_LIVE_CURRICULUM_SOURCE
+  );
+}
+
 const EDUGATE_LOGIN_URLS = [
   "https://edugate.ptuk.edu.ps/faces/ui/login.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/guest/login.xhtml",
 ];
 const EDUGATE_TRANSCRIPT_URLS = [
-  "https://edugate.ptuk.edu.ps/student/transcript",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/transcript/index.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/stu/transcript.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/marks/index.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/academicRecord/index.xhtml",
+  "https://edugate.ptuk.edu.ps/student/transcript",
 ];
 const EDUGATE_MAJOR_PLAN_URLS = [
-  "https://edugate.ptuk.edu.ps/student/majorPlan",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/majorPlan/index.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/plan/index.xhtml",
-  "https://edugate.ptuk.edu.ps/student/plan",
-  "https://edugate.ptuk.edu.ps/faces/ui/pages/stu/plan.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/studyPlan/index.xhtml",
+  "https://edugate.ptuk.edu.ps/faces/ui/pages/student/studentPlan/index.xhtml",
+  "https://edugate.ptuk.edu.ps/faces/ui/pages/student/planTree/index.xhtml",
+  "https://edugate.ptuk.edu.ps/faces/ui/pages/stu/plan.xhtml",
+  "https://edugate.ptuk.edu.ps/student/majorPlan",
+  "https://edugate.ptuk.edu.ps/student/plan",
   "https://edugate.ptuk.edu.ps/student/studyPlan",
 ];
 const EDUGATE_EXEMPTION_EXAMS_URLS = [
-  "https://edugate.ptuk.edu.ps/student/exemptionExams",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/exemptionExams/index.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/stu/exemptionExams.xhtml",
+  "https://edugate.ptuk.edu.ps/student/exemptionExams",
 ];
 const EDUGATE_TRANSACTIONS_URLS = [
-  "https://edugate.ptuk.edu.ps/student/academicTransactions",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/academicTransactions/index.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/stu/academicTransactions.xhtml",
+  "https://edugate.ptuk.edu.ps/student/academicTransactions",
 ];
 const EDUGATE_FINANCIAL_URLS = [
-  "https://edugate.ptuk.edu.ps/student/financialRecord",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/financialRecord/index.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/stu/financialRecord.xhtml",
+  "https://edugate.ptuk.edu.ps/student/financialRecord",
 ];
 
 function isExplicitDemoRequest(normId, rawPassword, options = {}) {
@@ -77,14 +86,156 @@ function isExplicitDemoRequest(normId, rawPassword, options = {}) {
 }
 
 /**
- * Navigates to a target Edugate portal section using direct URLs, Barcelona
- * sidebar expansion, or keyword link fallback with PrimeFaces AJAX idle checks.
+ * Navigates to a target Edugate portal section using intact PrimeFaces sidebar
+ * navigation first when already on an authenticated portal page, falling back
+ * to direct JSF URLs and restoring the origin page if direct navigation fails.
  */
 export async function navigateEdugateSection(
   page,
   { menuSelectors = [], urls = [], verifyFn = null, label = "", keywords = [] },
 ) {
   if (label) console.log(`🧭 جاري الانتقال إلى ${label}...`);
+
+  const originUrl = typeof page.url === "function" ? page.url() || "" : "";
+  const isOnAuthenticatedPortal =
+    originUrl.startsWith("http") && !originUrl.includes("login.xhtml");
+
+  const tryMenuAndKeywordNavigation = async () => {
+    try {
+      await page.evaluate(() => {
+        document.querySelectorAll(".layout-tabmenu-content").forEach((el) => {
+          el.classList.add("layout-tabmenu-content-active");
+          el.style.display = "block";
+        });
+        document.querySelectorAll(".layout-wrapper").forEach((el) => {
+          el.classList.add("layout-wrapper-menu-active");
+        });
+        const headers = document.querySelectorAll(
+          '.ui-panelmenu-header:not(.ui-state-active), .layout-menu .menu-category-header, [data-widget="panelmenu"] h3',
+        );
+        headers.forEach((h) => {
+          try {
+            h.click();
+          } catch {}
+        });
+      });
+      await waitForPrimeFacesIdle(page, 3000);
+    } catch {}
+
+    const initialUrl = typeof page.url === "function" ? page.url() || "" : "";
+
+    for (const selector of menuSelectors) {
+      try {
+        const loc = page.locator(selector).first();
+        if ((await loc.count()) > 0) {
+          console.log(
+            `🔗 تجربة النقر على خيار القائمة لـ (${label}): ${selector}`,
+          );
+          await Promise.all([
+            page
+              .waitForLoadState("domcontentloaded", { timeout: 10000 })
+              .catch(() => {}),
+            loc.click({ timeout: 5000, force: true }).catch(() => {}),
+          ]);
+          await waitForPrimeFacesIdle(page, 5000);
+          await page
+            .waitForSelector("table, .ui-datatable, .ui-treetable, form", {
+              timeout: 1200,
+            })
+            .catch(() => {});
+          if (verifyFn) {
+            const ok = await verifyFn(page);
+            if (ok) {
+              console.log(
+                `✅ تم تأكيد الوصول عبر النقر على القائمة لـ: ${label}`,
+              );
+              return true;
+            }
+          } else {
+            const newUrl =
+              typeof page.url === "function" ? page.url() || "" : "";
+            const hasTable = await page
+              .evaluate(
+                () =>
+                  document.querySelectorAll(
+                    "table, .ui-datatable, .ui-treetable",
+                  ).length > 0,
+              )
+              .catch(() => false);
+            if (newUrl !== initialUrl || hasTable) {
+              return true;
+            }
+          }
+        }
+      } catch {}
+    }
+
+    if (keywords && keywords.length > 0) {
+      try {
+        const clicked = await page.evaluate((kws) => {
+          const anchors = Array.from(
+            document.querySelectorAll(
+              'a, button, [role="menuitem"], .ui-menuitem-link',
+            ),
+          );
+          for (const a of anchors) {
+            const txt = (a.innerText || a.textContent || "").trim();
+            if (kws.some((kw) => txt.includes(kw))) {
+              let p = a.parentElement;
+              while (p && p !== document.body) {
+                if (p.style.display === "none") p.style.display = "";
+                p = p.parentElement;
+              }
+              a.click();
+              return txt;
+            }
+          }
+          return null;
+        }, keywords);
+
+        if (clicked) {
+          console.log(
+            `🔗 تم النقر على رابط القائمة بالنص (${clicked}) لـ: ${label}`,
+          );
+          await waitForPrimeFacesIdle(page, 5000);
+          await page
+            .waitForSelector("table, .ui-datatable, .ui-treetable, form", {
+              timeout: 1200,
+            })
+            .catch(() => {});
+          if (verifyFn) {
+            const ok = await verifyFn(page);
+            if (ok) return true;
+          } else {
+            const newUrl =
+              typeof page.url === "function" ? page.url() || "" : "";
+            const hasTable = await page
+              .evaluate(
+                () =>
+                  document.querySelectorAll(
+                    "table, .ui-datatable, .ui-treetable",
+                  ).length > 0,
+              )
+              .catch(() => false);
+            if (newUrl !== initialUrl || hasTable) {
+              return true;
+            }
+          }
+        }
+      } catch {}
+    }
+
+    return false;
+  };
+
+  const hasMenuHints = menuSelectors.length > 0 || keywords.length > 0;
+  let triedMenu = false;
+
+  if (isOnAuthenticatedPortal && hasMenuHints) {
+    triedMenu = true;
+    const okFromMenu = await tryMenuAndKeywordNavigation();
+    if (okFromMenu) return true;
+  }
 
   for (const url of urls) {
     try {
@@ -113,7 +264,8 @@ export async function navigateEdugateSection(
             return true;
           }
         } else {
-          const currentUrl = page.url();
+          const currentUrl =
+            typeof page.url === "function" ? page.url() || "" : "";
           const pageOk = await page
             .evaluate(() => {
               const txt = (
@@ -148,124 +300,20 @@ export async function navigateEdugateSection(
     }
   }
 
-  try {
-    await page.evaluate(() => {
-      document.querySelectorAll(".layout-tabmenu-content").forEach((el) => {
-        el.classList.add("layout-tabmenu-content-active");
-        el.style.display = "block";
-      });
-      document.querySelectorAll(".layout-wrapper").forEach((el) => {
-        el.classList.add("layout-wrapper-menu-active");
-      });
-      const headers = document.querySelectorAll(
-        '.ui-panelmenu-header:not(.ui-state-active), .layout-menu .menu-category-header, [data-widget="panelmenu"] h3',
-      );
-      headers.forEach((h) => {
-        try {
-          h.click();
-        } catch {}
-      });
-    });
-    await waitForPrimeFacesIdle(page, 3000);
-  } catch {}
-
-  const initialUrl = page.url();
-
-  for (const selector of menuSelectors) {
+  if (isOnAuthenticatedPortal) {
     try {
-      const loc = page.locator(selector).first();
-      if ((await loc.count()) > 0) {
-        console.log(
-          `🔗 تجربة النقر على خيار القائمة لـ (${label}): ${selector}`,
-        );
-        await Promise.all([
-          page
-            .waitForLoadState("domcontentloaded", { timeout: 10000 })
-            .catch(() => {}),
-          loc.click({ timeout: 5000, force: true }).catch(() => {}),
-        ]);
-        await waitForPrimeFacesIdle(page, 5000);
-        await page
-          .waitForSelector("table, .ui-datatable, .ui-treetable, form", {
-            timeout: 1200,
-          })
-          .catch(() => {});
-        if (verifyFn) {
-          const ok = await verifyFn(page);
-          if (ok) {
-            console.log(
-              `✅ تم تأكيد الوصول عبر النقر على القائمة لـ: ${label}`,
-            );
-            return true;
-          }
-        } else {
-          const newUrl = page.url();
-          const hasTable = await page
-            .evaluate(
-              () =>
-                document.querySelectorAll("table, .ui-datatable, .ui-treetable")
-                  .length > 0,
-            )
-            .catch(() => false);
-          if (newUrl !== initialUrl || hasTable) {
-            return true;
-          }
-        }
-      }
+      await page
+        .goto(originUrl, {
+          waitUntil: "domcontentloaded",
+          timeout: 12000,
+        })
+        .catch(() => {});
+      await waitForPrimeFacesIdle(page, 3000);
     } catch {}
   }
 
-  if (keywords && keywords.length > 0) {
-    try {
-      const clicked = await page.evaluate((kws) => {
-        const anchors = Array.from(
-          document.querySelectorAll(
-            'a, button, [role="menuitem"], .ui-menuitem-link',
-          ),
-        );
-        for (const a of anchors) {
-          const txt = (a.innerText || a.textContent || "").trim();
-          if (kws.some((kw) => txt.includes(kw))) {
-            let p = a.parentElement;
-            while (p && p !== document.body) {
-              if (p.style.display === "none") p.style.display = "";
-              p = p.parentElement;
-            }
-            a.click();
-            return txt;
-          }
-        }
-        return null;
-      }, keywords);
-
-      if (clicked) {
-        console.log(
-          `🔗 تم النقر على رابط القائمة بالنص (${clicked}) لـ: ${label}`,
-        );
-        await waitForPrimeFacesIdle(page, 5000);
-        await page
-          .waitForSelector("table, .ui-datatable, .ui-treetable, form", {
-            timeout: 1200,
-          })
-          .catch(() => {});
-        if (verifyFn) {
-          const ok = await verifyFn(page);
-          if (ok) return true;
-        } else {
-          const newUrl = page.url();
-          const hasTable = await page
-            .evaluate(
-              () =>
-                document.querySelectorAll("table, .ui-datatable, .ui-treetable")
-                  .length > 0,
-            )
-            .catch(() => false);
-          if (newUrl !== initialUrl || hasTable) {
-            return true;
-          }
-        }
-      }
-    } catch {}
+  if (!triedMenu && hasMenuHints) {
+    return await tryMenuAndKeywordNavigation();
   }
 
   return false;
@@ -322,7 +370,7 @@ export class EdugateClient {
       const existing = this.getStudentRecord(normId);
       if (
         existing &&
-        existing.planSource === EDUGATE_PLAN_SOURCE &&
+        isVerifiedEdugatePlanSource(existing.planSource) &&
         Array.isArray(existing.planCourses) &&
         existing.planCourses.length > 0 &&
         existing.authHash &&
@@ -803,6 +851,7 @@ export class EdugateClient {
               failedCourseIds,
               courseGrades,
               parsedGpa,
+              isLiveEdugate: true,
             });
 
           majorName = curriculum.majorName;
@@ -922,7 +971,12 @@ export class EdugateClient {
             financialBalance: financialBalance || "0",
             earnedCredits: curriculum.earnedCredits,
             totalCredits: curriculum.finalTotalCredits,
-            planSource: curriculum.planSource || scrapedPlanSource || undefined,
+            planSource:
+              curriculum.planSource ||
+              scrapedPlanSource ||
+              (curriculum.coursesWithStatus.length > 0
+                ? EDUGATE_LIVE_CURRICULUM_SOURCE
+                : undefined),
             gpa: curriculum.gpa,
             courseGrades,
             planCourses: curriculum.coursesWithStatus,
@@ -981,7 +1035,7 @@ export class EdugateClient {
       if (
         existingSaved &&
         existingSaved.isLiveEdugate &&
-        existingSaved.planSource === EDUGATE_PLAN_SOURCE &&
+        isVerifiedEdugatePlanSource(existingSaved.planSource) &&
         Array.isArray(existingSaved.planCourses) &&
         existingSaved.planCourses.length > 0
       ) {

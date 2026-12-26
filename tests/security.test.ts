@@ -703,3 +703,36 @@ test("extractClientIdentity generates dual-key (IP + student ID) for university 
   // Distinct identities despite sharing the same university NAT IP!
   assert.notEqual(req1.clientIdentity, req2.clientIdentity);
 });
+
+test("CSP connect-src allows Google Fonts and /_vercel returns 204 application/javascript", async () => {
+  const server = app.listen(0);
+  try {
+    const addr = server.address() as { port: number };
+    const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+    const healthRes = await fetch(`${baseUrl}/api/health/live`);
+    const csp = healthRes.headers.get("content-security-policy") || "";
+    const connectSrcMatch = csp.match(/connect-src\s+([^;]+)/i);
+    const connectSrc = connectSrcMatch?.[1] ?? "";
+    assert.ok(connectSrc, "CSP must declare connect-src");
+    assert.ok(
+      connectSrc.includes("https://fonts.googleapis.com"),
+      "CSP connect-src must include https://fonts.googleapis.com",
+    );
+    assert.ok(
+      connectSrc.includes("https://fonts.gstatic.com"),
+      "CSP connect-src must include https://fonts.gstatic.com",
+    );
+
+    const vercelRes = await fetch(`${baseUrl}/_vercel/insights/script.js`);
+    assert.equal(vercelRes.status, 200);
+    assert.ok(
+      (vercelRes.headers.get("content-type") || "").includes(
+        "application/javascript",
+      ),
+      "/_vercel scripts must respond with application/javascript MIME type",
+    );
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

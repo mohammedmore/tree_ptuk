@@ -724,7 +724,10 @@ export function domExtractMajorPlanData() {
     headers.forEach((h, idx) => {
       if (/(رمز|رقم|كود)\s*(المقرر|المساق|المادة)?|code/i.test(h))
         colMap.code = idx;
-      else if (/(اسم|عنوان)\s*(المقرر|المساق|المادة)|name|title/i.test(h))
+      else if (
+        /((اسم|عنوان)\s*)?(المقرر|المساق|المادة)|name|title/i.test(h) &&
+        !/(رمز|رقم|كود|سابق|حالة|ساعات)/i.test(h)
+      )
         colMap.name = idx;
       else if (/(ساعات|الساعات|معتمدة|س\.م|س\.ع|credits|cr|hrs)/i.test(h))
         colMap.credits = idx;
@@ -732,6 +735,21 @@ export function domExtractMajorPlanData() {
         colMap.prereq = idx;
       else if (/(حالة|الوضع|الحالة|status)/i.test(h)) colMap.status = idx;
     });
+
+    const tableText = norm(table.textContent || "");
+    const hasCourseColumnHeaders =
+      colMap.code !== -1 ||
+      colMap.name !== -1 ||
+      colMap.credits !== -1 ||
+      colMap.prereq !== -1;
+    const isStudentMetadataTable =
+      !hasCourseColumnHeaders &&
+      (table.classList?.contains("ui-panelgrid") ||
+        table.closest(".ui-panelgrid") === table) &&
+      /(اسم\s*الطالب|رقم\s*الطالب|الرقم\s*الجامعي)/i.test(tableText);
+    if (isStudentMetadataTable) {
+      continue;
+    }
 
     const rows = Array.from(table.querySelectorAll("tbody tr, tr"));
     for (const row of rows) {
@@ -785,18 +803,32 @@ export function domExtractMajorPlanData() {
       ) {
         name = cells[colMap.name];
       } else {
-        const nameCandidate = cells.find(
-          (c) =>
-            c !== code &&
-            c.length > 3 &&
-            !/^\d+(\.\d+)?$/.test(c) &&
-            !/(ناجح|راسب|محتسب|معفى|معفاة|مسجل|معادل|منسحب|متطلب|إجباري|اختياري)/i.test(
-              c,
-            ),
-        );
-        name = nameCandidate || `مساق ${code}`;
+        const nameCandidate =
+          cells.find(
+            (c) =>
+              c !== code &&
+              c.length > 3 &&
+              !/^\d+(\.\d+)?$/.test(c) &&
+              !/(ناجح|راسب|محتسب|معفى|معفاة|مسجل|معادل|منسحب|متطلب|إجباري|اختياري)/i.test(
+                c,
+              ),
+          ) ||
+          cells.find(
+            (c) =>
+              c !== code &&
+              c.length > 3 &&
+              !/^\d+(\.\d+)?$/.test(c) &&
+              !/^(ناجح|راسب|محتسب|معفى|معفاة|مسجل|معادل|منسحب|متطلب\s*(جامعة|كلية|تخصص|استدراكي)(\s*(إجباري|اختياري))?|اسم\s*الطالب|رقم\s*الطالب|الرقم\s*الجامعي)$/i.test(
+                c,
+              ),
+          );
+        name = nameCandidate || "";
       }
       name = name.replace(/^اسم\s*المقرر\s*/, "").trim();
+      if (!name) {
+        seenCodes.delete(code);
+        continue;
+      }
 
       let credits = 3;
       if (colMap.credits !== -1 && /^\d+$/.test(cells[colMap.credits])) {

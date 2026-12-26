@@ -8,6 +8,7 @@ import {
 import { apiClient } from "./apiClient";
 import {
   hasVerifiedEdugatePlan,
+  isVerifiedEdugatePlanSource,
   STORAGE_STUDENT_KEY,
   StudentSyncProfile,
 } from "./studentService";
@@ -275,7 +276,7 @@ export async function fetchMajorPlan(majorId: string): Promise<MajorDetail> {
       detail.courses.length > 0 &&
       (!cachedStudent ||
         cachedStudent.isDemo ||
-        detail.planSource === "edugate_major_plan")
+        isVerifiedEdugatePlanSource(detail.planSource))
     ) {
       const isCse =
         normId.includes("cse") || detail.name?.includes("أنظمة الحاسوب");
@@ -307,7 +308,7 @@ export async function fetchMajorPlan(majorId: string): Promise<MajorDetail> {
       try {
         const parsed = JSON.parse(cached);
         if (
-          parsed?.planSource === "edugate_major_plan" &&
+          isVerifiedEdugatePlanSource(parsed?.planSource) &&
           Array.isArray(parsed?.courses) &&
           parsed.courses.length > 0
         ) {

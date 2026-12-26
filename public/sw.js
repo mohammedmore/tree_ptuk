@@ -5,7 +5,7 @@
  * Never cache sensitive student records, registration credentials, or private transcripts.
  */
 
-const CACHE_VERSION = "ptuk-pwa-v5-api-assets";
+const CACHE_VERSION = "ptuk-pwa-v6-api-assets";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 
@@ -51,6 +51,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Skip Vercel analytics/insights endpoints so non-Vercel hosts don't cache or mishandle them
+  if (url.pathname.startsWith("/_vercel/")) {
+    return;
+  }
+
   // 1. API Endpoints
   if (url.pathname.startsWith("/api/")) {
     const isSensitive =
@@ -76,7 +81,7 @@ self.addEventListener("fetch", (event) => {
           try {
             const networkResponse = await fetch(request);
             if (networkResponse && networkResponse.status === 200) {
-              cache.put(request, networkResponse.clone());
+              cache.put(request, networkResponse.clone()).catch(() => {});
             }
             return networkResponse;
           } catch {
@@ -112,14 +117,22 @@ self.addEventListener("fetch", (event) => {
             const clone = response.clone();
             caches
               .open(STATIC_CACHE)
-              .then((cache) => cache.put(request, clone));
+              .then((cache) => cache.put(request, clone))
+              .catch(() => {});
           }
           return response;
         })
-        .catch(() => {
-          return caches.match("/index.html").then((fallback) => {
-            return fallback || caches.match("/");
-          });
+        .catch(async () => {
+          const fallback =
+            (await caches.match("/index.html")) || (await caches.match("/"));
+          return (
+            fallback ||
+            new Response("Offline", {
+              status: 503,
+              statusText: "Service Unavailable",
+              headers: { "Content-Type": "text/plain; charset=utf-8" },
+            })
+          );
         }),
     );
     return;
@@ -142,15 +155,29 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
+          if (
+            networkResponse &&
+            (networkResponse.status === 200 ||
+              networkResponse.type === "opaque")
+          ) {
             const clone = networkResponse.clone();
             caches
               .open(STATIC_CACHE)
-              .then((cache) => cache.put(request, clone));
+              .then((cache) => cache.put(request, clone))
+              .catch(() => {});
           }
           return networkResponse;
         })
-        .catch(() => caches.match(request)),
+        .catch(async () => {
+          const cached = await caches.match(request);
+          if (cached) {
+            return cached;
+          }
+          return new Response("", {
+            status: 504,
+            statusText: "Gateway Timeout",
+          });
+        }),
     );
   }
 });

@@ -262,3 +262,100 @@ test("Smart Auto-Proceed UX: auto-redirects non-playing students and counts down
     "Game over after sync success must trigger auto-redirect after countdown",
   );
 });
+
+test("hasVerifiedEdugatePlan accepts edugate_major_plan and edugate_live_curriculum only when live and non-empty", async () => {
+  const {
+    hasVerifiedEdugatePlan,
+    EDUGATE_PLAN_SOURCE,
+    EDUGATE_LIVE_CURRICULUM_SOURCE,
+  } = await import("../src/services/studentService");
+
+  const sampleCourses = [
+    {
+      id: "19030101",
+      name: "مقدمة في البرمجة",
+      credits: 3,
+      category: "متطلب تخصص إجباري",
+      prerequisites: [],
+    },
+  ];
+
+  assert.equal(
+    hasVerifiedEdugatePlan({
+      isLiveEdugate: true,
+      planSource: EDUGATE_PLAN_SOURCE,
+      planCourses: sampleCourses,
+    }),
+    true,
+  );
+  assert.equal(
+    hasVerifiedEdugatePlan({
+      isLiveEdugate: true,
+      planSource: EDUGATE_LIVE_CURRICULUM_SOURCE,
+      planCourses: sampleCourses,
+    }),
+    true,
+  );
+  assert.equal(
+    hasVerifiedEdugatePlan({
+      isLiveEdugate: false,
+      planSource: EDUGATE_LIVE_CURRICULUM_SOURCE,
+      planCourses: sampleCourses,
+    }),
+    false,
+  );
+  assert.equal(
+    hasVerifiedEdugatePlan({
+      isLiveEdugate: true,
+      planSource: "unknown_source",
+      planCourses: sampleCourses,
+    }),
+    false,
+  );
+  assert.equal(
+    hasVerifiedEdugatePlan({
+      isLiveEdugate: true,
+      planSource: EDUGATE_LIVE_CURRICULUM_SOURCE,
+      planCourses: [],
+    }),
+    false,
+  );
+});
+
+test("navigateEdugateSection tries sidebar menu navigation before direct URLs on authenticated portal pages", async () => {
+  const { navigateEdugateSection } =
+    (await import("../server/services/portal/EdugateClient.js")) as any;
+
+  const events: string[] = [];
+  const mockPage = {
+    url: () => "https://edugate.ptuk.edu.ps/faces/ui/pages/student/home.xhtml",
+    evaluate: async () => undefined,
+    waitForLoadState: async () => undefined,
+    waitForSelector: async () => undefined,
+    waitForFunction: async () => undefined,
+    locator: (sel: string) => ({
+      first: () => ({
+        count: async () => (sel === 'a:has-text("الخطة الدراسية")' ? 1 : 0),
+        click: async () => {
+          events.push(`menu:${sel}`);
+        },
+      }),
+    }),
+    goto: async (url: string) => {
+      events.push(`goto:${url}`);
+      return { status: () => 404 };
+    },
+  };
+
+  const ok = await navigateEdugateSection(mockPage, {
+    menuSelectors: ['a:has-text("الخطة الدراسية")'],
+    urls: [
+      "https://edugate.ptuk.edu.ps/faces/ui/pages/student/majorPlan/index.xhtml",
+    ],
+    verifyFn: async () => events.some((e) => e.startsWith("menu:")),
+    label: "الخطة الدراسية",
+  });
+
+  assert.equal(ok, true);
+  assert.deepEqual(events, ['menu:a:has-text("الخطة الدراسية")']);
+});

@@ -1,4 +1,5 @@
 export const EDUGATE_PLAN_SOURCE = "edugate_major_plan";
+export const EDUGATE_LIVE_CURRICULUM_SOURCE = "edugate_live_curriculum";
 
 const COURSE_CODE_PATTERN = /^\d{6,8}$/;
 const MAX_COURSE_CREDITS = 12;
