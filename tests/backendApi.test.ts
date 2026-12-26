@@ -323,133 +323,6 @@ test("db.js sync lock prevents concurrent sync executions", () => {
   assert.equal(isSyncActive(), false);
 });
 
-test("registrationEngine prewarms session successfully", async () => {
-  const { prewarmSession } =
-    await import("../server/services/registrationEngine.js");
-  const res = await prewarmSession({ studentId: "202310123", demoMode: true });
-  assert.ok(res.success);
-  assert.equal(res.sessionReady, true);
-  assert.equal(typeof res.pingMs, "number");
-});
-
-test("registrationEngine executes batch with cascading fallback from Plan A to Plan B when section is full", async () => {
-  const { executeRegistrationBatch } =
-    await import("../server/services/registrationEngine.js");
-  const plans = {
-    A: {
-      id: "A",
-      title: "الخطة الأساسية",
-      description: "",
-      totalCredits: 3,
-      estimatedTuition: 75,
-      items: [
-        {
-          courseId: "12140101",
-          courseName: "برمجة 1",
-          section: "1", // Simulated full in demo mode
-          credits: 3,
-          priority: 1,
-        },
-      ],
-    },
-    B: {
-      id: "B",
-      title: "الخطة البديلة",
-      description: "",
-      totalCredits: 3,
-      estimatedTuition: 75,
-      items: [
-        {
-          courseId: "12140101",
-          courseName: "برمجة 1",
-          section: "2", // Alternative available section!
-          credits: 3,
-          priority: 1,
-        },
-      ],
-    },
-    C: {
-      id: "C",
-      title: "خطة الطوارئ",
-      description: "",
-      totalCredits: 0,
-      estimatedTuition: 0,
-      items: [],
-    },
-  };
-
-  const summary = await executeRegistrationBatch({
-    studentId: "202310123",
-    plans,
-    options: { demoMode: true, autoFallbackOnFull: true, targetPlan: "A" },
-  });
-
-  assert.ok(summary);
-  assert.equal(summary.status, "completed");
-  assert.equal(summary.registeredCount, 1);
-  assert.equal(summary.failedCount, 0);
-  assert.equal(summary.items.length, 1);
-  assert.equal(summary.items[0].status, "registered");
-  assert.equal(summary.items[0].fallbackUsed, true);
-  assert.equal(summary.items[0].effectivePlan, "B");
-  assert.equal(summary.items[0].effectiveSection, "2");
-  assert.ok(summary.diagnostics.length > 0);
-});
-
-test("registrationEngine testRegistrationRequest verifies payload without actual registration and detects section errors", async () => {
-  const { testRegistrationRequest } =
-    await import("../server/services/registrationEngine.js");
-  const testPlan = {
-    id: "A",
-    title: "خطة 1",
-    description: "",
-    totalCredits: 3,
-    estimatedTuition: 75,
-    items: [
-      {
-        courseId: "12140101",
-        courseName: "مقدمة في هندسة الحاسوب",
-        section: "99",
-        credits: 3,
-        priority: 1,
-      },
-      {
-        courseId: "15200101",
-        courseName: "القضية الفلسطينية",
-        section: "1",
-        credits: 3,
-        priority: 2,
-      },
-    ],
-  };
-
-  const result = await testRegistrationRequest({
-    studentId: "202310123",
-    plan: testPlan,
-    demoMode: true,
-  });
-
-  assert.ok(result);
-  assert.equal(result.dryRun, true);
-  assert.equal(typeof result.pingMs, "number");
-  assert.equal(result.requestDetails.method, "POST");
-  assert.ok(result.requestDetails.endpoint.includes("edugate.ptuk.edu.ps"));
-  assert.equal(result.requestDetails.payloadData.studentNo, "202310123");
-  assert.equal(
-    result.requestDetails.headers.Cookie?.includes("202310123"),
-    false,
-  );
-  assert.ok(
-    result.requestDetails.headers.Cookie?.includes(maskStudentId("202310123")),
-  );
-  assert.equal(result.validatedItems.length, 2);
-  assert.equal(result.validatedItems[0]?.isValid, false);
-  assert.equal(result.validatedItems[1]?.isValid, true);
-  assert.equal(result.validatedItems[1]?.seatsAvailable, null);
-  assert.equal(result.statusCategory, "warning");
-  assert.equal(result.errorType, "SECTION_NOT_FOUND");
-});
-
 test("database maintenance and sqlite optimization execute cleanly", async () => {
   const { optimizeSqliteDb } = await import("../server/sqliteDb.js");
   const { runDatabaseMaintenance } =
@@ -541,54 +414,96 @@ test("GET /api/health reports comprehensive database metrics and circuit status"
   }
 });
 
-test("GET /api/registration/stream establishes real-time SSE connection and receives broadcast events", async () => {
+test("GET /metrics requires admin auth and GET /api/health/ready stays 200 even when Edugate circuit is OPEN", async () => {
   const http = await import("node:http");
+  const { edugateCircuitBreaker } = await import(
+    "../server/utils/circuitBreaker.js"
+  );
   const server = http.createServer(app);
 
   await new Promise<void>((resolve) => server.listen(0, resolve));
   const address = server.address() as any;
   const baseUrl = `http://127.0.0.1:${address.port}`;
 
-  const { broadcastRegistrationEvent, closeAllSseClients } =
-    await import("../server/routes/registration.js");
-
-  const controller = new AbortController();
   try {
-    const res = await fetch(`${baseUrl}/api/registration/stream`, {
-      signal: controller.signal,
-    });
+    // /metrics must reject unauthenticated requests
+    const unauthMetrics = await fetch(`${baseUrl}/metrics`);
+    assert.ok(
+      unauthMetrics.status === 401 || unauthMetrics.status === 403,
+      `Expected /metrics to require admin auth, got ${unauthMetrics.status}`,
+    );
 
-    assert.equal(res.status, 200);
-    assert.ok(res.headers.get("content-type")?.includes("text/event-stream"));
+    // /api/health/ready must remain 200 when Edugate circuit breaker is OPEN
+    try {
+      edugateCircuitBreaker.recordFailure(new Error("Upstream timeout 1"));
+      edugateCircuitBreaker.recordFailure(new Error("Upstream timeout 2"));
+      edugateCircuitBreaker.recordFailure(new Error("Upstream timeout 3"));
+      const readyRes = await fetch(`${baseUrl}/api/health/ready`);
+      assert.equal(readyRes.status, 200);
+      const readyJson = await readyRes.json();
+      assert.equal(readyJson.status, "ready");
+      assert.equal(readyJson.circuitState, "OPEN");
+    } finally {
+      edugateCircuitBreaker.recordSuccess();
+    }
 
-    const reader = res.body?.getReader();
-    assert.ok(reader, "Should have a readable stream body");
-
-    const firstChunk = await reader.read();
-    const text = new TextDecoder().decode(firstChunk.value);
-    assert.ok(text.includes("event: connected"));
-    assert.ok(text.includes('"status":"connected"'));
-
-    // Test broadcasting to the active SSE client
-    broadcastRegistrationEvent("seat_update", {
-      courseCode: "12140101",
-      opened: true,
-    });
-
-    const secondChunk = await reader.read();
-    const secondText = new TextDecoder().decode(secondChunk.value);
-    assert.ok(secondText.includes("event: seat_update"));
-    assert.ok(secondText.includes("12140101"));
-
-    // Test graceful shutdown termination
-    closeAllSseClients();
-    const thirdChunk = await reader.read();
-    const thirdText = new TextDecoder().decode(thirdChunk.value);
-    assert.ok(thirdText.includes("event: shutdown"));
+    // Deleted /api/registration routes must return 404
+    const regRes = await fetch(`${baseUrl}/api/registration/stream`);
+    assert.equal(regRes.status, 404);
   } finally {
-    controller.abort();
-    (server as http.Server).closeAllConnections?.();
     await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test("EdugateBrowserPool enforces maxConcurrentContexts cap and queues overflow", async () => {
+  const { EdugateBrowserPool } = await import(
+    "../server/services/scrapers/edugateBrowserPool.js"
+  );
+  let activeFakeContexts = 0;
+  let peakFakeContexts = 0;
+  const fakeLauncher = {
+    async launch() {
+      return {
+        isConnected: () => true,
+        async newContext() {
+          activeFakeContexts++;
+          peakFakeContexts = Math.max(peakFakeContexts, activeFakeContexts);
+          return {
+            setDefaultTimeout() {},
+            async route() {},
+            async newPage() {
+              return {};
+            },
+            async close() {
+              activeFakeContexts--;
+            },
+          };
+        },
+        async close() {},
+      };
+    },
+  };
+
+  const pool = new EdugateBrowserPool({
+    launcher: fakeLauncher,
+    maxConcurrentContexts: 2,
+    acquireQueueTimeoutMs: 5000,
+    idleTimeoutMs: 0,
+  });
+
+  try {
+    await Promise.all(
+      [1, 2, 3, 4, 5].map(() =>
+        pool.withContext(async () => {
+          await new Promise((r) => setTimeout(r, 15));
+        }),
+      ),
+    );
+    assert.equal(peakFakeContexts, 2);
+    assert.equal(pool.getStats().activeContexts, 0);
+    assert.equal(pool.getStats().queuedRequests, 0);
+  } finally {
+    await pool.closeAll();
   }
 });
 
@@ -612,9 +527,6 @@ test("GET /api/docs and /api/docs/ui serve complete OpenAPI 3.1 specification an
     assert.ok(spec.paths["/courses"]);
     assert.ok(spec.paths["/courses/{code}"]);
     assert.ok(spec.paths["/student/sync"]);
-    assert.ok(spec.paths["/registration/stream"]);
-    assert.ok(spec.paths["/registration/execute"]);
-    assert.ok(spec.paths["/registration/snipe-check"]);
     assert.ok(spec.paths["/calendar"]);
     assert.ok(spec.paths["/sync/status"]);
 

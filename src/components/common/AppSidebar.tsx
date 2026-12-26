@@ -99,7 +99,7 @@ export interface SidebarNavItem {
 }
 
 /**
- * The 6 canonical navigation routes of PTUK Academic Planner
+ * The 5 canonical navigation routes of PTUK Academic Planner
  */
 export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
   {
@@ -137,15 +137,6 @@ export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
     icon: Clock,
     descriptionAr: "الجدول الأسبوعي التفاعلي",
     descriptionEn: "Interactive weekly timetable",
-  },
-  {
-    route: "registration",
-    href: "#/registration",
-    labelAr: "تسجيل الفصل",
-    labelEn: "Registration",
-    icon: ClipboardList,
-    descriptionAr: "تسجيل الفصل ومساعد المقاعد",
-    descriptionEn: "Course registration assistant",
   },
   {
     route: "gpa",

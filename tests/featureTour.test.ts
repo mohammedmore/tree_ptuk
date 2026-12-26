@@ -17,7 +17,6 @@ const pageFiles: Partial<Record<AppRoute, URL>> = {
   schedule: new URL("../src/pages/WeeklySchedulePage.tsx", import.meta.url),
   gpa: new URL("../src/pages/GPAPage.tsx", import.meta.url),
   login: new URL("../src/pages/LoginPage.tsx", import.meta.url),
-  registration: new URL("../src/App.tsx", import.meta.url),
 };
 
 test("feature tour ids are unique across pages", () => {

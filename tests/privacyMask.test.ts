@@ -124,20 +124,6 @@ test("AcademicAuditPrint marks student identity as privacy-sensitive on screen",
   );
 });
 
-test("RegistrationPage marks student financial balance as privacy-sensitive", () => {
-  const regPath = path.resolve(process.cwd(), "src/pages/RegistrationPage.tsx");
-  const content = fs.readFileSync(regPath, "utf-8");
-
-  assert.ok(
-    content.includes("financialBalance"),
-    "RegistrationPage checks financialBalance",
-  );
-  assert.ok(
-    content.includes("privacy-sensitive"),
-    "RegistrationPage tags financial balance as privacy-sensitive",
-  );
-});
-
 test("privacyMaskStore toggles cleanly and can be turned off reliably", async () => {
   const {
     setPrivacyMask,

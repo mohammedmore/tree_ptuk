@@ -1,13 +1,11 @@
 import app, { startServer } from "./server/app.js";
 import {
-  supabase,
   initDatabaseStore,
   closeDatabaseStore,
   persistStateSync,
 } from "./server/db.js";
 import { stopScheduler } from "./server/services/scheduler.js";
 import { closeSharedBrowser } from "./server/services/studentPortalService.js";
-import * as registrationRoute from "./server/routes/registration.js";
 
 const PORT =
   process.env.PORT !== undefined && process.env.PORT !== ""
@@ -18,12 +16,6 @@ let server;
 let isShuttingDown = false;
 
 async function finalizeShutdownResources() {
-  try {
-    if (typeof registrationRoute.closeAllSseClients === "function") {
-      registrationRoute.closeAllSseClients();
-      console.log("📡 Active SSE clients closed gracefully.");
-    }
-  } catch {}
   try {
     persistStateSync();
     console.log("💾 SQLite WAL checkpointed to disk.");
@@ -121,4 +113,4 @@ try {
   process.exit(1);
 }
 
-export { app, supabase, server };
+export { app, server };

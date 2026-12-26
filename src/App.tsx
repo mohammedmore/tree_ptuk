@@ -1,8 +1,8 @@
 import React from "react";
 import { CheckCircle2 } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppRoute } from "./router";
 import { triggerHaptic } from "./utils/haptics";
-import { SEMESTERS } from "./constants";
 import { lazyWithRetry } from "./utils/lazyWithRetry";
 import {
   AppHeader,
@@ -33,9 +33,6 @@ const SemesterPlanningPage = lazyWithRetry(
   () => import("./pages/SemesterPlanningPage"),
 );
 const LoginPage = lazyWithRetry(() => import("./pages/LoginPage"));
-const RegistrationPage = lazyWithRetry(
-  () => import("./pages/RegistrationPage"),
-);
 
 const PageLoadingFallback = () => (
   <div
@@ -70,13 +67,57 @@ const PageLoadingFallback = () => (
 export function App() {
   const [currentRoute, navigateTo] = useAppRoute();
   const authStudent = useAuthStore((s) => s.currentStudent);
-  const academic = useAcademicStore();
-  const schedule = useScheduleStore();
-  const ui = useUIStore();
+  const academic = useAcademicStore(
+    useShallow((s) => ({
+      courses: s.courses,
+      completedCourses: s.completedCourses,
+      plannedCourses: s.plannedCourses,
+      courseGrades: s.courseGrades,
+      failedCourseIds: s.failedCourseIds,
+      selectedElectives: s.selectedElectives,
+      activeMajorId: s.activeMajorId,
+      activeMajorName: s.activeMajorName,
+      currentPlanningSemester: s.currentPlanningSemester,
+      categoryRequirements: s.categoryRequirements,
+      setSelectedElectives: s.setSelectedElectives,
+      setPlannedCourses: s.setPlannedCourses,
+      setCourseGrades: s.setCourseGrades,
+      setFailedCourseIds: s.setFailedCourseIds,
+    })),
+  );
+  const schedule = useScheduleStore(
+    useShallow((s) => ({
+      weeklySchedule: s.weeklySchedule,
+      setWeeklySchedule: s.setWeeklySchedule,
+    })),
+  );
+  const ui = useUIStore(
+    useShallow((s) => ({
+      isSidebarCollapsed: s.isSidebarCollapsed,
+      toggleSidebarCollapsed: s.toggleSidebarCollapsed,
+      isMobileSidebarOpen: s.isMobileSidebarOpen,
+      setMobileSidebarOpen: s.setMobileSidebarOpen,
+      toastMessage: s.toastMessage,
+      undoSnapshot: s.undoSnapshot,
+      setUndoSnapshot: s.setUndoSnapshot,
+      setShowMajorSelector: s.setShowMajorSelector,
+      setRecordsModalOpen: s.setRecordsModalOpen,
+      setCalendarModalOpen: s.setCalendarModalOpen,
+      setExportModalOpen: s.setExportModalOpen,
+      setCommandPaletteOpen: s.setCommandPaletteOpen,
+      setThemeStudioOpen: s.setThemeStudioOpen,
+      setSystemHealthModalOpen: s.setSystemHealthModalOpen,
+      setAddCourseModalOpen: s.setAddCourseModalOpen,
+      setLoadScheduleOpen: s.setLoadScheduleOpen,
+      setComparisonOpen: s.setComparisonOpen,
+      setShowSupportModal: s.setShowSupportModal,
+      setShowResetConfirm: s.setShowResetConfirm,
+      setWeeklyScheduleModalOpen: s.setWeeklyScheduleModalOpen,
+    })),
+  );
 
   const shell = usePlannerShell(navigateTo);
   const currentStudent = authStudent ?? shell.currentStudent;
-  const activeSem = academic.currentPlanningSemester || (SEMESTERS[0] ?? "");
 
   return (
     <div
@@ -271,27 +312,6 @@ export function App() {
                   categoryRequirements={academic.categoryRequirements}
                   totalDegreeCredits={shell.degreeTotalCredits}
                 />
-              )}
-
-              {currentRoute === "registration" && (
-                <div data-feature-tour="registration-status">
-                  <RegistrationPage
-                    courses={academic.courses}
-                    selectedSemester={activeSem}
-                    isAdmin={shell.isAdmin}
-                    currentWeeklySchedule={
-                      schedule.weeklySchedule[activeSem] || {}
-                    }
-                    onApplyRegisteredSchedule={(sch) => {
-                      schedule.adoptSemesterSchedule(activeSem, sch);
-                      shell.showAppToast(
-                        "تم تطبيق الجدول الدراسي المسجل بنجاح.",
-                      );
-                    }}
-                    onNavigateToSchedule={() => navigateTo("schedule")}
-                    onOpenCalendarModal={() => ui.setCalendarModalOpen(true)}
-                  />
-                </div>
               )}
 
               {currentRoute === "login" && (

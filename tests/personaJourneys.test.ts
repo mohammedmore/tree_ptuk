@@ -1049,9 +1049,6 @@ describe("Milestone 3: 10-Student Persona Multi-Angle Evaluation Suite", () => {
         "src/pages/gpa/WhatIfCoursePickerModal.tsx",
         "src/pages/semesterPlanning/ClearSemesterModal.tsx",
         "src/pages/semesterPlanning/MobilePlannedSheet.tsx",
-        "src/pages/registration/RegistrationInspectModals.tsx",
-        "src/pages/registration/RegistrationActionModals.tsx",
-        "src/pages/registration/SectionBrowserModal.tsx",
         "src/pages/schedule/SectionDetailsModal.tsx",
       ];
 
@@ -1823,94 +1820,8 @@ describe("Milestone 3: 10-Student Persona Multi-Angle Evaluation Suite", () => {
       );
     });
 
-    test("P10.2: Idempotency key persistence across retries in registration execution", async () => {
-      const execHookContent = fs.readFileSync(
-        path.join(
-          SRC_DIR,
-          "pages",
-          "registration",
-          "useRegistrationExecution.ts",
-        ),
-        "utf8",
-      );
-      const helpersContent = fs.readFileSync(
-        path.join(SRC_DIR, "pages", "registration", "registrationHelpers.ts"),
-        "utf8",
-      );
-
-      assert.ok(
-        execHookContent.includes("getOrCreatePersistedIdempotencyKey("),
-        "useRegistrationExecution.ts must use getOrCreatePersistedIdempotencyKey",
-      );
-      assert.ok(
-        helpersContent.includes(
-          'REG_IDEMPOTENCY_STORAGE_KEY = "ptuk_reg_idempotency_key"',
-        ) &&
-          helpersContent.includes(
-            "storage.setItem(REG_IDEMPOTENCY_STORAGE_KEY",
-          ),
-        "registrationHelpers.ts must persist idempotencyKey to sessionStorage",
-      );
-
-      const {
-        getOrCreatePersistedIdempotencyKey,
-        clearPersistedIdempotencyKey,
-      } = await import("../src/pages/registration/registrationHelpers");
-
-      const memSession: Record<string, string> = {};
-      const mockSessionStorage = {
-        getItem: (k: string) => memSession[k] ?? null,
-        setItem: (k: string, v: string) => {
-          memSession[k] = v;
-        },
-        removeItem: (k: string) => {
-          delete memSession[k];
-        },
-      };
-
-      const key1 = getOrCreatePersistedIdempotencyKey(
-        "الفصل الأول",
-        "A",
-        mockSessionStorage,
-      );
-      const key2 = getOrCreatePersistedIdempotencyKey(
-        "الفصل الأول",
-        "A",
-        mockSessionStorage,
-      );
-      assert.equal(
-        key1,
-        key2,
-        "Retrying same semester/plan reuses persisted idempotencyKey",
-      );
-
-      clearPersistedIdempotencyKey(mockSessionStorage);
-      const key3 = getOrCreatePersistedIdempotencyKey(
-        "الفصل الأول",
-        "A",
-        mockSessionStorage,
-      );
-      assert.notEqual(
-        key3,
-        key1,
-        "After terminal completion clear, next attempt gets a new key",
-      );
-    });
-
-    test("P10.3: Live RegistrationPage route enabled and semester dropdown scoped to major duration", async () => {
-      // 1. Audit App.tsx renders RegistrationPage without coming-soon lock
-      const appContent = fs.readFileSync(path.join(SRC_DIR, "App.tsx"), "utf8");
-      assert.equal(
-        appContent.includes('id="registration-coming-soon-title"'),
-        false,
-        "App.tsx must NOT render 'قيد التطوير' locked placeholder for registration route",
-      );
-      assert.ok(
-        appContent.includes("<RegistrationPage"),
-        "App.tsx renders RegistrationPage for currentRoute === 'registration'",
-      );
-
-      // 2. Audit 2-year diploma duration vs dynamic semester scoping in SemesterPlanningPage
+    test("P10.3: Semester dropdown scoped to major duration", async () => {
+      // Audit 2-year diploma duration vs dynamic semester scoping in SemesterPlanningPage
       const degreeDuration = resolveMajorDegreeYears(72, "diploma");
       assert.equal(
         degreeDuration.maxYears,

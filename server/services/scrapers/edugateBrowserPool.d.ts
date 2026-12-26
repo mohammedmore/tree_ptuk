@@ -3,6 +3,8 @@ export class EdugateBrowserPool {
     launcher?: { launch: (...args: any[]) => Promise<any> } | null;
     idleTimeoutMs?: number;
     defaultTimeoutMs?: number;
+    maxConcurrentContexts?: number;
+    acquireQueueTimeoutMs?: number;
   });
 
   acquireBrowser(options?: { headless?: boolean }): Promise<any>;
@@ -51,6 +53,8 @@ export class EdugateBrowserPool {
     hasBrowser: boolean;
     isConnected: boolean;
     activeContexts: number;
+    maxConcurrentContexts: number;
+    queuedRequests: number;
     pendingStudentLocks: number;
   };
 }

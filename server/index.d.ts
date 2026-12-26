@@ -153,28 +153,6 @@ declare module "*/ptukScraper.js" {
   export default scrapePTUKSchedules;
 }
 
-declare module "../server/services/registrationEngine.js" {
-  export function prewarmSession(options: {
-    studentId: string;
-    password?: string;
-    demoMode?: boolean;
-  }): Promise<{
-    success: boolean;
-    sessionReady: boolean;
-    pingMs: number;
-    serverStatus: string;
-    message: string;
-    timestamp?: string;
-  }>;
-
-  export function executeRegistrationBatch(params: {
-    studentId: string;
-    password?: string;
-    plans: any;
-    options?: any;
-  }): Promise<any>;
-}
-
 declare module "../server/services/securityVault.js" {
   export function encryptPayload(data: any): string;
   export function decryptPayload(encryptedString: string): string | null;
@@ -223,14 +201,4 @@ declare module "../server/services/scheduler.js" {
   }>;
   export function startScheduler(): void;
   export function stopScheduler(): void;
-}
-
-declare module "../server/routes/registration.js" {
-  import type { Router } from "express";
-  export function broadcastRegistrationEvent(
-    eventType: string,
-    payload?: any,
-  ): void;
-  const router: Router;
-  export default router;
 }

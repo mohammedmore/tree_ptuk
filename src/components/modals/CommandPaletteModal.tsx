@@ -129,14 +129,6 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
         keywords: ["معدل", "تراكمي", "فصلي", "درجات", "gpa", "calculator"],
       },
       {
-        id: "nav-registration",
-        title: "تثبيت وتسجيل المواد",
-        subtitle: "الربط مع البوابة وحجز الشعب",
-        category: "navigation",
-        perform: () => onNavigate("registration"),
-        keywords: ["تسجيل", "تثبيت", "بوابة", "registration"],
-      },
-      {
         id: "action-calendar",
         title: "التقويم الأكاديمي المعتمد",
         subtitle:

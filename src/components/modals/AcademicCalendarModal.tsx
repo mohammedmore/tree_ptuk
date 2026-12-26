@@ -20,7 +20,7 @@ import {
   AcademicCalendarResponse,
 } from "../../services/calendarService";
 import { getEnrichedAcademicCalendar } from "../../data/ptukAcademicCalendar";
-import { getDefaultSemesterCode } from "../../services/registrationService";
+import { getDefaultSemesterCode } from "../../utils/semesterUtils";
 import { cn } from "../../utils";
 
 interface AcademicCalendarModalProps {

@@ -551,3 +551,20 @@ export function autoPopulateUpcomingSemester(
 
   return next;
 }
+
+/**
+ * Returns the current academic semester code (e.g. "20261", "20252", "20253") based on the calendar date.
+ */
+export function getDefaultSemesterCode(): string {
+  const now = new Date();
+  const calYear = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const termDigit =
+    month >= 2 && month <= 5 ? "2" : month >= 6 && month <= 8 ? "3" : "1";
+  const academicYear =
+    month < 9 && (termDigit === "2" || termDigit === "3")
+      ? calYear - 1
+      : calYear;
+  return `${academicYear}${termDigit}`;
+}
+

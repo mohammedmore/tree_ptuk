@@ -17,15 +17,26 @@ export class EdugateBrowserPool {
    * @param {{ launch: Function }} [options.launcher]
    * @param {number} [options.idleTimeoutMs=180000]
    * @param {number} [options.defaultTimeoutMs=25000]
+   * @param {number} [options.maxConcurrentContexts=3]
+   * @param {number} [options.acquireQueueTimeoutMs=30000]
    */
   constructor({
     launcher = null,
     idleTimeoutMs = 3 * 60 * 1000,
     defaultTimeoutMs = 25000,
+    maxConcurrentContexts = Number(
+      process.env.EDUGATE_MAX_CONCURRENT_CONTEXTS,
+    ) || 3,
+    acquireQueueTimeoutMs = 30000,
   } = {}) {
     this.launcher = launcher;
     this.idleTimeoutMs = idleTimeoutMs;
     this.defaultTimeoutMs = defaultTimeoutMs;
+    this.maxConcurrentContexts = Math.max(
+      1,
+      Math.floor(Number(maxConcurrentContexts) || 3),
+    );
+    this.acquireQueueTimeoutMs = acquireQueueTimeoutMs;
     this.browser = null;
     this.launchPromise = null;
     this.activeContexts = 0;
@@ -33,6 +44,57 @@ export class EdugateBrowserPool {
     this.releasedContexts = new WeakSet();
     this.idleTimer = null;
     this.studentLocks = new Map();
+    this.waitQueue = [];
+  }
+
+  #acquireSlot() {
+    if (this.activeContexts < this.maxConcurrentContexts) {
+      this.activeContexts += 1;
+      return Promise.resolve();
+    }
+
+    return new Promise((resolve, reject) => {
+      const waiter = {
+        resolve: () => {
+          if (waiter.timer) clearTimeout(waiter.timer);
+          resolve();
+        },
+        reject: (err) => {
+          if (waiter.timer) clearTimeout(waiter.timer);
+          reject(err);
+        },
+        timer: null,
+      };
+
+      if (
+        Number.isFinite(this.acquireQueueTimeoutMs) &&
+        this.acquireQueueTimeoutMs > 0
+      ) {
+        waiter.timer = setTimeout(() => {
+          const idx = this.waitQueue.indexOf(waiter);
+          if (idx !== -1) this.waitQueue.splice(idx, 1);
+          const err = new Error(
+            "الخادم مشغول حالياً بطلبات مزامنة أخرى، يرجى المحاولة بعد قليل.",
+          );
+          err.statusCode = 503;
+          reject(err);
+        }, this.acquireQueueTimeoutMs);
+        if (waiter.timer.unref) waiter.timer.unref();
+      }
+
+      this.waitQueue.push(waiter);
+    });
+  }
+
+  #releaseSlot() {
+    const nextWaiter = this.waitQueue.shift();
+    if (nextWaiter) {
+      // Transfer the active slot directly to the next queued waiter
+      nextWaiter.resolve();
+      return;
+    }
+    this.activeContexts = Math.max(0, this.activeContexts - 1);
+    this.#scheduleIdleTimerIfZero();
   }
 
   async #getLauncher() {
@@ -52,6 +114,7 @@ export class EdugateBrowserPool {
     this.#clearIdleTimer();
     if (
       this.activeContexts === 0 &&
+      this.waitQueue.length === 0 &&
       !this.launchPromise &&
       this.browser &&
       Number.isFinite(this.idleTimeoutMs) &&
@@ -101,6 +164,7 @@ export class EdugateBrowserPool {
 
   /**
    * Acquires an isolated, refcounted BrowserContext + Page from the pool.
+   * Enforces maxConcurrentContexts to protect container memory from Chromium OOM.
    * @param {{ headless?: boolean, timeoutMs?: number, blockMedia?: boolean }} [options]
    */
   async acquireContext({
@@ -109,7 +173,7 @@ export class EdugateBrowserPool {
     blockMedia = true,
   } = {}) {
     this.#clearIdleTimer();
-    this.activeContexts += 1;
+    await this.#acquireSlot();
 
     let context = null;
     try {
@@ -144,8 +208,7 @@ export class EdugateBrowserPool {
           await context.close().catch(() => {});
         }
       }
-      this.activeContexts = Math.max(0, this.activeContexts - 1);
-      this.#scheduleIdleTimerIfZero();
+      this.#releaseSlot();
       throw err;
     }
   }
@@ -166,8 +229,7 @@ export class EdugateBrowserPool {
         await context.close().catch(() => {});
       }
     } finally {
-      this.activeContexts = Math.max(0, this.activeContexts - 1);
-      this.#scheduleIdleTimerIfZero();
+      this.#releaseSlot();
     }
   }
 
@@ -235,6 +297,11 @@ export class EdugateBrowserPool {
   async closeAll() {
     this.#clearIdleTimer();
 
+    const pendingWaiters = this.waitQueue.splice(0, this.waitQueue.length);
+    for (const waiter of pendingWaiters) {
+      waiter.reject(new Error("تم إغلاق متصفح المزامنة مؤقتاً."));
+    }
+
     if (this.launchPromise) {
       await this.launchPromise.catch(() => {});
     }
@@ -267,6 +334,8 @@ export class EdugateBrowserPool {
           this.browser.isConnected()),
       ),
       activeContexts: this.activeContexts,
+      maxConcurrentContexts: this.maxConcurrentContexts,
+      queuedRequests: this.waitQueue.length,
       pendingStudentLocks: this.studentLocks.size,
     };
   }

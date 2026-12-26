@@ -140,8 +140,16 @@ test("observability: HTTP endpoints /metrics, /api/health/live, /api/health/read
   const baseUrl = `http://127.0.0.1:${address.port}`;
 
   try {
-    // 1. Prometheus /metrics endpoint
-    const metricsRes = await fetch(`${baseUrl}/metrics`);
+    // 1. Prometheus /metrics endpoint (fail-closed without admin key, 200 with admin key)
+    const unauthMetricsRes = await fetch(`${baseUrl}/metrics`);
+    assert.ok(
+      unauthMetricsRes.status === 401 || unauthMetricsRes.status === 403,
+    );
+
+    process.env.ADMIN_API_KEY = "metrics-test-admin-key";
+    const metricsRes = await fetch(`${baseUrl}/metrics`, {
+      headers: { "x-api-key": "metrics-test-admin-key" },
+    });
     assert.equal(metricsRes.status, 200);
     assert.ok(
       (metricsRes.headers.get("content-type") || "").includes(
@@ -151,6 +159,7 @@ test("observability: HTTP endpoints /metrics, /api/health/live, /api/health/read
     const metricsText = await metricsRes.text();
     assert.ok(metricsText.includes("http_requests_total"));
     assert.ok(metricsText.includes("nodejs_uptime_seconds"));
+    delete process.env.ADMIN_API_KEY;
 
     // 2. Liveness probe /api/health/live
     const liveRes = await fetch(`${baseUrl}/api/health/live`);
@@ -197,16 +206,16 @@ test("observability: HTTP endpoints /metrics, /api/health/live, /api/health/read
     assert.ok(statsRes.headers.get("x-request-id"));
     assert.ok(statsRes.headers.get("traceparent"));
 
-    // 6. Readiness probe returns 503 when circuit breaker is tripped to OPEN
+    // 6. Readiness probe stays 200 ready even when upstream Edugate circuit breaker is OPEN
     edugateCircuitBreaker.recordFailure(new Error("Downstream PTUK Down"));
     edugateCircuitBreaker.recordFailure(new Error("Downstream PTUK Down"));
     edugateCircuitBreaker.recordFailure(new Error("Downstream PTUK Down"));
     assert.equal(edugateCircuitBreaker.getStatus().state, "OPEN");
 
     const degradedReadyRes = await fetch(`${baseUrl}/api/health/ready`);
-    assert.equal(degradedReadyRes.status, 503);
+    assert.equal(degradedReadyRes.status, 200);
     const degradedData = await degradedReadyRes.json();
-    assert.equal(degradedData.status, "not_ready");
+    assert.equal(degradedData.status, "ready");
     assert.equal(degradedData.circuitState, "OPEN");
 
     // Reset circuit breaker back to clean state

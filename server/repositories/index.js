@@ -11,7 +11,6 @@ import { StudentRepository } from "./StudentRepository.js";
 import { SecurityStateRepository } from "./SecurityStateRepository.js";
 import { TrackedSeatRepository } from "./TrackedSeatRepository.js";
 import { CalendarAndSyncRepository } from "./CalendarAndSyncRepository.js";
-import { SupabaseSyncAdapter } from "./SupabaseSyncAdapter.js";
 
 export {
   CourseRepository,
@@ -20,7 +19,6 @@ export {
   SecurityStateRepository,
   TrackedSeatRepository,
   CalendarAndSyncRepository,
-  SupabaseSyncAdapter,
 };
 
 const require = createRequire(import.meta.url);
@@ -29,21 +27,14 @@ let storeState = {
   initialized: false,
   sqlitePath: null,
   repositories: null,
-  supabaseAdapter: null,
 };
 const inFlightInitPromises = new Map();
 
-function buildContainer(vault, options = {}, config) {
-  const supabaseAdapter = new SupabaseSyncAdapter({
-    supabaseClient: options.supabaseClient,
-    url: options.url,
-    serviceRoleKey: options.serviceRoleKey,
-  });
+function buildContainer(vault, _options = {}, config) {
   const majorRepository = new MajorRepository();
   const calendarSyncRepository = new CalendarAndSyncRepository();
   const courseRepository = new CourseRepository({
     majorRepository,
-    supabaseAdapter,
     calendarSyncRepository,
   });
   const studentRepository = new StudentRepository({
@@ -56,7 +47,6 @@ function buildContainer(vault, options = {}, config) {
   storeState = {
     initialized: true,
     sqlitePath: config.sqlitePath,
-    supabaseAdapter,
     repositories: {
       courseRepository,
       majorRepository,
@@ -64,7 +54,6 @@ function buildContainer(vault, options = {}, config) {
       securityStateRepository,
       trackedSeatRepository,
       calendarSyncRepository,
-      supabaseAdapter,
     },
   };
 
@@ -72,7 +61,7 @@ function buildContainer(vault, options = {}, config) {
 }
 
 /**
- * Explicitly and idempotently initializes SQLite WAL, repositories, and optional Supabase adapter.
+ * Explicitly and idempotently initializes SQLite WAL and repositories.
  * Safe to call repeatedly with different `dataDir`/`sqlitePath` in isolated tests.
  */
 export async function initDatabaseStore(options = {}) {
@@ -92,19 +81,14 @@ export async function initDatabaseStore(options = {}) {
     storeState.initialized = false;
   }
 
-  if (
-    !options.force &&
-    options.supabaseClient === undefined &&
-    inFlightInitPromises.has(config.sqlitePath)
-  ) {
+  if (!options.force && inFlightInitPromises.has(config.sqlitePath)) {
     return inFlightInitPromises.get(config.sqlitePath);
   }
 
   if (
     storeState.initialized &&
     storeState.sqlitePath === config.sqlitePath &&
-    !options.force &&
-    options.supabaseClient === undefined
+    !options.force
   ) {
     return {
       initialized: true,
@@ -162,16 +146,10 @@ export function closeDatabaseStore() {
     initialized: false,
     sqlitePath: null,
     repositories: null,
-    supabaseAdapter: null,
   };
 }
 
 export function getRepositories() {
   ensureStoreInitializedSync();
   return storeState.repositories;
-}
-
-export function getSupabaseAdapter() {
-  ensureStoreInitializedSync();
-  return storeState.supabaseAdapter;
 }
