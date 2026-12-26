@@ -5,7 +5,7 @@
  * Never cache sensitive student records, registration credentials, or private transcripts.
  */
 
-const CACHE_VERSION = "ptuk-pwa-v6-api-assets";
+const CACHE_VERSION = "ptuk-pwa-v7-api-assets";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 

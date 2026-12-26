@@ -5,6 +5,17 @@ const DEFAULT_LAUNCH_ARGS = [
   "--no-sandbox",
   "--disable-setuid-sandbox",
   "--disable-dev-shm-usage",
+  "--disable-gpu",
+  "--no-zygote",
+  "--disable-extensions",
+  "--disable-background-networking",
+  "--disable-default-apps",
+  "--disable-sync",
+  "--disable-translate",
+  "--mute-audio",
+  "--no-first-run",
+  "--renderer-process-limit=1",
+  "--js-flags=--max-old-space-size=192",
 ];
 
 /**
@@ -26,7 +37,7 @@ export class EdugateBrowserPool {
     defaultTimeoutMs = 25000,
     maxConcurrentContexts = Number(
       process.env.EDUGATE_MAX_CONCURRENT_CONTEXTS,
-    ) || 3,
+    ) || (process.env.NODE_ENV === "production" ? 1 : 3),
     acquireQueueTimeoutMs = 30000,
   } = {}) {
     this.launcher = launcher;

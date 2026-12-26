@@ -46,7 +46,6 @@ const EDUGATE_TRANSCRIPT_URLS = [
   "https://edugate.ptuk.edu.ps/faces/ui/pages/stu/transcript.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/marks/index.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/academicRecord/index.xhtml",
-  "https://edugate.ptuk.edu.ps/student/transcript",
 ];
 const EDUGATE_MAJOR_PLAN_URLS = [
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/majorPlan/index.xhtml",
@@ -55,24 +54,18 @@ const EDUGATE_MAJOR_PLAN_URLS = [
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/studentPlan/index.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/planTree/index.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/stu/plan.xhtml",
-  "https://edugate.ptuk.edu.ps/student/majorPlan",
-  "https://edugate.ptuk.edu.ps/student/plan",
-  "https://edugate.ptuk.edu.ps/student/studyPlan",
 ];
 const EDUGATE_EXEMPTION_EXAMS_URLS = [
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/exemptionExams/index.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/stu/exemptionExams.xhtml",
-  "https://edugate.ptuk.edu.ps/student/exemptionExams",
 ];
 const EDUGATE_TRANSACTIONS_URLS = [
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/academicTransactions/index.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/stu/academicTransactions.xhtml",
-  "https://edugate.ptuk.edu.ps/student/academicTransactions",
 ];
 const EDUGATE_FINANCIAL_URLS = [
   "https://edugate.ptuk.edu.ps/faces/ui/pages/student/financialRecord/index.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/stu/financialRecord.xhtml",
-  "https://edugate.ptuk.edu.ps/student/financialRecord",
 ];
 
 function isExplicitDemoRequest(normId, rawPassword, options = {}) {
@@ -119,7 +112,7 @@ export async function navigateEdugateSection(
           } catch {}
         });
       });
-      await waitForPrimeFacesIdle(page, 3000);
+      await waitForPrimeFacesIdle(page, 1500);
     } catch {}
 
     const initialUrl = typeof page.url === "function" ? page.url() || "" : "";
@@ -137,7 +130,7 @@ export async function navigateEdugateSection(
               .catch(() => {}),
             loc.click({ timeout: 5000, force: true }).catch(() => {}),
           ]);
-          await waitForPrimeFacesIdle(page, 5000);
+          await waitForPrimeFacesIdle(page, 2500);
           await page
             .waitForSelector("table, .ui-datatable, .ui-treetable, form", {
               timeout: 1200,
@@ -197,7 +190,7 @@ export async function navigateEdugateSection(
           console.log(
             `🔗 تم النقر على رابط القائمة بالنص (${clicked}) لـ: ${label}`,
           );
-          await waitForPrimeFacesIdle(page, 5000);
+          await waitForPrimeFacesIdle(page, 2500);
           await page
             .waitForSelector("table, .ui-datatable, .ui-treetable, form", {
               timeout: 1200,
@@ -237,25 +230,37 @@ export async function navigateEdugateSection(
     if (okFromMenu) return true;
   }
 
+  const rejectedLandedUrls = new Set(
+    isOnAuthenticatedPortal ? [originUrl] : [],
+  );
+
   for (const url of urls) {
     try {
       console.log(`🌐 محاولة الانتقال المباشر للرابط (${label}): ${url}`);
       const resp = await page.goto(url, {
         waitUntil: "domcontentloaded",
-        timeout: 15000,
+        timeout: 10000,
       });
       if (resp && resp.status() < 400) {
-        await waitForPrimeFacesIdle(page, 5000);
+        await waitForPrimeFacesIdle(page, 2500);
+        const landedUrl =
+          typeof page.url === "function" ? page.url() || "" : "";
         if (verifyFn) {
           let ok = await verifyFn(page);
           if (!ok) {
+            if (landedUrl && rejectedLandedUrls.has(landedUrl)) {
+              continue;
+            }
             await page
               .waitForSelector("table, .ui-datatable, .ui-treetable, form", {
-                timeout: 1500,
+                timeout: 1000,
               })
               .catch(() => {});
-            await waitForPrimeFacesIdle(page, 3000);
+            await waitForPrimeFacesIdle(page, 1500);
             ok = await verifyFn(page);
+            if (!ok && landedUrl) {
+              rejectedLandedUrls.add(landedUrl);
+            }
           }
           if (ok) {
             console.log(
@@ -264,8 +269,6 @@ export async function navigateEdugateSection(
             return true;
           }
         } else {
-          const currentUrl =
-            typeof page.url === "function" ? page.url() || "" : "";
           const pageOk = await page
             .evaluate(() => {
               const txt = (
@@ -287,7 +290,7 @@ export async function navigateEdugateSection(
             })
             .catch(() => false);
 
-          if (pageOk && !currentUrl.includes("login.xhtml")) {
+          if (pageOk && !landedUrl.includes("login.xhtml")) {
             console.log(
               `✅ تم الوصول بنجاح عبر الرابط المباشر (${label}): ${url}`,
             );
@@ -305,10 +308,10 @@ export async function navigateEdugateSection(
       await page
         .goto(originUrl, {
           waitUntil: "domcontentloaded",
-          timeout: 12000,
+          timeout: 10000,
         })
         .catch(() => {});
-      await waitForPrimeFacesIdle(page, 3000);
+      await waitForPrimeFacesIdle(page, 1500);
     } catch {}
   }
 

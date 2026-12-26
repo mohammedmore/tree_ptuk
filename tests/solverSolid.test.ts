@@ -527,6 +527,44 @@ describe("M1 Solver SOLID & Time/Planning Unit Suite", () => {
     assert.equal(err3.type, "auth");
   });
 
+  test("errorHandler hides local Port 3001 message on deployed hosts and keeps it on localhost", () => {
+    const origWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+    try {
+      Object.defineProperty(globalThis, "window", {
+        configurable: true,
+        value: { location: { hostname: "tree-ptuk.onrender.com" } },
+      });
+
+      const err502 = formatUserError(new Error("HTTP 502"));
+      assert.equal(err502.type, "network");
+      assert.equal(err502.canRetry, true);
+      assert.equal(err502.message.includes("Port 3001"), false);
+      assert.equal(err502.message.includes("npm run start"), false);
+
+      const errFetchRemote = formatUserError(new Error("Failed to fetch"));
+      assert.equal(errFetchRemote.type, "network");
+      assert.equal(errFetchRemote.canRetry, true);
+      assert.equal(errFetchRemote.message.includes("Port 3001"), false);
+      assert.equal(errFetchRemote.message.includes("npm run start"), false);
+
+      Object.defineProperty(globalThis, "window", {
+        configurable: true,
+        value: { location: { hostname: "localhost" } },
+      });
+
+      const errFetchLocal = formatUserError(new Error("Failed to fetch"));
+      assert.equal(errFetchLocal.type, "network");
+      assert.equal(errFetchLocal.canRetry, true);
+      assert.equal(errFetchLocal.message.includes("Port 3001"), true);
+    } finally {
+      if (origWindow) {
+        Object.defineProperty(globalThis, "window", origWindow);
+      } else {
+        delete (globalThis as Record<string, unknown>).window;
+      }
+    }
+  });
+
   test("parseYearPattern supports 2018/2019 PTUK cohort prefixes (118/119)", () => {
     assert.equal(parseYearPattern("11914050"), 2019);
     assert.equal(parseYearPattern("11800123"), 2018);

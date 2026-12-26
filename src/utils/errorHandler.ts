@@ -12,6 +12,12 @@ export interface FormattedError {
   canRetry?: boolean;
 }
 
+function isLocalDevHost(): boolean {
+  if (typeof window === "undefined" || !window.location) return false;
+  const host = window.location.hostname;
+  return host === "localhost" || host === "127.0.0.1";
+}
+
 export function formatUserError(rawError: unknown): FormattedError {
   // Always log raw technical error for developer inspection
   console.error("[Internal Error]:", rawError);
@@ -86,24 +92,65 @@ export function formatUserError(rawError: unknown): FormattedError {
     };
   }
 
+  // 3.5. Timeout / Abort Errors
+  if (
+    lower.includes("etimedout") ||
+    lower.includes("abort") ||
+    lower.includes("request_timeout") ||
+    lower.includes("انتهت مهلة")
+  ) {
+    return {
+      type: "network",
+      message:
+        "استغرقت الاستجابة من بوابة الجامعة أو الخادم وقتاً أطول من المعتاد. يرجى الانتظار لحظات ثم إعادة المحاولة.",
+      canRetry: true,
+    };
+  }
+
   // 4. Connection / Network Errors (Real network failure, proxy error, or server down)
   if (
     lower.includes("failed to fetch") ||
     lower.includes("networkerror") ||
     lower.includes("load failed") ||
     lower.includes("econnrefused") ||
-    lower.includes("etimedout") ||
     lower.includes("fetch failed") ||
-    lower.includes("abort") ||
     lower.includes("backend_offline") ||
     lower.includes("خادم المزامنة") ||
     lower.includes("port 3001") ||
     /\b50[0234]\b/.test(lower)
   ) {
+    if (
+      isLocalDevHost() ||
+      lower.includes("econnrefused") ||
+      lower.includes("port 3001")
+    ) {
+      return {
+        type: "network",
+        message:
+          "تعذر الاتصال بخادم المزامنة المحلي (Port 3001). تأكد من تشغيل الخادم عبر npm run start أو npm run dev:all.",
+        canRetry: true,
+      };
+    }
+    if (/\b50[234]\b/.test(lower)) {
+      return {
+        type: "network",
+        message:
+          "الخادم قيد التحديث أو إعادة التشغيل حالياً، أو تعذر الوصول المؤقت لبوابة الجامعة. يرجى الانتظار بضع ثوانٍ ثم إعادة المحاولة.",
+        canRetry: true,
+      };
+    }
+    if (/\b500\b/.test(lower)) {
+      return {
+        type: "network",
+        message:
+          "حدث خطأ مؤقت في الخادم أثناء معالجة طلب المزامنة. يرجى إعادة المحاولة بعد قليل.",
+        canRetry: true,
+      };
+    }
     return {
       type: "network",
       message:
-        "تعذر الاتصال بخادم المزامنة المحلي (Port 3001). تأكد من تشغيل الخادم عبر npm run start أو npm run dev:all.",
+        "تعذر الاتصال بالخادم حالياً (قد يكون الخادم في طور التحديث أو الاستيقاظ، أو يوجد انقطاع مؤقت في الشبكة). يرجى الانتظار بضع ثوانٍ ثم إعادة المحاولة.",
       canRetry: true,
     };
   }
