@@ -82,10 +82,16 @@ export function computeCriticalPath(
   });
 
   courses.forEach((c) => {
-    (c.prerequisites || []).forEach((pId) => {
-      if (courseMap.has(pId)) {
-        reverseAdjacency.get(c.id)!.push(pId);
-        forwardAdjacency.get(pId)!.push(c.id);
+    (c.prerequisites || []).forEach((prereqRule) => {
+      const pIds = String(prereqRule)
+        .split(/[/|]|\s+OR\s+/i)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      for (const pId of pIds) {
+        if (courseMap.has(pId)) {
+          reverseAdjacency.get(c.id)!.push(pId);
+          forwardAdjacency.get(pId)!.push(c.id);
+        }
       }
     });
   });

@@ -5,6 +5,7 @@ import {
   SEMESTER_INDEX_MAP,
   type AdvisoryPlanResult,
 } from "../../core/advisoryPlan";
+import { extractPrerequisiteIds } from "../../core/courseProgress";
 import type { CriticalPathResult, LayoutResult } from "../../core/graphLayout";
 import type { Course } from "../../data";
 import type { CourseNodeData } from "../../components/planner/CourseNode";
@@ -31,10 +32,20 @@ export function computeCourseDependencies(
     if (!curId) continue;
     const cur = coursesById.get(curId);
     if (cur?.prerequisites) {
-      for (const p of cur.prerequisites) {
-        if (!ancestors.has(p)) {
-          ancestors.add(p);
-          queueUp.push(p);
+      for (const prereqRule of cur.prerequisites) {
+        for (const p of extractPrerequisiteIds(prereqRule)) {
+          if (!ancestors.has(p) && p !== focusId) {
+            ancestors.add(p);
+            queueUp.push(p);
+          }
+        }
+      }
+    }
+    if (cur?.coPrerequisites) {
+      for (const cp of cur.coPrerequisites) {
+        if (!ancestors.has(cp) && cp !== focusId) {
+          ancestors.add(cp);
+          queueUp.push(cp);
         }
       }
     }
@@ -46,7 +57,7 @@ export function computeCourseDependencies(
     if (!curId) continue;
     const deps = courseDependentsMap.get(curId) || [];
     for (const d of deps) {
-      if (!descendants.has(d)) {
+      if (!descendants.has(d) && d !== focusId) {
         descendants.add(d);
         queueDown.push(d);
       }
@@ -85,6 +96,7 @@ export function buildMobileSemestersData(params: {
     activeMajorId,
     totalDegreeCredits,
   );
+  const hasExplicitElectiveSlots = Object.keys(electiveDefs).length > 0;
 
   const coursesMap: Record<number, Course[]> = {};
   for (let i = 0; i < advisoryPlan.maxRegularSemesters; i++) {
@@ -92,14 +104,18 @@ export function buildMobileSemestersData(params: {
   }
 
   const activeElectiveIds = new Set<string>();
-  if (selectedElectives) {
-    Object.values(selectedElectives).forEach((id) => activeElectiveIds.add(id));
-  }
-  Object.values(electiveDefs).forEach((slot) => {
-    if (!selectedElectives?.[slot.id]) {
-      activeElectiveIds.add(slot.defaultCourseId);
+  if (hasExplicitElectiveSlots) {
+    if (selectedElectives) {
+      Object.values(selectedElectives).forEach((id) =>
+        activeElectiveIds.add(id),
+      );
     }
-  });
+    Object.values(electiveDefs).forEach((slot) => {
+      if (!selectedElectives?.[slot.id]) {
+        activeElectiveIds.add(slot.defaultCourseId);
+      }
+    });
+  }
 
   planCourses.forEach((c) => {
     const isElective =
@@ -107,6 +123,7 @@ export function buildMobileSemestersData(params: {
       (c as { type?: string }).type?.includes("اختياري");
 
     if (
+      hasExplicitElectiveSlots &&
       isElective &&
       !completedCourses.has(c.id) &&
       !plannedCourses[c.id] &&

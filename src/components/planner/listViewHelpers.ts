@@ -147,12 +147,15 @@ export function buildCategoryItems(params: {
         );
       return sem === cat.key;
     });
-    const mandatory = semCourses.filter(
-      (course) => !course.category.includes("اختياري"),
-    );
-    const slots = semesterSlots[cat.key] || [];
+    const hasExplicitSlots = Object.keys(electiveDefs).length > 0;
+    const displayedSemCourses = hasExplicitSlots
+      ? semCourses.filter((course) => !course.category.includes("اختياري"))
+      : semCourses;
+    const slots = hasExplicitSlots ? semesterSlots[cat.key] || [] : [];
     itemsList = [
-      ...mandatory.map((course): ListItem => ({ type: "course", course })),
+      ...displayedSemCourses.map(
+        (course): ListItem => ({ type: "course", course }),
+      ),
       ...slots.map((slotId): ListItem => ({ type: "slot", slotId })),
     ];
 

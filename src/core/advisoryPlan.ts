@@ -154,10 +154,14 @@ export function parseExplicitSemesterIndex(
   }
 
   if (y > 0) {
+    const semPart = normalized.includes("-")
+      ? normalized.split("-").slice(1).join("-")
+      : normalized.replace(/(?:السنة|سنة)\s*\d+/g, "");
     const isSem2 =
-      normalized.includes("الثاني") ||
-      normalized.includes("ثاني") ||
-      normalized.includes("2");
+      semPart.includes("الثاني") ||
+      semPart.includes("ثاني") ||
+      /(?:فصل|الفصل)\s*2/.test(semPart) ||
+      /\b2\b/.test(semPart);
     const idx = (y - 1) * 2 + (isSem2 ? 1 : 0);
     return Math.min(maxSemesters - 1, Math.max(0, idx));
   }
@@ -171,11 +175,11 @@ export function parseExplicitSemesterIndex(
  */
 export function computeDynamicAdvisoryPlan(
   courses: Course[],
-  options?: { totalCredits?: number; majorId?: string },
+  options?: { totalCredits?: number; majorId?: string; majorName?: string },
 ): AdvisoryPlanResult {
-  const { totalCredits, majorId } = options || {};
+  const { totalCredits, majorId, majorName } = options || {};
   const { maxYears, maxRegularSemesters, allowedSemesterNames } =
-    resolveMajorDegreeYears(totalCredits, majorId);
+    resolveMajorDegreeYears(totalCredits, majorId, majorName);
 
   const courseSemesterMap: Record<string, string> = {};
   const courseColumnMap: Record<string, number> = {};
@@ -341,15 +345,27 @@ export function computeDynamicAdvisoryPlan(
       () => [],
     );
 
-    // Pre-seed buckets with explicitly fixed courses
+    // Pre-seed buckets with explicitly fixed compulsory courses
     courses.forEach((c) => {
       const col = courseColumnMap[c.id];
-      if (typeof col === "number" && col >= 0 && col < maxRegularSemesters) {
+      if (
+        typeof col === "number" &&
+        col >= 0 &&
+        col < maxRegularSemesters &&
+        !c.category?.includes("اختياري")
+      ) {
         semesterBuckets[col]?.push(c);
       }
     });
 
-    for (const c of unassignedCourses) {
+    const unassignedCompulsory = unassignedCourses.filter(
+      (c) => !c.category?.includes("اختياري"),
+    );
+    const unassignedElectives = unassignedCourses.filter((c) =>
+      c.category?.includes("اختياري"),
+    );
+
+    for (const c of unassignedCompulsory) {
       const minCol = minAllowedColumn.get(c.id) || 0;
       const credits = Math.max(1, c.credits || 3);
 
@@ -380,6 +396,28 @@ export function computeDynamicAdvisoryPlan(
       courseColumnMap[c.id] = bestCol;
     }
 
+    // Place unassigned electives across valid semesters without crowding compulsory courses
+    const electiveCountsPerCol = Array.from(
+      { length: maxRegularSemesters },
+      () => 0,
+    );
+    for (const c of unassignedElectives) {
+      const minCol = minAllowedColumn.get(c.id) || 0;
+      let bestCol = minCol;
+      let minElectiveCount = Infinity;
+
+      for (let col = minCol; col < maxRegularSemesters; col++) {
+        const count = electiveCountsPerCol[col] ?? 0;
+        if (count < minElectiveCount) {
+          minElectiveCount = count;
+          bestCol = col;
+        }
+      }
+
+      electiveCountsPerCol[bestCol] = (electiveCountsPerCol[bestCol] ?? 0) + 1;
+      courseColumnMap[c.id] = bestCol;
+    }
+
     // Step 5: Strict Invariant Enforcement (Prerequisites must precede dependents)
     let violationFound = true;
     let guardIterations = 0;
@@ -393,8 +431,10 @@ export function computeDynamicAdvisoryPlan(
           if (cCol <= pCol) {
             // Dependent course c is placed before or in same semester as prerequisite p
             const newCCol = Math.min(maxRegularSemesters - 1, pCol + 1);
-            courseColumnMap[c.id] = newCCol;
-            violationFound = true;
+            if (newCCol !== cCol) {
+              courseColumnMap[c.id] = newCCol;
+              violationFound = true;
+            }
           }
         }
       }

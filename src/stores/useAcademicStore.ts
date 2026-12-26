@@ -48,18 +48,36 @@ export function sanitizeCategoryRequirements(
   reqs?: Record<string, number> | null,
   majorName = "",
 ): Record<string, number> {
-  const isFiveYear =
-    !majorName.includes("الذكاء") && !majorName.includes("علم الحاسوب");
   if (!reqs || Object.keys(reqs).length === 0) {
     return defaultCategoryRequirements;
   }
 
+  const normalizedName = majorName.toLowerCase();
+  const isDiplomaName =
+    normalizedName.includes("دبلوم") || normalizedName.includes("diploma");
+  const isFiveYear =
+    !isDiplomaName &&
+    (normalizedName.includes("أنظمة الحاسوب") ||
+      (normalizedName.includes("هندسة") &&
+        !normalizedName.includes("برمجيات") &&
+        !normalizedName.includes("الذكاء") &&
+        !normalizedName.includes("ذكاء") &&
+        !normalizedName.includes("زراع") &&
+        !normalizedName.includes("علوم الحاسوب") &&
+        !normalizedName.includes("علم الحاسوب")));
+
+  const rawSum = Object.entries(reqs).reduce((acc, [cat, cr]) => {
+    if (cat.includes("استدراكي")) return acc;
+    return acc + (typeof cr === "number" ? cr : 0);
+  }, 0);
+  const isDiploma = isDiplomaName || (rawSum >= 60 && rawSum <= 85);
+
   const clean: Record<string, number> = { ...reqs };
   if (clean["متطلب تخصص اختياري"] && clean["متطلب تخصص اختياري"] > 21) {
-    clean["متطلب تخصص اختياري"] = isFiveYear ? 15 : 9;
+    clean["متطلب تخصص اختياري"] = isDiploma ? 6 : isFiveYear ? 15 : 9;
   }
   if (clean["متطلب جامعة اختياري"] && clean["متطلب جامعة اختياري"] > 12) {
-    clean["متطلب جامعة اختياري"] = isFiveYear ? 6 : 9;
+    clean["متطلب جامعة اختياري"] = isDiploma ? 3 : isFiveYear ? 6 : 9;
   }
   if (clean["متطلب كلية اختياري"] && clean["متطلب كلية اختياري"] > 9) {
     clean["متطلب كلية اختياري"] = 3;
@@ -70,7 +88,7 @@ export function sanitizeCategoryRequirements(
     return acc + (typeof cr === "number" ? cr : 0);
   }, 0);
 
-  if (sum < 120 || sum > 175) {
+  if (sum < 60 || sum > 220) {
     return defaultCategoryRequirements;
   }
 
@@ -156,6 +174,7 @@ function buildInitialAcademicSnapshot() {
   const savedMajorId = getActiveMajorId();
 
   let initialCourses = defaultCourses;
+  let cachedCategoryRequirements: Record<string, number> | null = null;
   if (initialStudent?.planCourses?.length) {
     initialCourses = initialStudent.planCourses;
   } else if (hasLocalStorage() && savedMajorId) {
@@ -167,6 +186,13 @@ function buildInitialAcademicSnapshot() {
         const parsed = JSON.parse(cachedPlan);
         if (Array.isArray(parsed?.courses) && parsed.courses.length > 0) {
           initialCourses = parsed.courses;
+        }
+        if (
+          parsed?.categoryRequirements &&
+          typeof parsed.categoryRequirements === "object" &&
+          Object.keys(parsed.categoryRequirements).length > 0
+        ) {
+          cachedCategoryRequirements = parsed.categoryRequirements;
         }
       }
     } catch {
@@ -204,21 +230,28 @@ function buildInitialAcademicSnapshot() {
       ? initialStudent.majorName.trim().replace(/\s+/g, "-")
       : savedMajorId || "cse-2023");
 
+  const resolvedMajorName =
+    initialStudent?.majorName ||
+    getActiveMajorName() ||
+    "الخطة الدراسية الجامعية";
+
   return {
     courses: initialCourses,
     activeMajorId,
-    activeMajorName:
-      initialStudent?.majorName ||
-      getActiveMajorName() ||
-      "الخطة الدراسية الجامعية",
+    activeMajorName: resolvedMajorName,
     categoryRequirements:
       initialStudent?.categoryRequirements &&
       Object.keys(initialStudent.categoryRequirements).length > 0
         ? sanitizeCategoryRequirements(
             initialStudent.categoryRequirements,
-            initialStudent.majorName || "",
+            resolvedMajorName,
           )
-        : defaultCategoryRequirements,
+        : cachedCategoryRequirements
+          ? sanitizeCategoryRequirements(
+              cachedCategoryRequirements,
+              resolvedMajorName,
+            )
+          : defaultCategoryRequirements,
     completedCourses,
     plannedCourses: safeReadAppStorage<Record<string, string>>(
       "planned_courses",
@@ -265,11 +298,17 @@ export const useAcademicStore = create<AcademicState>((set, get) => ({
   setCourses: (courses) => set({ courses }),
 
   setActiveMajor: (id, name, requirements) =>
-    set((state) => ({
-      activeMajorId: id,
-      activeMajorName: name ?? state.activeMajorName,
-      categoryRequirements: requirements ?? state.categoryRequirements,
-    })),
+    set((state) => {
+      const nextName = name ?? state.activeMajorName;
+      return {
+        activeMajorId: id,
+        activeMajorName: nextName,
+        categoryRequirements:
+          requirements && Object.keys(requirements).length > 0
+            ? sanitizeCategoryRequirements(requirements, nextName)
+            : state.categoryRequirements,
+      };
+    }),
 
   setCategoryRequirements: (categoryRequirements) =>
     set({ categoryRequirements }),

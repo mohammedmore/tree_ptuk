@@ -238,9 +238,9 @@ export const PlanHeader: React.FC<PlanHeaderProps> = (props) => {
             />
             <kbd
               aria-hidden="true"
-              className="hidden md:inline-flex kbd-desktop-only items-center pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 px-1 py-0.5 rounded text-[10px] font-mono bg-[var(--sunken)] border border-[var(--line-control)] text-[var(--text-2)]"
+              className="hidden md:inline-flex kbd-desktop-only items-center pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--sunken)] border border-[var(--line-control)] text-[var(--text-2)]"
             >
-              Ctrl+K
+              /
             </kbd>
           </div>
 

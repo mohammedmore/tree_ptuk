@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { ChevronDown, Check, Calendar, Search } from "lucide-react";
+import { extractPrerequisiteIds } from "../../core/courseProgress";
 import type { Course } from "../../data";
 import { cn } from "../../utils";
 import { triggerHaptic } from "../../utils/haptics";
@@ -135,9 +136,14 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
   const directDependentsById = useMemo(() => {
     const dependents = new Map<string, Course[]>();
     allCourses.forEach((course) => {
-      course.prerequisites.forEach((prerequisiteId) => {
-        const directCourses = dependents.get(prerequisiteId) || [];
-        dependents.set(prerequisiteId, [...directCourses, course]);
+      const seenPrereqs = new Set<string>();
+      course.prerequisites.forEach((prereqRule) => {
+        for (const prerequisiteId of extractPrerequisiteIds(prereqRule)) {
+          if (seenPrereqs.has(prerequisiteId)) continue;
+          seenPrereqs.add(prerequisiteId);
+          const directCourses = dependents.get(prerequisiteId) || [];
+          dependents.set(prerequisiteId, [...directCourses, course]);
+        }
       });
     });
     return dependents;
@@ -340,7 +346,11 @@ export const PlanMobileView: React.FC<PlanMobileViewProps> = ({
     const isPlanned = Boolean(plannedCourses[c.id]);
     const isAvailable = availableCoursesSet.has(c.id);
     const isLocked = !isCompleted && !isAvailable;
-    const directPrerequisites = c.prerequisites
+    const directPrerequisites = Array.from(
+      new Set(
+        c.prerequisites.flatMap((rule) => extractPrerequisiteIds(rule)),
+      ),
+    )
       .map((courseId) => coursesById.get(courseId))
       .filter((course): course is Course => Boolean(course));
     const directDependents = directDependentsById.get(c.id) || [];
