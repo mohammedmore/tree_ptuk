@@ -1,9 +1,11 @@
 import React, { useMemo, useCallback, useEffect, useRef } from "react";
 import { useReactFlow, type Node, type Edge } from "@xyflow/react";
-import { courseDependentsMap, type Course } from "../../data";
+import type { Course } from "../../data";
+import { extractPrerequisiteIds } from "../../core/courseProgress";
 import type { AdvisoryPlanResult } from "../../core/advisoryPlan";
 import {
   computeGraphLayout,
+  NODE_HEIGHT,
   type LayoutResult,
   type LayoutMode,
   type CriticalPathResult,
@@ -19,6 +21,7 @@ import {
 interface UsePlanGraphParams {
   courses: Course[];
   coursesById: Map<string, Course>;
+  courseDependentsMap: Map<string, string[]>;
   completedCourses: Set<string>;
   plannedCourses: Record<string, string>;
   availableCoursesSet: Set<string>;
@@ -47,6 +50,7 @@ export function usePlanGraph(params: UsePlanGraphParams) {
   const {
     courses,
     coursesById,
+    courseDependentsMap,
     completedCourses,
     plannedCourses,
     availableCoursesSet,
@@ -101,7 +105,7 @@ export function usePlanGraph(params: UsePlanGraphParams) {
       allPathCourseIds,
       isPinned: activeFocusId === pinnedCourseId,
     };
-  }, [activeFocusId, coursesById, pinnedCourseId]);
+  }, [activeFocusId, coursesById, courseDependentsMap, pinnedCourseId]);
 
   const hoveredPath = useMemo(() => {
     if (!hoveredCourseId || activePathDetails?.focusId !== hoveredCourseId) {
@@ -130,7 +134,7 @@ export function usePlanGraph(params: UsePlanGraphParams) {
         courseDependentsMap,
       );
     return { ancestors, descendants, allPathNodeIds: allPathCourseIds };
-  }, [pinnedCourseId, coursesById, activePathDetails]);
+  }, [pinnedCourseId, coursesById, courseDependentsMap, activePathDetails]);
 
   const courseSemesterMap = useMemo(
     () => (layoutMode === "catalog" ? advisoryPlan.courseColumnMap : {}),
@@ -168,24 +172,36 @@ export function usePlanGraph(params: UsePlanGraphParams) {
       id: c.id,
       type: "courseNode",
       position: { x: 0, y: 0 },
-      data: { id: c.id, label: c.name, credits: c.credits },
+      data: {
+        id: c.id,
+        label: c.name,
+        credits: c.credits,
+        category: c.category,
+      },
     }));
     const rawEdges: Edge[] = [];
+    const seenEdgeIds = new Set<string>();
     courses.forEach((c) => {
-      c.prerequisites?.forEach((pId) => {
-        if (coursesById.has(pId)) {
-          rawEdges.push({
-            id: `e-${pId}-${c.id}`,
-            source: pId,
-            target: c.id,
-            type: "smoothstep",
-          });
+      c.prerequisites?.forEach((prereqRule) => {
+        for (const pId of extractPrerequisiteIds(prereqRule)) {
+          const edgeId = `e-${pId}-${c.id}`;
+          if (coursesById.has(pId) && !seenEdgeIds.has(edgeId)) {
+            seenEdgeIds.add(edgeId);
+            rawEdges.push({
+              id: edgeId,
+              source: pId,
+              target: c.id,
+              type: "smoothstep",
+            });
+          }
         }
       });
       c.coPrerequisites?.forEach((coId) => {
-        if (coursesById.has(coId)) {
+        const edgeId = `coreq-${coId}-${c.id}`;
+        if (coursesById.has(coId) && !seenEdgeIds.has(edgeId)) {
+          seenEdgeIds.add(edgeId);
           rawEdges.push({
-            id: `coreq-${coId}-${c.id}`,
+            id: edgeId,
             source: coId,
             target: c.id,
             type: "smoothstep",
@@ -201,6 +217,15 @@ export function usePlanGraph(params: UsePlanGraphParams) {
       layoutMode,
     });
   }, [courses, coursesById, courseSemesterMap, layoutMode]);
+
+  const maxNodeY = useMemo(
+    () =>
+      baseLayout.nodes.reduce(
+        (maxY, n) => Math.max(maxY, n.position.y + NODE_HEIGHT),
+        0,
+      ),
+    [baseLayout.nodes],
+  );
 
   const initialFitDone = useRef(false);
   const prevLayoutModeRef = useRef(layoutMode);
@@ -501,6 +526,7 @@ export function usePlanGraph(params: UsePlanGraphParams) {
 
   return {
     totalColumns: baseLayout.totalColumns,
+    maxNodeY,
     pinnedPath,
     hoveredPath,
     handleTogglePin,

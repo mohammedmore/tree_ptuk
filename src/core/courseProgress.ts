@@ -147,6 +147,53 @@ function getAllCoursesMap(allCourses: readonly Course[]): Map<string, Course> {
 }
 
 /**
+ * Extracts individual course IDs from a prerequisite rule, supporting OR syntax
+ * ("id1|id2", "id1/id2", "id1 OR id2").
+ */
+export function extractPrerequisiteIds(prereqRule: string): string[] {
+  if (!prereqRule) return [];
+  const clean = prereqRule.trim();
+  if (!clean) return [];
+  if (clean.includes("|") || clean.includes("/") || /\s+OR\s+/i.test(clean)) {
+    return clean
+      .split(/[/|]|\s+OR\s+/i)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [clean];
+}
+
+/**
+ * Builds a dynamic map of courseId -> dependent course IDs for any active curriculum,
+ * supporting both single prerequisites and OR-alternative prerequisites.
+ */
+export function buildCourseDependentsMap(
+  courses: readonly Course[],
+): Map<string, string[]> {
+  const dependents = new Map<string, string[]>();
+  const seenPerPrereq = new Map<string, Set<string>>();
+
+  for (const course of courses) {
+    for (const prereqRule of course.prerequisites || []) {
+      for (const prereqId of extractPrerequisiteIds(prereqRule)) {
+        let seen = seenPerPrereq.get(prereqId);
+        if (!seen) {
+          seen = new Set<string>();
+          seenPerPrereq.set(prereqId, seen);
+          dependents.set(prereqId, []);
+        }
+        if (!seen.has(course.id)) {
+          seen.add(course.id);
+          dependents.get(prereqId)!.push(course.id);
+        }
+      }
+    }
+  }
+
+  return dependents;
+}
+
+/**
  * Checks if an individual prerequisite condition is met by the completed courses.
  * Supports single course codes ("11100101") as well as alternative OR prerequisites
  * (e.g. "11100101|11100105" or "11100101/11100105" or "11100101 OR 11100105").
@@ -159,12 +206,8 @@ export function isPrerequisiteSatisfied(
   const clean = prereqRule.trim();
   if (completed.has(clean)) return true;
 
-  // Alternative prerequisite format: "id1|id2" or "id1/id2" or "id1 OR id2" (case-insensitive)
-  if (clean.includes("|") || clean.includes("/") || /\s+OR\s+/i.test(clean)) {
-    const alternatives = clean
-      .split(/[/|]|\s+OR\s+/i)
-      .map((s) => s.trim())
-      .filter(Boolean);
+  const alternatives = extractPrerequisiteIds(clean);
+  if (alternatives.length > 1) {
     return alternatives.some((alt) => completed.has(alt));
   }
 
@@ -811,8 +854,12 @@ export function calculateYearlyProgress(
     if (isRemedialCourse(course)) continue;
     const yr = Math.min(maxYear, Math.max(1, inferCourseYear(course)));
     if (!years[yr]) years[yr] = { total: 0, completed: 0 };
-    years[yr].total += course.credits;
-    if (completedCourseIds.has(course.id)) {
+    const isElective = Boolean(course.category?.includes("اختياري"));
+    const isCompleted = completedCourseIds.has(course.id);
+    if (!isElective || isCompleted) {
+      years[yr].total += course.credits;
+    }
+    if (isCompleted) {
       years[yr].completed += course.credits;
     }
   }

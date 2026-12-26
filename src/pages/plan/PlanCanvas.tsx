@@ -12,6 +12,7 @@ import CourseNode from "../../components/planner/CourseNode";
 import ListView from "../../components/planner/ListView";
 import type { CoursePath } from "../../components/planner/ListViewCourseCard";
 import { PlanMobileView } from "../../components/planner/PlanMobileView";
+import { extractPrerequisiteIds } from "../../core/courseProgress";
 import type { Course } from "../../data";
 import type { MobileSemestersData } from "./types";
 
@@ -74,6 +75,7 @@ interface PlanCanvasProps {
   canvasNodes: Node[];
   canvasEdges: Edge[];
   totalColumns: number;
+  maxNodeY?: number;
   onNodeClick: (_: React.MouseEvent, node: Node) => void;
   onNodeMouseEnter: (_: React.MouseEvent, node: Node) => void;
   onNodeMouseLeave: (_: React.MouseEvent, node: Node) => void;
@@ -116,6 +118,7 @@ export const PlanCanvas: React.FC<PlanCanvasProps> = ({
   canvasNodes,
   canvasEdges,
   totalColumns,
+  maxNodeY = 0,
   onNodeClick,
   onNodeMouseEnter,
   onNodeMouseLeave,
@@ -129,12 +132,22 @@ export const PlanCanvas: React.FC<PlanCanvasProps> = ({
     ? courses.find((course) => course.id === pathFocusId) || null
     : null;
   const directPrerequisites = pathFocusCourse
-    ? pathFocusCourse.prerequisites
+    ? Array.from(
+        new Set(
+          pathFocusCourse.prerequisites.flatMap((rule) =>
+            extractPrerequisiteIds(rule),
+          ),
+        ),
+      )
         .map((id) => courses.find((course) => course.id === id))
         .filter((course): course is Course => Boolean(course))
     : [];
   const directDependents = pathFocusId
-    ? courses.filter((course) => course.prerequisites.includes(pathFocusId))
+    ? courses.filter((course) =>
+        course.prerequisites.some((rule) =>
+          extractPrerequisiteIds(rule).includes(pathFocusId),
+        ),
+      )
     : [];
 
   const [isLegendOpen, setIsLegendOpen] = useState(false);
@@ -207,7 +220,10 @@ export const PlanCanvas: React.FC<PlanCanvasProps> = ({
           setSelectedElectives={setSelectedElectives || (() => {})}
           completedCreditsPerCategory={completedCreditsPerCategory}
           courses={courses}
-          setPlanningCourseId={() => {}}
+          setPlanningCourseId={(value) => {
+            const nextId = typeof value === "function" ? value(null) : value;
+            if (nextId) onPlanCourse(nextId);
+          }}
           setIsPlannerOpen={() => onNavigateToSemesterPlanning()}
           categoryRequirements={effectiveCategoryRequirements}
           totalDegreeCredits={totalDegreeCredits}
@@ -396,7 +412,10 @@ export const PlanCanvas: React.FC<PlanCanvasProps> = ({
         maxZoom={2}
         translateExtent={[
           [-400, -200],
-          [Math.max(3500, totalColumns * 320 + 400), 2500],
+          [
+            Math.max(3500, totalColumns * 320 + 400),
+            Math.max(2500, maxNodeY + 500),
+          ],
         ]}
         preventScrolling={true}
         fitViewOptions={{ minZoom: 0.5, maxZoom: 1.05, padding: 0.15 }}

@@ -6,9 +6,9 @@ import {
   useRef,
   useDeferredValue,
 } from "react";
-import { courseDependentsMap } from "../../data";
 import type { LayoutMode } from "../../core/graphLayout";
 import { getCachedStudentProfile } from "../../services/studentService";
+import { useAcademicStore } from "../../stores";
 import type { PlanPageProps } from "./types";
 import { buildMobileSemestersData } from "./planHelpers";
 import * as derived from "./planDerivedHelpers";
@@ -103,7 +103,15 @@ export function usePlanController(props: PlanPageProps) {
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toUpperCase();
+      const isEditable =
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        Boolean(target?.isContentEditable);
+
+      if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !isEditable) {
         e.preventDefault();
         searchInputRef.current?.focus();
         return;
@@ -132,6 +140,7 @@ export function usePlanController(props: PlanPageProps) {
     categoryRequirements,
     externalTotalDegreeCredits,
     activeMajorId,
+    activeMajorName,
     deferredSearchQuery,
     statusFilter,
     yearFilter,
@@ -142,6 +151,7 @@ export function usePlanController(props: PlanPageProps) {
   const graph = usePlanGraph({
     courses,
     coursesById: metrics.coursesById,
+    courseDependentsMap: metrics.courseDependentsMap,
     completedCourses,
     plannedCourses,
     availableCoursesSet: metrics.availableCoursesSet,
@@ -197,8 +207,10 @@ export function usePlanController(props: PlanPageProps) {
 
   const unlockedCourses = useMemo(
     () =>
-      selectedCourseId ? courseDependentsMap.get(selectedCourseId) || [] : [],
-    [selectedCourseId],
+      selectedCourseId
+        ? metrics.courseDependentsMap.get(selectedCourseId) || []
+        : [],
+    [selectedCourseId, metrics.courseDependentsMap],
   );
 
   const matchingCriticalPaths = useMemo(
@@ -222,18 +234,25 @@ export function usePlanController(props: PlanPageProps) {
   const handleSyncFromPortal = useCallback(() => {
     const profile = getCachedStudentProfile();
     if (profile?.passedCourseIds?.length) {
-      let count = 0;
-      profile.passedCourseIds.forEach((cId) => {
-        if (!completedCourses.has(cId)) {
-          onToggleComplete(cId);
-          count++;
+      const store = useAcademicStore.getState();
+      const nextCompleted = new Set(completedCourses);
+      let addedCount = 0;
+      for (const cId of profile.passedCourseIds) {
+        if (!nextCompleted.has(cId)) {
+          nextCompleted.add(cId);
+          addedCount++;
         }
-      });
-      showToast(`تمت مزامنة ${count} مساق منجز من بورتال خضوري بنجاح!`);
+      }
+      if (addedCount > 0) {
+        store.setCompletedCourses(nextCompleted);
+        showToast(`تمت مزامنة ${addedCount} مساق منجز من بورتال خضوري بنجاح!`);
+      } else {
+        showToast("جميع المساقات المنجزة متزامنة بالفعل مع بورتال خضوري.");
+      }
     } else {
       window.location.hash = "#/login";
     }
-  }, [completedCourses, onToggleComplete, showToast]);
+  }, [completedCourses, showToast]);
 
   const handleApplyMajorTransfer = useCallback(
     async (newMajorId: string) => {
@@ -314,6 +333,7 @@ export function usePlanController(props: PlanPageProps) {
     coursesById: metrics.coursesById,
     categories: metrics.categories,
     earnedCredits: metrics.earnedCredits,
+    completedInPlanCount: metrics.completedInPlanCount,
     effectiveCategoryRequirements: metrics.effectiveCategoryRequirements,
     totalDegreeCredits: metrics.totalDegreeCredits,
     standingInfo: metrics.standingInfo,

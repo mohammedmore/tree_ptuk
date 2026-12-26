@@ -294,10 +294,7 @@ export function usePlannerShell(navigateTo: (route: AppRoute) => void) {
   }, []);
 
   const handleToggleComplete = useCallback((courseId: string) => {
-    const store = useAcademicStore.getState();
-    const wasCompleted = store.completedCourses.has(courseId);
-    store.toggleCompleteCourse(courseId);
-    triggerHaptic(wasCompleted ? "light" : "success");
+    useAcademicStore.getState().toggleCompleteCourse(courseId);
   }, []);
 
   const handleToggleEquivalent = useCallback((courseId: string) => {
@@ -332,10 +329,7 @@ export function usePlannerShell(navigateTo: (route: AppRoute) => void) {
   }, []);
 
   const handlePlanCourse = useCallback((courseId: string) => {
-    const store = useAcademicStore.getState();
-    const wasPlanned = Boolean(store.plannedCourses[courseId]);
-    store.planCourse(courseId);
-    triggerHaptic(wasPlanned ? "light" : "selection");
+    useAcademicStore.getState().planCourse(courseId);
   }, []);
 
   // Global keyboard shortcuts (Alt+B sidebar collapse, Ctrl+K command palette)

@@ -3,6 +3,7 @@ import { X, Pin, Check, Share2 } from "lucide-react";
 import type { Course } from "../../data";
 import { UI_COPY } from "../../constants/uiCopy";
 import { getCourseDetails } from "../../core/courseExplanations";
+import { extractPrerequisiteIds } from "../../core/courseProgress";
 import { cn, getCourseDeliveryType } from "../../utils";
 import { getCachedStudentProfile } from "../../services/studentService";
 import { CoursePersonalNotes } from "./CoursePersonalNotes";
@@ -23,6 +24,7 @@ interface CourseSidebarProps {
   allCoursesMap: Map<string, Course>;
   unlockedCourses: string[];
   matchingCriticalPaths?: Array<{ id: string; name: string; length: number }>;
+  activeMajorId?: string;
 }
 
 export const CourseSidebar: React.FC<CourseSidebarProps> = ({
@@ -31,6 +33,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
   onClose,
   isCompleted,
   isPlanned,
+  isAvailable,
   isPinned,
   onTogglePin,
   onToggleComplete,
@@ -40,6 +43,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
   allCoursesMap,
   unlockedCourses,
   matchingCriticalPaths = [],
+  activeMajorId,
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
@@ -171,10 +175,16 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
               type="button"
               onClick={() => {
                 if (typeof window !== "undefined") {
-                  const shareUrl = `${window.location.origin}${window.location.pathname}#/plan?course=${encodeURIComponent(course.id)}`;
-                  navigator.clipboard?.writeText(shareUrl);
-                  setCopiedShare(true);
-                  setTimeout(() => setCopiedShare(false), 2000);
+                  const params = new URLSearchParams({ course: course.id });
+                  if (activeMajorId) params.set("major", activeMajorId);
+                  const shareUrl = `${window.location.origin}${window.location.pathname}#/plan?${params.toString()}`;
+                  navigator.clipboard
+                    ?.writeText(shareUrl)
+                    .then(() => {
+                      setCopiedShare(true);
+                      setTimeout(() => setCopiedShare(false), 2000);
+                    })
+                    .catch(() => {});
                 }
               }}
               aria-label="نسخ رابط المساق"
@@ -203,6 +213,27 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
         </div>
 
         <div className="p-4 space-y-3 text-[15px] border-b border-[var(--line)]">
+          <div className="flex justify-between items-center">
+            <span className="text-[13px] text-[var(--text-2)]">الحالة</span>
+            <span
+              className={cn(
+                "px-2 py-0.5 rounded-md text-xs font-semibold border",
+                isCompleted
+                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                  : isAvailable
+                    ? "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30"
+                    : "bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line-control)]",
+              )}
+            >
+              {isCompleted
+                ? "منجزة"
+                : isPlanned
+                  ? "مخططة"
+                  : isAvailable
+                    ? "متاحة للتسجيل"
+                    : "مغلقة بمتطلب"}
+            </span>
+          </div>
           <div className="flex justify-between items-center">
             <span className="text-[13px] text-[var(--text-2)]">الرمز</span>
             <span className="tabular-nums font-medium text-[var(--text)]">
@@ -299,20 +330,35 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
             </h3>
             {course.prerequisites && course.prerequisites.length > 0 ? (
               <ul className="space-y-1.5 p-0 m-0 list-none">
-                {course.prerequisites.map((prereqId) => {
-                  const prereq = allCoursesMap.get(prereqId);
+                {course.prerequisites.map((prereqRule) => {
+                  const alternatives = extractPrerequisiteIds(prereqRule);
                   return (
-                    <li key={prereqId}>
-                      <button
-                        type="button"
-                        onClick={() => onSelectCourse(prereqId)}
-                        className="text-right text-[15px] text-[var(--text)] hover:text-[var(--accent)] hover:underline transition-colors cursor-pointer"
-                      >
-                        {prereq ? prereq.name : prereqId}{" "}
-                        <span className="text-[13px] text-[var(--text-2)] tabular-nums">
-                          ({prereqId})
-                        </span>
-                      </button>
+                    <li
+                      key={prereqRule}
+                      className="flex flex-wrap items-center gap-1"
+                    >
+                      {alternatives.map((prereqId, idx) => {
+                        const prereq = allCoursesMap.get(prereqId);
+                        return (
+                          <React.Fragment key={prereqId}>
+                            {idx > 0 && (
+                              <span className="text-[12px] font-semibold text-[var(--accent)] px-1">
+                                أو
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => onSelectCourse(prereqId)}
+                              className="text-right text-[15px] text-[var(--text)] hover:text-[var(--accent)] hover:underline transition-colors cursor-pointer"
+                            >
+                              {prereq ? prereq.name : prereqId}{" "}
+                              <span className="text-[13px] text-[var(--text-2)] tabular-nums">
+                                ({prereqId})
+                              </span>
+                            </button>
+                          </React.Fragment>
+                        );
+                      })}
                     </li>
                   );
                 })}
@@ -323,6 +369,33 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
               </p>
             )}
           </div>
+
+          {course.coPrerequisites && course.coPrerequisites.length > 0 && (
+            <div>
+              <h3 className="text-[13px] font-medium text-[var(--text-2)] mb-2">
+                المتطلبات المتزامنة
+              </h3>
+              <ul className="space-y-1.5 p-0 m-0 list-none">
+                {course.coPrerequisites.map((coId) => {
+                  const coreq = allCoursesMap.get(coId);
+                  return (
+                    <li key={coId}>
+                      <button
+                        type="button"
+                        onClick={() => onSelectCourse(coId)}
+                        className="text-right text-[15px] text-[var(--text)] hover:text-[var(--accent)] hover:underline transition-colors cursor-pointer"
+                      >
+                        {coreq ? coreq.name : coId}{" "}
+                        <span className="text-[13px] text-[var(--text-2)] tabular-nums">
+                          ({coId})
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
 
           <div>
             <h3 className="text-[13px] font-medium text-[var(--text-2)] mb-2">

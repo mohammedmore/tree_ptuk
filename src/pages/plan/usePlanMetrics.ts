@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { courses as defaultUniversityCourses, type Course } from "../../data";
 import { computeDynamicAdvisoryPlan } from "../../core/advisoryPlan";
 import {
+  buildCourseDependentsMap,
   calculateDegreeCredits,
   calculateYearlyProgress,
   getAcademicStandingInfo,
@@ -23,6 +24,7 @@ interface UsePlanMetricsParams {
   categoryRequirements?: Record<string, number>;
   externalTotalDegreeCredits?: number;
   activeMajorId?: string;
+  activeMajorName?: string;
   deferredSearchQuery: string;
   statusFilter: "all" | "available" | "completed" | "remaining";
   yearFilter: string;
@@ -38,6 +40,7 @@ export function usePlanMetrics({
   categoryRequirements,
   externalTotalDegreeCredits,
   activeMajorId,
+  activeMajorName,
   deferredSearchQuery,
   statusFilter,
   yearFilter,
@@ -46,6 +49,10 @@ export function usePlanMetrics({
 }: UsePlanMetricsParams) {
   const coursesById = useMemo(
     () => new Map(courses.map((c) => [c.id, c])),
+    [courses],
+  );
+  const courseDependentsMap = useMemo(
+    () => buildCourseDependentsMap(courses),
     [courses],
   );
   const defaultCoursesById = useMemo(
@@ -63,6 +70,11 @@ export function usePlanMetrics({
 
   const earnedCredits = useMemo(
     () => calculateDegreeCredits(courses, completedCourses),
+    [courses, completedCourses],
+  );
+
+  const completedInPlanCount = useMemo(
+    () => courses.reduce((count, c) => count + (completedCourses.has(c.id) ? 1 : 0), 0),
     [courses, completedCourses],
   );
 
@@ -113,6 +125,7 @@ export function usePlanMetrics({
         !completedCourses.has(c.id) &&
         defaultIsCourseAvailable(c, completedCourses, courses, {
           cumulativeEarnedCredits: earnedCredits,
+          coreqMode: "permissive",
         })
       ) {
         set.add(c.id);
@@ -131,8 +144,9 @@ export function usePlanMetrics({
       computeDynamicAdvisoryPlan(courses, {
         totalCredits: totalDegreeCredits,
         majorId: activeMajorId,
+        majorName: activeMajorName,
       }),
-    [courses, totalDegreeCredits, activeMajorId],
+    [courses, totalDegreeCredits, activeMajorId, activeMajorName],
   );
 
   const progressPercent = useMemo(() => {
@@ -197,10 +211,12 @@ export function usePlanMetrics({
 
   return {
     coursesById,
+    courseDependentsMap,
     defaultCoursesById,
     allCoursesMapCombined,
     categories,
     earnedCredits,
+    completedInPlanCount,
     effectiveCategoryRequirements,
     totalDegreeCredits,
     standingInfo,

@@ -83,8 +83,18 @@ function PlanFlowContent(props: PlanPageProps) {
             onOpenExportModal={() => vm.setIsExportModalOpen(true)}
             onSharePlanUrl={() => {
               if (typeof window !== "undefined") {
-                navigator.clipboard?.writeText(window.location.href);
-                vm.showToast("تم نسخ رابط الخطة بنجاح");
+                const base = `${window.location.origin}${window.location.pathname}#/plan`;
+                const shareUrl = activeMajorId
+                  ? `${base}?major=${encodeURIComponent(activeMajorId)}`
+                  : window.location.href;
+                if (navigator.clipboard?.writeText) {
+                  navigator.clipboard
+                    .writeText(shareUrl)
+                    .then(() => vm.showToast("تم نسخ رابط الخطة بنجاح"))
+                    .catch(() => vm.showToast("تعذر نسخ الرابط تلقائياً"));
+                } else {
+                  vm.showToast("تعذر النسخ التلقائي في هذا المتصفح");
+                }
               }
             }}
             onSyncFromPortal={vm.handleSyncFromPortal}
@@ -97,7 +107,7 @@ function PlanFlowContent(props: PlanPageProps) {
             statusFilter={vm.statusFilter}
             setStatusFilter={vm.setStatusFilter}
             availableCount={vm.availableCoursesSet.size}
-            completedCount={completedCourses.size}
+            completedCount={vm.completedInPlanCount}
             totalCoursesCount={courses.length}
             criticalPathResult={vm.criticalPathResult}
             activeCriticalPathId={vm.activeCriticalPathId}
@@ -210,6 +220,7 @@ function PlanFlowContent(props: PlanPageProps) {
             canvasNodes={vm.canvasNodes}
             canvasEdges={vm.canvasEdges}
             totalColumns={vm.totalColumns}
+            maxNodeY={vm.maxNodeY}
             onNodeClick={vm.handleNodeClick}
             onNodeMouseEnter={vm.handleNodeMouseEnter}
             onNodeMouseLeave={vm.handleNodeMouseLeave}
@@ -254,6 +265,7 @@ function PlanFlowContent(props: PlanPageProps) {
             allCoursesMap={vm.allCoursesMapCombined}
             unlockedCourses={vm.unlockedCourses}
             matchingCriticalPaths={vm.matchingCriticalPaths}
+            activeMajorId={activeMajorId}
           />
         </div>
 

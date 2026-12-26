@@ -6,7 +6,7 @@ import {
   getMajorElectiveSlots,
 } from "../../core/advisoryPlan";
 import { Course } from "../../data";
-import { computeCriticalPath } from "../../core/courseProgress";
+import { computeCriticalPath as computeGraphCriticalPath } from "../../core/graphLayout";
 import { ListViewCourseCard, type CoursePath } from "./ListViewCourseCard";
 import {
   buildCategoryItems,
@@ -135,10 +135,15 @@ function ListView({
     () => new Set(availableCourses.map((course) => course.id)),
     [availableCourses],
   );
-  const criticalPathInfo = useMemo(
-    () => computeCriticalPath(courses),
-    [courses],
-  );
+  const criticalPathInfo = useMemo(() => {
+    const result = computeGraphCriticalPath(courses);
+    return {
+      maxChainLength: result.maxChainLength,
+      criticalCourseIds: result.courseIds,
+      courseIds: result.courseIds,
+      longestChain: result.orderedCourseIds,
+    };
+  }, [courses]);
 
   return (
     <div

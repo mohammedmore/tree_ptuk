@@ -27,14 +27,6 @@ export function resolvePlanTotalDegreeCredits(params: {
   ) {
     return externalTotalDegreeCredits;
   }
-  const student = getCachedStudentProfile();
-  if (
-    student?.totalCredits &&
-    student.totalCredits >= 60 &&
-    student.totalCredits <= 260
-  ) {
-    return student.totalCredits;
-  }
   const sum = Object.entries(effectiveCategoryRequirements).reduce(
     (acc, [cat, val]) =>
       cat.includes("استدراكي")
@@ -43,6 +35,15 @@ export function resolvePlanTotalDegreeCredits(params: {
     0,
   );
   if (sum >= 60 && sum <= 260) return sum;
+  const student = getCachedStudentProfile();
+  if (
+    student?.totalCredits &&
+    student.totalCredits >= 60 &&
+    student.totalCredits <= 260 &&
+    (!activeMajorId || !student.majorId || student.majorId === activeMajorId)
+  ) {
+    return student.totalCredits;
+  }
   return isCseMajor(activeMajorId) ? TOTAL_CREDITS : 132;
 }
 
@@ -133,25 +134,39 @@ export function computeFilteredCourseIds(params: {
 
     if (seasonFilter !== "all") {
       if (
-        seasonFilter === "first" &&
-        c.seasonal &&
-        c.seasonal !== "first" &&
-        c.seasonal !== "both"
-      )
-        return;
-      if (
-        seasonFilter === "second" &&
-        c.seasonal &&
-        c.seasonal !== "second" &&
-        c.seasonal !== "both"
-      )
-        return;
-      if (
-        seasonFilter === "summer" &&
-        c.seasonal !== "summer" &&
-        c.seasonal !== "both"
-      )
-        return;
+        Array.isArray(c.availableSemesters) &&
+        c.availableSemesters.length > 0
+      ) {
+        if (!c.availableSemesters.includes(seasonFilter)) return;
+      } else if (c.seasonal) {
+        if (
+          seasonFilter === "first" &&
+          c.seasonal !== "first" &&
+          c.seasonal !== "both"
+        )
+          return;
+        if (
+          seasonFilter === "second" &&
+          c.seasonal !== "second" &&
+          c.seasonal !== "both"
+        )
+          return;
+        if (
+          seasonFilter === "summer" &&
+          c.seasonal !== "summer" &&
+          c.seasonal !== "both"
+        )
+          return;
+      } else if (seasonFilter === "summer") {
+        // Only filter out courses lacking seasonal metadata if the plan actually has seasonal tags
+        const planHasSeasonalTags = courses.some(
+          (item) =>
+            Boolean(item.seasonal) ||
+            (Array.isArray(item.availableSemesters) &&
+              item.availableSemesters.length > 0),
+        );
+        if (planHasSeasonalTags) return;
+      }
     }
 
     matched.add(c.id);
@@ -193,18 +208,21 @@ export async function executeMajorTransferMigration(params: {
   } = params;
 
   const detail = await fetchMajorPlan(newMajorId);
-  const targetCourses = Array.isArray(detail.courses) ? detail.courses : [];
+  const targetCourses = Array.isArray(detail.courses) ? [...detail.courses] : [];
   const targetIds = new Set(targetCourses.map((c) => c.id));
 
   const migratedCompleted = new Set<string>();
   completedCourses.forEach((code) => {
     const orig = coursesById.get(code);
-    if (
-      targetIds.has(code) ||
-      orig?.category?.includes("جامعة") ||
-      orig?.category?.includes("حرة")
+    if (targetIds.has(code)) {
+      migratedCompleted.add(code);
+    } else if (
+      orig &&
+      (orig.category?.includes("جامعة") || orig.category?.includes("حرة"))
     ) {
       migratedCompleted.add(code);
+      targetCourses.push(orig);
+      targetIds.add(code);
     }
   });
 
