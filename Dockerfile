@@ -1,6 +1,9 @@
 # Stage 1: Build Frontend Assets
 FROM node:22-slim AS builder
 WORKDIR /app
+# Build tools needed to compile native modules (better-sqlite3)
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
+    && rm -rf /var/lib/apt/lists/*
 COPY package*.json ./
 RUN npm ci
 COPY . .
@@ -35,7 +38,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY package*.json ./
-RUN npm ci --omit=dev && npx playwright install chromium && chmod -R 755 /ms-playwright
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
+    && npm ci --omit=dev \
+    && npx playwright install chromium \
+    && chmod -R 755 /ms-playwright \
+    && apt-get purge -y python3 make g++ && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/*
 
 # Copy server code, runtime data sources, and pre-compiled frontend bundle
 COPY server/ ./server/
