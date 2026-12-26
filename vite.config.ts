@@ -49,9 +49,6 @@ export default defineConfig({
             if (id.includes("@supabase")) {
               return "vendor-supabase";
             }
-            if (id.includes("dagre")) {
-              return "vendor-dagre";
-            }
           }
         },
       },
