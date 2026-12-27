@@ -97,7 +97,7 @@ export function formatUserError(rawError: unknown): FormattedError {
     return {
       type: "network",
       message:
-        "بوابة الجامعة (Edugate) تفرض حالياً تحقق حماية Cloudflare ضد الخوادم. استخدم خيار «المزامنة عبر إضافة المتصفح (Chrome / Edge)» أعلاه لاستيراد خطتك وسجلك بضغطة زر.",
+        "بوابة الجامعة (Edugate) تفرض حالياً تحقق حماية Cloudflare ضد الخوادم. استخدم استيراد السجل بالنسخ واللصق من صفحة Edugate مباشرة.",
       canRetry: false,
     };
   }

@@ -17,6 +17,7 @@ import {
 } from "./portal/CurriculumBuilder.js";
 import { DemoProfileGenerator } from "./portal/DemoProfileGenerator.js";
 import { EdugateClient } from "./portal/EdugateClient.js";
+import { parseEdugatePasteOrHtml } from "./portal/EdugatePasteParser.js";
 import {
   EDUGATE_PLAN_SOURCE,
   EDUGATE_LIVE_CURRICULUM_SOURCE,
@@ -48,6 +49,20 @@ export async function authenticateAndSyncStudent(
  */
 export async function importStudentFromExtension(payload = {}) {
   return defaultClient.importFromExtensionPayload(payload);
+}
+
+/**
+ * Imports and persists a verified student record from text copied from Edugate
+ * (Ctrl+A -> Ctrl+C on desktop or Select All -> Copy on mobile) or a saved HTML file.
+ *
+ * @param {string} content
+ */
+export async function importStudentFromPaste(content) {
+  const parsedPayload = parseEdugatePasteOrHtml(content);
+  return defaultClient.importFromExtensionPayload({
+    ...parsedPayload,
+    importSource: "edugate_paste",
+  });
 }
 
 export {

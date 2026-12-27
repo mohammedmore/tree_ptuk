@@ -1524,7 +1524,7 @@ export class EdugateClient {
       exemptionExams,
       categoryRequirements: curriculum.calculatedCategoryReqs,
       isLiveEdugate: true,
-      importSource: "browser_extension",
+      importSource: payload.importSource || "browser_extension",
       lastSyncedAt: new Date().toISOString(),
     };
 

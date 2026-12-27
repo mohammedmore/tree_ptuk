@@ -3,6 +3,7 @@ import express from "express";
 import {
   authenticateAndSyncStudent,
   importStudentFromExtension,
+  importStudentFromPaste,
 } from "../services/studentPortalService.js";
 import { getStudentRecord } from "../db.js";
 import { authLimiter } from "../middleware/rateLimiters.js";
@@ -24,6 +25,7 @@ import {
   studentParamSchema,
   extensionImportSchema,
   exchangeImportSchema,
+  pasteImportSchema,
 } from "../validators.js";
 import { extractBearerToken } from "../utils/extractBearerToken.js";
 
@@ -307,6 +309,59 @@ router.post(
       token,
       data: entry.record,
     });
+  },
+);
+
+/**
+ * POST /api/student/import-paste
+ * Parses copied text (Ctrl+A -> Ctrl+C on desktop or Select All -> Copy on mobile)
+ * or saved HTML from an authenticated PTUK Edugate page, persists the verified
+ * curriculum + student record, and issues a signed session token.
+ */
+router.post(
+  "/import-paste",
+  authLimiter,
+  validateBody(pasteImportSchema),
+  async (req, res) => {
+    try {
+      const { content } = req.body;
+      const studentRecord = await importStudentFromPaste(content);
+      const clientSafeData = sanitizeStudentRecordForClient(studentRecord);
+
+      const token = signSessionToken(
+        {
+          studentId: studentRecord.studentId,
+          actualStudentId: studentRecord.studentId,
+          cohortYear: studentRecord.cohortYear,
+          role: "student",
+          isDemo: false,
+        },
+        7 * 24 * 3600,
+      );
+
+      return res.json({
+        success: true,
+        message: "تم استيراد السجل الأكاديمي والخطة الدراسية بنجاح.",
+        token,
+        data: clientSafeData,
+      });
+    } catch (err) {
+      const msg = typeof err?.message === "string" ? err.message : "";
+      console.error("Paste import error", err?.name || "PasteImportError");
+      const isUserInputError =
+        msg.includes("لم يتم العثور") ||
+        msg.includes("يرجى لصق") ||
+        msg.includes("قصير") ||
+        msg.includes("السجل الأكاديمي");
+      return res.status(isUserInputError ? 422 : 500).json({
+        success: false,
+        error:
+          isUserInputError || process.env.NODE_ENV !== "production"
+            ? msg ||
+              "لم يتم التعرف على بيانات السجل أو الخطة في النص الملصوق. تأكد من نسخ كامل صفحة السجل الأكاديمي أو الخطة من Edugate."
+            : "تعذر استيراد البيانات حالياً. تأكد من نسخ كامل صفحة السجل الأكاديمي أو الخطة من Edugate.",
+      });
+    }
   },
 );
 

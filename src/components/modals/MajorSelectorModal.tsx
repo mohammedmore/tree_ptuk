@@ -165,8 +165,8 @@ export const MajorSelectorModal: React.FC<MajorSelectorModalProps> = ({
                 لا توجد تخصصات مسجلة بعد في قاعدة البيانات
               </h4>
               <p className="text-xs text-[var(--text-3)] leading-relaxed">
-                تتم إضافة التخصصات والخطط العامة تلقائياً عندما يزامن أي طالب
-                سجله عبر إضافة بوابة خضوري (Edugate)، لتكون الخطة العامة متاحة
+                تتم إضافة التخصصات والخطط العامة تلقائياً عندما يستورد أي طالب
+                سجله وخطته من بوابة خضوري (Edugate)، لتكون الخطة العامة متاحة
                 لجميع زملائه في نفس التخصص.
               </p>
               {onOpenLogin && (
@@ -293,7 +293,7 @@ export const MajorSelectorModal: React.FC<MajorSelectorModalProps> = ({
       {onOpenLogin && (isGuest || majors.length > 0) && (
         <div className="px-4 sm:px-5 py-3 border-t border-[var(--line)] bg-[var(--sunken)]/50 flex flex-col sm:flex-row items-center justify-between gap-2.5 shrink-0">
           <p className="text-[12px] text-[var(--text-2)] text-center sm:text-right">
-            تخصصك أو دفعتك غير موجودة؟ زامن حسابك عبر إضافة Edugate لسحب خطتك
+            تخصصك أو دفعتك غير موجودة؟ استورد سجلك من بوابة Edugate لسحب خطتك
             تلقائياً وإضافتها للمنصة.
           </p>
           <button

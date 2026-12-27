@@ -11,25 +11,34 @@ import {
 import type { E2ETestCase, E2ETestRegistry } from "../harness/types.ts";
 import { regularStudent } from "../fixtures/index.ts";
 
+const SAMPLE_EDUGATE_TRANSCRIPT_PASTE = [
+  "الرقم الجامعي: 202410955",
+  "اسم الطالب: طالب اختبار",
+  "الكلية: كلية تكنولوجيا المعلومات والاتصالات",
+  "التخصص: الذكاء الاصطناعي",
+  "المعدل التراكمي: 91.5",
+  "الفصل الأول 2024/2025",
+  "19030101\tمقدمة في البرمجة\t3\t94\tناجح",
+  "15200101\tالقضية الفلسطينية\t3\t89\tناجح",
+].join("\n");
+
 export const tests: E2ETestCase[] = [
   {
     id: "T1-F1-01",
     tier: 1,
     feature: "F1",
     title:
-      "Demo login via #/login form redirects to #/plan and hydrates student profile",
+      "Edugate paste import via #/login redirects to #/plan and hydrates student profile",
     tags: ["tier1", "f1", "auth", "login"],
     run: async (env) => {
       const session = await env.newPage({ viewport: DESKTOP_VIEWPORT });
       try {
         await navigateToRoute(session.page, env.appBaseUrl, "login");
         await session.page
-          .getByRole("tab", { name: "الدخول المباشر" })
-          .click();
-        await session.page.locator("#username-input").fill("demo");
-        await session.page.locator("#password-input").fill("demo-pass");
+          .locator("#edugate-paste-input")
+          .fill(SAMPLE_EDUGATE_TRANSCRIPT_PASTE);
         await session.page
-          .getByRole("button", { name: "دخول وجلب السجل" })
+          .getByRole("button", { name: "استيراد السجل والخطة" })
           .click();
 
         await session.page.waitForFunction(
@@ -50,12 +59,12 @@ export const tests: E2ETestCase[] = [
 
         assert.ok(
           state.profileRaw,
-          "Expected student profile cached after login",
+          "Expected student profile cached after import",
         );
         const token = state.sessionToken ?? state.localToken;
         assert.ok(
           token && token.length > 10,
-          "Expected session token stored after login",
+          "Expected session token stored after import",
         );
         assert.ok(
           state.rootText.trim().length > 0,
@@ -106,19 +115,17 @@ export const tests: E2ETestCase[] = [
     tier: 1,
     feature: "F1",
     title:
-      "Contract 3: Demo login stores JWT strictly in sessionStorage, never localStorage",
+      "Contract 3: Edugate paste import stores JWT strictly in sessionStorage, never localStorage",
     tags: ["tier1", "f1", "security", "contract3"],
     run: async (env) => {
       const session = await env.newPage({ viewport: DESKTOP_VIEWPORT });
       try {
         await navigateToRoute(session.page, env.appBaseUrl, "login");
         await session.page
-          .getByRole("tab", { name: "الدخول المباشر" })
-          .click();
-        await session.page.locator("#username-input").fill("demo_202310101");
-        await session.page.locator("#password-input").fill("demo");
+          .locator("#edugate-paste-input")
+          .fill(SAMPLE_EDUGATE_TRANSCRIPT_PASTE);
         await session.page
-          .getByRole("button", { name: "دخول وجلب السجل" })
+          .getByRole("button", { name: "استيراد السجل والخطة" })
           .click();
 
         await session.page.waitForFunction(
@@ -225,48 +232,27 @@ export const tests: E2ETestCase[] = [
     tier: 1,
     feature: "F1",
     title:
-      "Login form client validation messages and password visibility toggle",
+      "Import form client validation message when textarea is empty and direct password fields are removed",
     tags: ["tier1", "f1", "validation", "a11y"],
     run: async (env) => {
       const session = await env.newPage({ viewport: DESKTOP_VIEWPORT });
       try {
         await navigateToRoute(session.page, env.appBaseUrl, "login");
-        await session.page
-          .getByRole("tab", { name: "الدخول المباشر" })
-          .click();
-        await session.page.locator("#username-input").fill("");
-        await session.page
-          .getByRole("button", { name: "دخول وجلب السجل" })
-          .click();
-
-        const userErr = session.page.getByText(
-          "أدخل اسم المستخدم أو الرقم الجامعي.",
-        );
-        await userErr.waitFor({ state: "visible", timeout: 5000 });
-
-        await session.page.locator("#username-input").fill("demo");
-        await session.page.locator("#password-input").fill("");
-        await session.page
-          .getByRole("button", { name: "دخول وجلب السجل" })
-          .click();
-
-        const passErr = session.page.getByText(
-          "أدخل كلمة المرور للدخول الحي عبر بوابة Edugate.",
-        );
-        await passErr.waitFor({ state: "visible", timeout: 5000 });
-
-        // Password toggle
         assert.equal(
-          await session.page.locator("#password-input").getAttribute("type"),
-          "password",
+          await session.page.locator("#password-input").count(),
+          0,
+          "Direct password login input must be removed",
         );
+
+        await session.page.locator("#edugate-paste-input").fill("");
         await session.page
-          .getByRole("button", { name: "إظهار كلمة المرور" })
+          .getByRole("button", { name: "استيراد السجل والخطة" })
           .click();
-        assert.equal(
-          await session.page.locator("#password-input").getAttribute("type"),
-          "text",
+
+        const pasteErr = session.page.getByText(
+          "انسخ صفحة السجل الأكاديمي أو الخطة الدراسية من Edugate والصقها هنا أولاً.",
         );
+        await pasteErr.waitFor({ state: "visible", timeout: 5000 });
         assertStrictAppClean(session);
       } finally {
         await session.close();

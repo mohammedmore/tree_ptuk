@@ -259,6 +259,21 @@ export const openApiPaths = {
       },
     },
   },
+  "/student/import-paste": {
+    post: {
+      tags: ["Student Portal & Auth"],
+      summary:
+        "Import student transcript and study plan from copied Edugate text (desktop/mobile) or saved HTML",
+      responses: {
+        200: {
+          description: "Sanitized imported student profile and session JWT",
+        },
+        422: {
+          description: "Input did not contain recognizable transcript or study plan data",
+        },
+      },
+    },
+  },
   "/student/{studentId}": {
     get: {
       tags: ["Student Portal & Auth"],

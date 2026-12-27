@@ -311,6 +311,61 @@ export async function exchangeExtensionImportCode(
   return profile;
 }
 
+export async function importStudentFromPaste(
+  content: string,
+): Promise<StudentSyncProfile> {
+  const cleanContent = (content || "").trim();
+  if (cleanContent.length < 10) {
+    throw new Error(
+      "يرجى لصق النص المنسوخ من صفحة السجل الأكاديمي أو الخطة في Edugate.",
+    );
+  }
+
+  const result = await apiClient.post<{
+    success: boolean;
+    token?: string;
+    data?: StudentSyncProfile;
+    error?: string;
+  }>(
+    "/api/student/import-paste",
+    { content: cleanContent },
+    {
+      timeoutMs: 20000,
+      skipAuth: true,
+    },
+  );
+
+  if (!result.success || !result.data) {
+    throw new Error(
+      result.error ||
+        "تعذر قراءة السجل أو الخطة من النص الملصوق. تأكد من نسخ كامل الصفحة من Edugate.",
+    );
+  }
+
+  const profile: StudentSyncProfile = result.data;
+  if (!profile.isLiveEdugate || !hasVerifiedEdugatePlan(profile)) {
+    throw new Error(
+      "لم يتم العثور على خطة موثقة في البيانات المستوردة؛ تأكد من نسخ صفحة السجل الأكاديمي أو الخطة الدراسية.",
+    );
+  }
+
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage?.setItem(
+        STORAGE_STUDENT_KEY,
+        JSON.stringify(profile),
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+    if (result.token) {
+      persistStudentSessionToken(result.token);
+    }
+  }
+
+  return profile;
+}
+
 export function getStudentSessionToken(): string | null {
   return readStudentSessionToken();
 }

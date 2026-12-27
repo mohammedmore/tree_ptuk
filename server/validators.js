@@ -380,6 +380,16 @@ export const exchangeImportSchema = z
   })
   .strict();
 
+export const pasteImportSchema = z
+  .object({
+    content: z
+      .string({ required_error: "يرجى لصق النص المنسوخ من بوابة Edugate أولاً." })
+      .trim()
+      .min(10, "النص الملصوق قصير جداً. يرجى نسخ كامل صفحة السجل الأكاديمي أو الخطة الدراسية.")
+      .max(950000, "حجم المحتوى كبير جداً؛ يرجى نسخ نص الصفحة أو رفع ملف HTML أصغر."),
+  })
+  .strict();
+
 /**
  * Express middleware to validate request query parameters with Zod schema.
  */

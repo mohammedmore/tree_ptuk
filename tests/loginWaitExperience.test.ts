@@ -535,12 +535,12 @@ test("HTTP extension import + single-use exchange-import handoff flow works and 
   const { default: app } = (await import("../server/app.js")) as any;
   const { formatUserError } = await import("../src/utils/errorHandler");
 
-  // Verify Cloudflare error formatting guides users to the extension
+  // Verify Cloudflare error formatting guides users to copy-paste import
   const cfFormatted = formatUserError(
     new Error("بوابة الجامعة (Edugate) تفرض حالياً تحقق حماية Cloudflare"),
   );
   assert.equal(cfFormatted.canRetry, false);
-  assert.ok(cfFormatted.message.includes("إضافة المتصفح"));
+  assert.ok(cfFormatted.message.includes("النسخ واللصق"));
 
   const server = app.listen(0);
   try {
@@ -624,7 +624,97 @@ test("HTTP extension import + single-use exchange-import handoff flow works and 
     assert.ok(privacyHtml.includes("Privacy Policy"));
     assert.ok(privacyHtml.includes("سياسة الخصوصية"));
 
-    // 5. Verify production store manifest & store assets compliance
+    // 5. POST /api/student/import-paste — Desktop tab-separated Ctrl+A / Ctrl+C
+    const desktopPasteResp = await fetch(`${baseUrl}/api/student/import-paste`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:3001",
+      },
+      body: JSON.stringify({
+        content: [
+          "الرقم الجامعي: 202410912",
+          "اسم الطالب: ليان أحمد",
+          "الكلية: كلية تكنولوجيا المعلومات والاتصالات",
+          "التخصص: الذكاء الاصطناعي",
+          "المعدل التراكمي: 90.5",
+          "الفصل الأول 2024/2025",
+          "19030101\tمقدمة في البرمجة\t3\t93\tناجح",
+          "15200101\tالقضية الفلسطينية\t3\t88\tناجح",
+        ].join("\n"),
+      }),
+    });
+    assert.equal(desktopPasteResp.status, 200);
+    const desktopBody = (await desktopPasteResp.json()) as any;
+    assert.equal(desktopBody.success, true);
+    assert.ok(typeof desktopBody.token === "string" && desktopBody.token.length > 20);
+    assert.equal(desktopBody.data.studentId, "202410912");
+    assert.equal(desktopBody.data.majorName, "الذكاء الاصطناعي");
+    assert.equal(desktopBody.data.importSource, "edugate_paste");
+    assert.equal(desktopBody.data.isLiveEdugate, true);
+    assert.equal(desktopBody.data.passedCourseIds.includes("19030101"), true);
+    assert.equal(desktopBody.data.passedCourseIds.includes("15200101"), true);
+
+    // 6. POST /api/student/import-paste — Mobile multi-line copy-paste
+    const mobilePasteResp = await fetch(`${baseUrl}/api/student/import-paste`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:3001",
+      },
+      body: JSON.stringify({
+        content: [
+          "الرقم الجامعي: 202410913",
+          "التخصص: الذكاء الاصطناعي",
+          "الفصل الأول 2024/2025",
+          "19030101",
+          "مقدمة في البرمجة",
+          "3",
+          "95",
+          "ناجح",
+        ].join("\n"),
+      }),
+    });
+    assert.equal(mobilePasteResp.status, 200);
+    const mobileBody = (await mobilePasteResp.json()) as any;
+    assert.equal(mobileBody.success, true);
+    assert.equal(mobileBody.data.passedCourseIds.includes("19030101"), true);
+    assert.equal(mobileBody.data.courseGrades["19030101"], 95);
+
+    // 7. POST /api/student/import-paste — Saved Edugate HTML page
+    const htmlPasteResp = await fetch(`${baseUrl}/api/student/import-paste`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:3001",
+      },
+      body: JSON.stringify({
+        content: `<!doctype html><html><body>
+          <table class="ui-panelgrid"><tr><td>الرقم الجامعي</td><td>202410914</td><td>التخصص</td><td>الذكاء الاصطناعي</td></tr></table>
+          <h3>الفصل الأول 2024/2025</h3>
+          <table><thead><tr><th>رمز المقرر</th><th>اسم المقرر</th><th>الساعات</th><th>العلامة</th><th>التقدير</th></tr></thead>
+          <tbody><tr><td>19030101</td><td>مقدمة في البرمجة</td><td>3</td><td>91</td><td>ناجح</td></tr></tbody></table>
+        </body></html>`,
+      }),
+    });
+    assert.equal(htmlPasteResp.status, 200);
+    const htmlBody = (await htmlPasteResp.json()) as any;
+    assert.equal(htmlBody.success, true);
+    assert.equal(htmlBody.data.studentId, "202410914");
+    assert.equal(htmlBody.data.passedCourseIds.includes("19030101"), true);
+
+    // 8. POST /api/student/import-paste — Rejects garbage text with 422
+    const badPasteResp = await fetch(`${baseUrl}/api/student/import-paste`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:3001",
+      },
+      body: JSON.stringify({ content: "مرحبا هذا نص عشوائي لا يحتوي مواد" }),
+    });
+    assert.equal(badPasteResp.status, 422);
+
+    // 9. Verify production store manifest & store assets compliance
     const { existsSync, readFileSync } = await import("node:fs");
     const manifest = JSON.parse(readFileSync("extension/manifest.json", "utf8"));
     assert.equal(manifest.manifest_version, 3);
