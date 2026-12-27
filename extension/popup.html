@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>مزامنة بوابة خضوري</title>
+    <title>مزامنة مخطط خضوري</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
@@ -12,8 +12,8 @@
         <div class="brand">
           <img src="icons/icon-48.png" alt="PTUK Sync" class="logo" width="28" height="28" />
           <div>
-            <h1>مزامنة بوابة خضوري</h1>
-            <p class="subtitle">PTUK Edugate Sync</p>
+            <h1>مزامنة مخطط خضوري</h1>
+            <p class="subtitle">PTUK Planner — Edugate Sync</p>
           </div>
         </div>
         <span id="status-badge" class="badge badge-muted">جاري الفحص...</span>
@@ -36,7 +36,12 @@
       <div id="feedback-box" class="feedback hidden" role="status" aria-live="polite"></div>
 
       <section id="summary-card" class="card summary hidden">
-        <h2>آخر مزامنة ناجحة</h2>
+        <div class="summary-header">
+          <h2>آخر مزامنة ناجحة</h2>
+          <button id="clear-summary-btn" type="button" class="link-btn">
+            مسح الملخص
+          </button>
+        </div>
         <div class="summary-grid">
           <div>
             <span class="label">التخصص</span>
@@ -58,14 +63,18 @@
       </section>
 
       <footer class="footer">
-        <label class="server-label" for="server-select">خادم المخطط:</label>
-        <select id="server-select" class="server-select" dir="ltr">
-          <option value="https://tree-ptuk.onrender.com">tree-ptuk.onrender.com (الرسمي)</option>
-          <option value="http://localhost:3001">localhost:3001 (تطوير محلي)</option>
-        </select>
         <p class="privacy-note">
-          آمن 100%: كلمة مرورك لا تُقرأ ولا تُرسل أبداً — تُنقل فقط بيانات السجل والخطة من جلستك المفتوحة.
+          آمن 100%: كلمة مرورك لا تُقرأ ولا تُرسل أبداً — تُنقل فقط بيانات السجل والخطة عند الضغط على زر المزامنة.
         </p>
+        <div class="footer-links">
+          <a href="https://tree-ptuk.onrender.com" target="_blank" rel="noopener noreferrer">
+            مخطط خضوري
+          </a>
+          <span>•</span>
+          <a href="https://tree-ptuk.onrender.com/privacy" target="_blank" rel="noopener noreferrer">
+            سياسة الخصوصية
+          </a>
+        </div>
       </footer>
     </main>
     <script src="popup.js"></script>

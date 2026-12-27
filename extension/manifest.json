@@ -1,16 +1,17 @@
 {
   "manifest_version": 3,
-  "name": "مزامنة بوابة خضوري (PTUK Edugate Sync)",
+  "name": "مزامنة مخطط خضوري — Edugate Sync",
   "short_name": "PTUK Sync",
   "version": "1.0.0",
-  "description": "استيراد سجلك الأكاديمي وخطتك الدراسية من بوابة خضوري Edugate إلى مخطط خضوري بضغطة زر دون مشاركة كلمة مرورك.",
+  "description": "استيراد السجل الأكاديمي والخطة الدراسية من بوابة خضوري Edugate إلى مخطط خضوري بضغطة زر دون إدخال كلمة المرور.",
+  "homepage_url": "https://tree-ptuk.onrender.com",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "مزامنة بوابة خضوري",
+    "default_title": "مزامنة مخطط خضوري",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon-16.png",
@@ -25,8 +26,6 @@
   "permissions": ["tabs", "scripting", "storage"],
   "host_permissions": [
     "https://edugate.ptuk.edu.ps/*",
-    "https://tree-ptuk.onrender.com/*",
-    "http://localhost:3001/*",
-    "http://127.0.0.1:3001/*"
+    "https://tree-ptuk.onrender.com/*"
   ]
 }

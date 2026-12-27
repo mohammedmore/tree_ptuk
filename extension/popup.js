@@ -2,13 +2,13 @@ const statusBadge = document.getElementById("status-badge");
 const contextMessage = document.getElementById("context-message");
 const syncBtn = document.getElementById("sync-btn");
 const openEdugateBtn = document.getElementById("open-edugate-btn");
+const clearSummaryBtn = document.getElementById("clear-summary-btn");
 const feedbackBox = document.getElementById("feedback-box");
 const summaryCard = document.getElementById("summary-card");
 const summaryMajor = document.getElementById("summary-major");
 const summaryGpa = document.getElementById("summary-gpa");
 const summaryPassed = document.getElementById("summary-passed");
 const summaryPlan = document.getElementById("summary-plan");
-const serverSelect = document.getElementById("server-select");
 
 function showFeedback(message, type) {
   feedbackBox.textContent = message;
@@ -37,10 +37,6 @@ async function refreshState() {
   try {
     const state = await chrome.runtime.sendMessage({ type: "PTUK_GET_STATE" });
     if (!state?.ok) return;
-
-    if (state.plannerBaseUrl) {
-      serverSelect.value = state.plannerBaseUrl;
-    }
 
     renderSummary(state.lastSyncSummary);
 
@@ -107,14 +103,13 @@ openEdugateBtn.addEventListener("click", async () => {
   });
 });
 
-serverSelect.addEventListener("change", async () => {
-  clearFeedback();
-  const response = await chrome.runtime.sendMessage({
-    type: "PTUK_SET_PLANNER_URL",
-    url: serverSelect.value,
-  });
-  if (!response?.ok) {
-    showFeedback(response?.error || "تعذر حفظ عنوان الخادم.", "error");
+clearSummaryBtn.addEventListener("click", async () => {
+  try {
+    await chrome.runtime.sendMessage({ type: "PTUK_CLEAR_SUMMARY" });
+    renderSummary(null);
+    showFeedback("تم مسح ملخص المزامنة المحفوظ محلياً.", "info");
+  } catch {
+    showFeedback("تعذر مسح الملخص المحفوظ.", "error");
   }
 });
 

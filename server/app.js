@@ -333,11 +333,25 @@ app.use("/_vercel", (_req, res) => {
   return res.status(200).type("application/javascript").send("");
 });
 
-// ─── Conditional Production Static Serving & SPA Fallback ─────────────────
+// ─── Public Privacy Policy Page (Chrome Web Store / Edge Add-ons) ────────
 const __appDir = dirname(fileURLToPath(import.meta.url));
 const distDir = join(__appDir, "..", "dist");
 const distIndexPath = join(distDir, "index.html");
 
+app.get("/privacy", (_req, res, next) => {
+  const prodPrivacyPath = join(distDir, "privacy.html");
+  const devPrivacyPath = join(__appDir, "..", "public", "privacy.html");
+  const targetPath = existsSync(prodPrivacyPath)
+    ? prodPrivacyPath
+    : existsSync(devPrivacyPath)
+      ? devPrivacyPath
+      : null;
+  if (!targetPath) return next();
+  res.setHeader("Cache-Control", "no-cache, must-revalidate");
+  return res.sendFile(targetPath);
+});
+
+// ─── Conditional Production Static Serving & SPA Fallback ─────────────────
 if (existsSync(distIndexPath)) {
   app.use(
     express.static(distDir, {

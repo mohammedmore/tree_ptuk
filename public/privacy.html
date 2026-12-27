@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — PTUK Planner (Edugate Sync Extension)</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #000000;
+        color: #f4f4f5;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, sans-serif;
+        line-height: 1.7;
+        padding: 32px 16px 64px;
+      }
+      main {
+        max-width: 820px;
+        margin: 0 auto;
+        background: #0c0c0e;
+        border: 1px solid #232329;
+        border-radius: 16px;
+        padding: 32px 28px;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 26px;
+        color: #ffffff;
+      }
+      h2 {
+        margin: 28px 0 8px;
+        font-size: 18px;
+        color: #34d399;
+      }
+      p,
+      li {
+        color: #d4d4d8;
+        font-size: 14.5px;
+      }
+      .meta {
+        color: #a1a1aa;
+        font-size: 13px;
+        margin-bottom: 24px;
+      }
+      .badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: rgba(16, 185, 129, 0.14);
+        border: 1px solid rgba(16, 185, 129, 0.35);
+        color: #34d399;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 12px;
+      }
+      .divider {
+        border: 0;
+        border-top: 1px solid #232329;
+        margin: 36px 0;
+      }
+      .rtl {
+        direction: rtl;
+        text-align: right;
+      }
+      a {
+        color: #34d399;
+      }
+      code {
+        background: #18181b;
+        border: 1px solid #27272a;
+        border-radius: 5px;
+        padding: 1px 6px;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <span class="badge">PTUK Planner — Edugate Sync</span>
+      <h1>Privacy Policy</h1>
+      <p class="meta">
+        Last updated: December 27, 2026 &nbsp;|&nbsp; Applies to the
+        <strong>مزامنة مخطط خضوري — Edugate Sync</strong> browser extension
+        and <a href="https://tree-ptuk.onrender.com">tree-ptuk.onrender.com</a>
+      </p>
+
+      <h2>1. Overview &amp; Single Purpose</h2>
+      <p>
+        <strong>مزامنة مخطط خضوري — Edugate Sync</strong> is a student-built
+        academic planning helper for Palestine Technical University – Kadoorie
+        (PTUK). Its sole purpose is to let you import your own academic
+        transcript and degree study plan from your already signed-in
+        <code>edugate.ptuk.edu.ps</code> browser tab into
+        <code>tree-ptuk.onrender.com</code> when you explicitly click the
+        <strong>Sync</strong> button.
+      </p>
+
+      <h2>2. What Data We Read and Transmit</h2>
+      <p>
+        The extension runs <strong>only when you manually click "Sync"</strong>
+        while signed into <code>https://edugate.ptuk.edu.ps</code>. It reads
+        and transmits the following academic information strictly to
+        <code>https://tree-ptuk.onrender.com/api/student/import-extension</code>:
+      </p>
+      <ul>
+        <li>
+          <strong>Student academic metadata</strong>: student ID, student name,
+          major/program name, college, degree level, academic status, advisor,
+          and cumulative GPA shown on your portal pages.
+        </li>
+        <li>
+          <strong>Academic record &amp; study plan content</strong>: completed,
+          currently registered, failed, and remaining course codes, names,
+          credit hours, grades, exemption/placement exam rows, and curriculum
+          requirements.
+        </li>
+        <li>
+          <strong>Optional portal tables</strong>: academic transaction history
+          and tuition payment entries if displayed in your portal session so
+          they can appear inside your private Student Records view.
+        </li>
+      </ul>
+      <p>
+        <strong>What we NEVER collect:</strong> The extension NEVER reads,
+        captures, stores, or transmits your Edugate password, login form
+        inputs, session cookies, browsing history outside
+        <code>edugate.ptuk.edu.ps</code>, health information, location, or
+        personal communications.
+      </p>
+
+      <h2>3. How Data Is Stored</h2>
+      <ul>
+        <li>
+          <strong>In the browser extension</strong>: Only a minimal local
+          summary of your last sync (major name, GPA, passed/plan course counts,
+          and sync timestamp) is saved locally in your browser so you can see
+          your latest sync status. Nothing is synced to Google or Microsoft
+          cloud extension storage.
+        </li>
+        <li>
+          <strong>On PTUK Academic Planner (<code>tree-ptuk.onrender.com</code>)</strong>:
+          Your imported academic profile is encrypted at rest and transferred to
+          your browser session via a single-use handoff code that expires
+          automatically within 2 minutes. Generalized, non-personal curriculum
+          trees (course lists and prerequisites per major/cohort) may be cached
+          to help other students in the same major view their degree plan.
+        </li>
+      </ul>
+
+      <h2>4. Data Sharing &amp; Third-Party Services</h2>
+      <p>
+        We do <strong>not</strong> sell, rent, trade, or share your personal
+        or academic data with any third parties, advertisers, data brokers, or
+        analytics networks. The extension makes requests solely to
+        <code>https://edugate.ptuk.edu.ps</code> (to read your open academic
+        pages using your active browser session) and
+        <code>https://tree-ptuk.onrender.com</code> (to deliver your imported
+        plan to your planner tab).
+      </p>
+
+      <h2>5. Data Retention &amp; User Controls</h2>
+      <ul>
+        <li>
+          Inside the extension popup, you can click
+          <strong>Clear Summary (مسح الملخص)</strong> at any time to delete
+          locally stored sync summary data.
+        </li>
+        <li>
+          Uninstalling the extension immediately removes all local extension
+          storage from your browser.
+        </li>
+        <li>
+          Inside PTUK Academic Planner, signing out clears all local student
+          profile, grade, and session data from your browser.
+        </li>
+      </ul>
+
+      <h2>6. Changes to This Policy</h2>
+      <p>
+        If our data practices change, we will update this page and adjust the
+        "Last updated" date above before releasing a new extension version.
+      </p>
+
+      <h2>7. Contact &amp; Support</h2>
+      <p>
+        For privacy questions, deletion requests, or technical support, please
+        open an issue or reach the maintainer via the project repository:
+        <a
+          href="https://github.com/mohammedmore/tree_ptuk/issues"
+          target="_blank"
+          rel="noopener noreferrer"
+          >https://github.com/mohammedmore/tree_ptuk/issues</a
+        >.
+      </p>
+
+      <hr class="divider" />
+
+      <div class="rtl" lang="ar">
+        <h1>سياسة الخصوصية</h1>
+        <p class="meta">
+          آخر تحديث: 27 ديسمبر 2026 &nbsp;|&nbsp; خاصة بإضافة
+          <strong>مزامنة مخطط خضوري — Edugate Sync</strong> وموقع
+          <a href="https://tree-ptuk.onrender.com">tree-ptuk.onrender.com</a>
+        </p>
+
+        <h2>1. الغرض الوحيد من الإضافة</h2>
+        <p>
+          إضافة <strong>مزامنة مخطط خضوري — Edugate Sync</strong> هي أداة
+          طلابية مخصصة لطلبة جامعة فلسطين التقنية – خضوري، غرضها الوحيد هو
+          استيراد سجلك الأكاديمي وخطتك الدراسية من جلستك المفتوحة في بوابة
+          <code>edugate.ptuk.edu.ps</code> إلى مخطط خضوري
+          <code>tree-ptuk.onrender.com</code> عند ضغطك يدوياً على زر المزامنة.
+        </p>
+
+        <h2>2. البيانات التي تُقرأ وتُرسل</h2>
+        <p>
+          لا تعمل الإضافة في الخلفية ولا تقرأ أي موقع آخر. عند ضغطك على زر
+          <strong>«مزامنة السجل والخطة الآن»</strong> فقط، تقرأ الإضافة من
+          تبويب Edugate المفتوح وترسل إلى خادم مخطط خضوري:
+        </p>
+        <ul>
+          <li>
+            البيانات الأكاديمية الظاهرة في البوابة (الرقم الجامعي، الاسم،
+            التخصص، الكلية، المعدل التراكمي، الحالة الأكاديمية).
+          </li>
+          <li>
+            محتوى السجل الأكاديمي والخطة الدراسية (رموز المساقات، أسماؤها،
+            ساعاتها، علاماتها، امتحانات الإعفاء، والمتطلبات السابقة).
+          </li>
+          <li>
+            جدول الحركات الأكاديمية وسجل الدفعات المالية إن وُجدت في جلستك
+            لعرضها لك داخل نافذة السجل الخاص بك.
+          </li>
+        </ul>
+        <p>
+          <strong>ما لا نجمعه أبداً:</strong> الإضافة لا تقرأ ولا تحفظ ولا ترسل
+          كلمة مرور Edugate، ولا ملفات الارتباط (Cookies)، ولا سجل تصفحك لأي
+          موقع آخر.
+        </p>
+
+        <h2>3. التخزين والمشاركة وحقوقك</h2>
+        <ul>
+          <li>
+            تُحفظ خلاصة آخر مزامنة محلياً داخل متصفحك فقط، ويمكنك مسحها في أي
+            لحظة عبر زر <strong>«مسح الملخص»</strong> أو بإزالة الإضافة.
+          </li>
+          <li>
+            تُنقل البيانات عبر رمز تسليم مؤقت يُستخدم لمرة واحدة فقط وتنتهي
+            صلاحيته تلقائياً خلال دقيقتين، وتُشفّر البيانات المحفوظة على الخادم.
+          </li>
+          <li>
+            لا نبيع ولا نشارك بياناتك مع أي جهة خارجية أو شبكات إعلانات أو
+            تحليلات.
+          </li>
+        </ul>
+
+        <h2>4. التواصل والدعم</h2>
+        <p>
+          لأي استفسار حول الخصوصية أو طلب حذف بيانات، يمكنك التواصل عبر صفحة
+          المشروع:
+          <a
+            href="https://github.com/mohammedmore/tree_ptuk/issues"
+            target="_blank"
+            rel="noopener noreferrer"
+            >github.com/mohammedmore/tree_ptuk/issues</a
+          >.
+        </p>
+      </div>
+    </main>
+  </body>
+</html>

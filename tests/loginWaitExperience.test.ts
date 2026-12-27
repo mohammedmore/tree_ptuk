@@ -616,6 +616,36 @@ test("HTTP extension import + single-use exchange-import handoff flow works and 
       body: JSON.stringify({ code: importBody.handoffCode }),
     });
     assert.equal(replayResp.status, 404);
+
+    // 4. Live Privacy Policy URL (/privacy) returns 200 HTML for Web Store reviewers
+    const privacyResp = await fetch(`${baseUrl}/privacy`);
+    assert.equal(privacyResp.status, 200);
+    const privacyHtml = await privacyResp.text();
+    assert.ok(privacyHtml.includes("Privacy Policy"));
+    assert.ok(privacyHtml.includes("سياسة الخصوصية"));
+
+    // 5. Verify production store manifest & store assets compliance
+    const { existsSync, readFileSync } = await import("node:fs");
+    const manifest = JSON.parse(readFileSync("extension/manifest.json", "utf8"));
+    assert.equal(manifest.manifest_version, 3);
+    assert.ok(manifest.name.length <= 75);
+    assert.ok(manifest.description.length <= 132);
+    assert.equal(
+      (manifest.host_permissions || []).some(
+        (h: string) => h.includes("localhost") || h.includes("127.0.0.1"),
+      ),
+      false,
+      "Store manifest must not include localhost host_permissions",
+    );
+    assert.equal(existsSync("CHROMEWEBSTORE.md"), true);
+    assert.equal(
+      existsSync(`store-assets/ptuk-edugate-extension-v${manifest.version}.zip`),
+      true,
+    );
+    assert.equal(existsSync("store-assets/store-icon-128.png"), true);
+    assert.equal(existsSync("store-assets/screenshot-1-sync-popup.png"), true);
+    assert.equal(existsSync("store-assets/screenshot-2-imported-plan.png"), true);
+    assert.equal(existsSync("store-assets/promo-tile-small-440x280.png"), true);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

@@ -16,6 +16,7 @@
     "format:check": "npx prettier --check .",
     "sync": "node scripts/autoSync.js",
     "sync:schedule": "node scripts/localAutoSync.js",
+    "package:extension": "node scripts/package-extension.mjs",
     "test": "node scripts/audit-illusions.js && node --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
