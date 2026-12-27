@@ -23,6 +23,9 @@ export const tests: E2ETestCase[] = [
       const session = await env.newPage({ viewport: DESKTOP_VIEWPORT });
       try {
         await navigateToRoute(session.page, env.appBaseUrl, "login");
+        await session.page
+          .getByRole("tab", { name: "الدخول المباشر" })
+          .click();
         await session.page.locator("#username-input").fill("demo");
         await session.page.locator("#password-input").fill("demo-pass");
         await session.page
@@ -109,6 +112,9 @@ export const tests: E2ETestCase[] = [
       const session = await env.newPage({ viewport: DESKTOP_VIEWPORT });
       try {
         await navigateToRoute(session.page, env.appBaseUrl, "login");
+        await session.page
+          .getByRole("tab", { name: "الدخول المباشر" })
+          .click();
         await session.page.locator("#username-input").fill("demo_202310101");
         await session.page.locator("#password-input").fill("demo");
         await session.page
@@ -225,6 +231,9 @@ export const tests: E2ETestCase[] = [
       const session = await env.newPage({ viewport: DESKTOP_VIEWPORT });
       try {
         await navigateToRoute(session.page, env.appBaseUrl, "login");
+        await session.page
+          .getByRole("tab", { name: "الدخول المباشر" })
+          .click();
         await session.page.locator("#username-input").fill("");
         await session.page
           .getByRole("button", { name: "دخول وجلب السجل" })
