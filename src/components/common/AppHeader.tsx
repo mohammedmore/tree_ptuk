@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
-import { Menu, MoreHorizontal, Search } from "lucide-react";
+import { Lock, Menu, MoreHorizontal, Search } from "lucide-react";
+import { FEATURE_FLAGS } from "../../constants/featureFlags";
 import type { AppRoute } from "../../router";
 import { useUIStore } from "../../stores/useUIStore";
 import { cn } from "../../utils";
@@ -170,7 +171,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           className="hidden md:flex items-stretch gap-4 lg:gap-5 h-full min-w-0 overflow-x-auto [scrollbar-width:none]"
         >
           {navLinks.map((item) => {
-            const active = item.route === currentRoute;
+            const isLocked = item.route === "gpa" && FEATURE_FLAGS.gpaLocked;
+            const active = !isLocked && item.route === currentRoute;
             const navLabel =
               item.route === "plan"
                 ? isAr
@@ -179,6 +181,31 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 : isAr
                   ? item.labelAr
                   : item.labelEn;
+            if (isLocked) {
+              return (
+                <button
+                  key={item.route}
+                  type="button"
+                  onClick={() =>
+                    showAppToast(
+                      isAr
+                        ? "قسم المعدل والعلامات مغلق حالياً."
+                        : "GPA & Grades is currently locked.",
+                    )
+                  }
+                  aria-disabled="true"
+                  title={
+                    isAr
+                      ? "قسم المعدل والعلامات مغلق حالياً"
+                      : "GPA & Grades is currently locked"
+                  }
+                  className="relative flex items-center gap-1 text-[13px] lg:text-[14px] whitespace-nowrap text-[var(--text-muted)] opacity-60 cursor-not-allowed"
+                >
+                  <Lock size={13} className="shrink-0" aria-hidden="true" />
+                  <span>{navLabel}</span>
+                </button>
+              );
+            }
             return (
               <a
                 key={item.route}
@@ -227,7 +254,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           >
             <span className="truncate">{studentLabel}</span>
           </button>
-        ) : (
+        ) : FEATURE_FLAGS.edugateImportEnabled ? (
           <button
             type="button"
             onClick={onLogin}
@@ -235,7 +262,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           >
             {isAr ? "استيراد من Edugate" : "Import Edugate"}
           </button>
-        )}
+        ) : null}
 
         <div className="relative" ref={toolsMenuRef}>
           <button

@@ -26,6 +26,7 @@ import {
   downloadICSFile,
 } from "../../core/academicAdvisor";
 import { cn } from "../../utils";
+import { FEATURE_FLAGS } from "../../constants/featureFlags";
 import { BaseModal } from "../common/BaseModal";
 
 interface AcademicAdvisorModalProps {
@@ -309,18 +310,20 @@ export const AcademicAdvisorModal: React.FC<AcademicAdvisorModalProps> = ({
           <span>الخطة المقترحة للفصل القادم</span>
         </button>
 
-        <button
-          onClick={() => setActiveTab("gpa")}
-          className={cn(
-            "flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
-            activeTab === "gpa"
-              ? "bg-indigo-600 text-white shadow-xs"
-              : "text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]",
-          )}
-        >
-          <Calculator size={15} />
-          <span>محاكي المعدل التراكمي (GPA)</span>
-        </button>
+        {!FEATURE_FLAGS.gpaLocked && (
+          <button
+            onClick={() => setActiveTab("gpa")}
+            className={cn(
+              "flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap",
+              activeTab === "gpa"
+                ? "bg-indigo-600 text-white shadow-xs"
+                : "text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text)]",
+            )}
+          >
+            <Calculator size={15} />
+            <span>محاكي المعدل التراكمي (GPA)</span>
+          </button>
+        )}
 
         <button
           onClick={() => setActiveTab("roadmap")}

@@ -5,7 +5,9 @@ import {
   Clock,
   GraduationCap,
   ClipboardList,
+  Lock,
 } from "lucide-react";
+import { FEATURE_FLAGS } from "../../constants/featureFlags";
 import { UI_COPY } from "../../constants/uiCopy";
 import type { AppRoute } from "../../router";
 import { cn } from "../../utils";
@@ -57,8 +59,32 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       className="md:hidden fixed bottom-0 inset-x-0 h-[calc(58px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] bg-[var(--surface)] border-t border-[var(--line)] flex items-center justify-around px-1 z-[var(--z-sticky)]"
     >
       {MOBILE_NAV_ITEMS.map((item) => {
-        const isActive = currentRoute === item.route;
+        const isLocked = item.route === "gpa" && FEATURE_FLAGS.gpaLocked;
+        const isActive = !isLocked && currentRoute === item.route;
         const Icon = item.icon;
+        if (isLocked) {
+          return (
+            <button
+              key={item.route}
+              type="button"
+              disabled
+              aria-disabled="true"
+              title="المعدل والعلامات مغلق حالياً"
+              aria-label={`${item.label} (مغلق حالياً)`}
+              className="flex-1 min-h-[44px] min-w-[44px] h-full flex flex-col items-center justify-center py-1 rounded-xl text-[11px] text-[var(--text-3)] opacity-55 cursor-not-allowed select-none"
+            >
+              <div className="relative p-1 rounded-xl flex items-center justify-center">
+                <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
+                <Lock
+                  size={10}
+                  className="absolute -top-0.5 -end-1 text-[var(--text-2)]"
+                  aria-hidden="true"
+                />
+              </div>
+              <span className="leading-tight mt-0.5">{item.label}</span>
+            </button>
+          );
+        }
         return (
           <a
             key={item.route}

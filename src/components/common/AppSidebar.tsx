@@ -4,7 +4,7 @@ import {
   Calendar,
   BookOpen,
   Clock,
-  ClipboardList,
+  Lock,
   GraduationCap,
   X,
   Search,
@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../utils";
+import { FEATURE_FLAGS } from "../../constants/featureFlags";
 import { UI_COPY } from "../../constants/uiCopy";
 import type { AppRoute } from "../../router";
 import type { StudentSyncProfile } from "../../types";
@@ -402,14 +403,20 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
               <button
                 type="button"
                 onClick={
-                  currentStudent ? handleOpenRecords : () => onNavigate("login")
+                  currentStudent
+                    ? handleOpenRecords
+                    : FEATURE_FLAGS.edugateImportEnabled
+                      ? () => onNavigate("login")
+                      : handleSelectMajor
                 }
                 title={
                   currentStudent
                     ? `${currentStudent.studentName || currentStudent.studentId} • ${activeMajorName}`
-                    : isAr
-                      ? "استيراد من Edugate"
-                      : "Import from Edugate"
+                    : FEATURE_FLAGS.edugateImportEnabled
+                      ? isAr
+                        ? "استيراد من Edugate"
+                        : "Import from Edugate"
+                      : activeMajorName
                 }
                 className="w-9 h-9 rounded-[var(--r-control)] flex items-center justify-center text-[var(--accent)] hover:bg-[var(--surface)] transition-colors cursor-pointer relative"
               >
@@ -483,7 +490,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   >
                     {isAr ? "عرض السجل الأكاديمي" : "View Academic Records"}
                   </button>
-                ) : (
+                ) : FEATURE_FLAGS.edugateImportEnabled ? (
                   <button
                     type="button"
                     onClick={() => onNavigate("login")}
@@ -493,7 +500,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                       ? "استيراد السجل من Edugate"
                       : "Import from Edugate"}
                   </button>
-                )}
+                ) : null}
               </div>
             )}
           </div>
@@ -504,12 +511,52 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             className="flex flex-col gap-1"
           >
             {SIDEBAR_NAV_ITEMS.map((item) => {
-              const isActive = currentRoute === item.route;
+              const isLocked = item.route === "gpa" && FEATURE_FLAGS.gpaLocked;
+              const isActive = !isLocked && currentRoute === item.route;
               const Icon = item.icon;
               const label = isAr ? item.labelAr : item.labelEn;
               const description = isAr
                 ? item.descriptionAr
                 : item.descriptionEn;
+
+              if (isLocked) {
+                return (
+                  <button
+                    key={item.route}
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    title={
+                      isAr
+                        ? "قسم المعدل والعلامات مغلق حالياً"
+                        : "GPA & Grades is currently locked"
+                    }
+                    aria-label={
+                      isAr ? `${label} (مغلق حالياً)` : `${label} (locked)`
+                    }
+                    className={cn(
+                      "flex items-center rounded-[var(--r-control)] text-[13px] relative text-[var(--text-3)] opacity-55 cursor-not-allowed",
+                      collapsed
+                        ? "h-9 w-9 mx-auto justify-center"
+                        : "h-9 px-2.5 gap-2.5",
+                    )}
+                  >
+                    <Icon size={17} className="shrink-0" />
+                    {!collapsed && (
+                      <>
+                        <span className="truncate flex-1 text-start">
+                          {label}
+                        </span>
+                        <Lock
+                          size={13}
+                          className="shrink-0"
+                          aria-hidden="true"
+                        />
+                      </>
+                    )}
+                  </button>
+                );
+              }
 
               return (
                 <a
@@ -832,7 +879,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                       ? "عرض السجل الأكاديمي والمالي"
                       : "View Academic Records"}
                   </button>
-                ) : (
+                ) : FEATURE_FLAGS.edugateImportEnabled ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -843,7 +890,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   >
                     {isAr ? "استيراد السجل من Edugate" : "Import from Edugate"}
                   </button>
-                )}
+                ) : null}
               </div>
 
               {/* Navigation Links in Mobile Drawer */}
@@ -852,9 +899,36 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                 className="flex flex-col gap-1"
               >
                 {SIDEBAR_NAV_ITEMS.map((item) => {
-                  const isActive = currentRoute === item.route;
+                  const isLocked =
+                    item.route === "gpa" && FEATURE_FLAGS.gpaLocked;
+                  const isActive = !isLocked && currentRoute === item.route;
                   const Icon = item.icon;
                   const label = isAr ? item.labelAr : item.labelEn;
+
+                  if (isLocked) {
+                    return (
+                      <button
+                        key={item.route}
+                        type="button"
+                        disabled
+                        aria-disabled="true"
+                        aria-label={
+                          isAr ? `${label} (مغلق حالياً)` : `${label} (locked)`
+                        }
+                        className="flex items-center gap-3 h-10 px-3 rounded-[var(--r-control)] text-[14px] text-[var(--text-3)] opacity-55 cursor-not-allowed"
+                      >
+                        <Icon size={18} className="shrink-0" />
+                        <span className="truncate flex-1 text-start">
+                          {label}
+                        </span>
+                        <Lock
+                          size={14}
+                          className="shrink-0"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    );
+                  }
 
                   return (
                     <a

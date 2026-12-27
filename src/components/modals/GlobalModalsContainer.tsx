@@ -12,6 +12,7 @@ import {
 } from "../../core/academicPolicy";
 import { isCourseAvailable } from "../../core/courseProgress";
 import { SEMESTERS } from "../../constants";
+import { FEATURE_FLAGS } from "../../constants/featureFlags";
 
 const ResetConfirmationModal = lazyWithRetry(() =>
   import("./ResetConfirmationModal").then((m) => ({
@@ -190,7 +191,11 @@ export const GlobalModalsContainer: React.FC<GlobalModalsContainerProps> = ({
           onSelectMajor={onSelectMajor}
           currentMajorId={activeMajorId}
           isGuest={!currentStudent}
-          onOpenLogin={() => navigateTo("login")}
+          onOpenLogin={
+            FEATURE_FLAGS.edugateImportEnabled
+              ? () => navigateTo("login")
+              : undefined
+          }
         />
       )}
 

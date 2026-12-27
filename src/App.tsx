@@ -1,6 +1,7 @@
 import React from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Lock } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
+import { FEATURE_FLAGS } from "./constants/featureFlags";
 import { useAppRoute } from "./router";
 import { triggerHaptic } from "./utils/haptics";
 import { lazyWithRetry } from "./utils/lazyWithRetry";
@@ -297,22 +298,50 @@ export function App() {
                 />
               )}
 
-              {currentRoute === "gpa" && (
-                <GPAPage
-                  courses={academic.courses}
-                  completedCourses={academic.completedCourses}
-                  courseGrades={academic.courseGrades}
-                  setCourseGrades={academic.setCourseGrades}
-                  failedCourseIds={new Set(academic.failedCourseIds)}
-                  setFailedCourseIds={(ids) =>
-                    academic.setFailedCourseIds(Array.from(ids))
-                  }
-                  activeMajorName={academic.activeMajorName}
-                  onSelectMajor={() => ui.setShowMajorSelector(true)}
-                  categoryRequirements={academic.categoryRequirements}
-                  totalDegreeCredits={shell.degreeTotalCredits}
-                />
-              )}
+              {currentRoute === "gpa" &&
+                (FEATURE_FLAGS.gpaLocked ? (
+                  <div
+                    dir="rtl"
+                    className="flex-1 flex items-center justify-center p-6"
+                  >
+                    <div className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center shadow-sm space-y-4">
+                      <div className="mx-auto w-12 h-12 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-secondary)]">
+                        <Lock size={22} aria-hidden="true" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <h1 className="text-lg font-bold text-[var(--text-primary)]">
+                          قسم المعدل والعلامات مغلق حالياً
+                        </h1>
+                        <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                          تم إغلاق هذا القسم مؤقتاً وسيُعاد فتحه لاحقاً. يمكنك
+                          متابعة تخطيط موادك وجدولك بشكل طبيعي.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => navigateTo("plan")}
+                        className="inline-flex items-center justify-center h-9 px-4 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-text)] hover:bg-[var(--accent-primary-hover)] text-sm font-semibold transition-colors cursor-pointer"
+                      >
+                        العودة إلى الخطة
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <GPAPage
+                    courses={academic.courses}
+                    completedCourses={academic.completedCourses}
+                    courseGrades={academic.courseGrades}
+                    setCourseGrades={academic.setCourseGrades}
+                    failedCourseIds={new Set(academic.failedCourseIds)}
+                    setFailedCourseIds={(ids) =>
+                      academic.setFailedCourseIds(Array.from(ids))
+                    }
+                    activeMajorName={academic.activeMajorName}
+                    onSelectMajor={() => ui.setShowMajorSelector(true)}
+                    categoryRequirements={academic.categoryRequirements}
+                    totalDegreeCredits={shell.degreeTotalCredits}
+                  />
+                ))}
 
               {currentRoute === "login" && (
                 <LoginPage

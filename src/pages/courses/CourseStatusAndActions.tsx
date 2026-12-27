@@ -13,6 +13,7 @@ import type { Course } from "../../data";
 import { isDegreeCreditBearing } from "../../core/courseProgress";
 import type { TrackedSeat } from "../../core/seatTracker";
 import { cn } from "../../utils";
+import { FEATURE_FLAGS } from "../../constants/featureFlags";
 import { triggerHaptic } from "../../utils/haptics";
 
 interface CourseStatusAndActionsProps {
@@ -196,7 +197,10 @@ export const CourseActionsCell: React.FC<
         <GraduationCap size={15} aria-hidden="true" />
       </button>
 
-      {!isCompleted && !isEquivalent && isDegreeCreditBearing(c) && (
+      {!FEATURE_FLAGS.gpaLocked &&
+        !isCompleted &&
+        !isEquivalent &&
+        isDegreeCreditBearing(c) && (
         <button
           type="button"
           onClick={() => {

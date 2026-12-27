@@ -13,6 +13,7 @@ import { FALLBACK_MAJORS } from "../../services/majorService";
 import { themeManager } from "../../themeManager";
 import { triggerHaptic } from "../../utils/haptics";
 import { togglePrivacyMask } from "../../services/privacyMaskStore";
+import { FEATURE_FLAGS } from "../../constants/featureFlags";
 import { BaseModal } from "../common/BaseModal";
 
 export interface CommandPaletteProps {
@@ -120,14 +121,18 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
         perform: () => onNavigate("schedule"),
         keywords: ["جدول", "أسبوعي", "تعارض", "schedule", "weekly"],
       },
-      {
-        id: "nav-gpa",
-        title: "المعدل والدرجات",
-        subtitle: "حساب المعدل الفصلي والتراكمي وسيناريوهات العلامات",
-        category: "navigation",
-        perform: () => onNavigate("gpa"),
-        keywords: ["معدل", "تراكمي", "فصلي", "درجات", "gpa", "calculator"],
-      },
+      ...(!FEATURE_FLAGS.gpaLocked
+        ? [
+            {
+              id: "nav-gpa",
+              title: "المعدل والدرجات",
+              subtitle: "حساب المعدل الفصلي والتراكمي وسيناريوهات العلامات",
+              category: "navigation" as const,
+              perform: () => onNavigate("gpa"),
+              keywords: ["معدل", "تراكمي", "فصلي", "درجات", "gpa", "calculator"],
+            },
+          ]
+        : []),
       {
         id: "action-calendar",
         title: "التقويم الأكاديمي المعتمد",
