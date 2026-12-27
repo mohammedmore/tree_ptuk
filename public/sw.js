@@ -5,7 +5,7 @@
  * Never cache sensitive student records, registration credentials, or private transcripts.
  */
 
-const CACHE_VERSION = "ptuk-pwa-v7-api-assets";
+const CACHE_VERSION = "ptuk-pwa-v8-extension-sync";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 
@@ -51,8 +51,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Skip Vercel analytics/insights endpoints so non-Vercel hosts don't cache or mishandle them
-  if (url.pathname.startsWith("/_vercel/")) {
+  // Skip Vercel analytics/insights endpoints and downloadable extension archives
+  if (
+    url.pathname.startsWith("/_vercel/") ||
+    url.pathname.endsWith(".zip")
+  ) {
     return;
   }
 
@@ -110,10 +113,11 @@ self.addEventListener("fetch", (event) => {
 
   // 2. Navigation requests: Network first, fall back to cached index.html
   if (request.mode === "navigate") {
+    const hasOneTimeHandoff = url.searchParams.has("ext_import");
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response && response.status === 200) {
+          if (response && response.status === 200 && !hasOneTimeHandoff) {
             const clone = response.clone();
             caches
               .open(STATIC_CACHE)

@@ -92,6 +92,16 @@ export function formatUserError(rawError: unknown): FormattedError {
     };
   }
 
+  // 3.4. Cloudflare anti-bot challenge on Edugate
+  if (lower.includes("cloudflare")) {
+    return {
+      type: "network",
+      message:
+        "بوابة الجامعة (Edugate) تفرض حالياً تحقق حماية Cloudflare ضد الخوادم. استخدم خيار «المزامنة عبر إضافة المتصفح (Chrome / Edge)» أعلاه لاستيراد خطتك وسجلك بضغطة زر.",
+      canRetry: false,
+    };
+  }
+
   // 3.5. Timeout / Abort Errors
   if (
     lower.includes("etimedout") ||

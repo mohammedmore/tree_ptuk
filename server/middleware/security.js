@@ -144,6 +144,19 @@ export function verifyCsrfOrigin(allowedOrigins = []) {
       return next();
     }
 
+    const origin = req.headers?.["origin"];
+    const referer = req.headers?.["referer"];
+
+    if (
+      req.path === "/api/student/import-extension" &&
+      typeof origin === "string" &&
+      (origin.startsWith("chrome-extension://") ||
+        origin.startsWith("moz-extension://")) &&
+      getMimeEssence(req.headers?.["content-type"]) === "application/json"
+    ) {
+      return next();
+    }
+
     const rawSecFetchSite = req.headers?.["sec-fetch-site"];
     if (rawSecFetchSite !== undefined) {
       const secFetchSiteTokens = (
@@ -170,9 +183,6 @@ export function verifyCsrfOrigin(allowedOrigins = []) {
         });
       }
     }
-
-    const origin = req.headers?.["origin"];
-    const referer = req.headers?.["referer"];
 
     // When both Origin and Referer are absent, allow only non-browser / preflight-protected invocations
     if (!origin && !referer) {

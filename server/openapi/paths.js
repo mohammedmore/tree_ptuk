@@ -228,6 +228,37 @@ export const openApiPaths = {
       },
     },
   },
+  "/student/import-extension": {
+    post: {
+      tags: ["Student Portal & Auth"],
+      summary:
+        "Import student transcript and study plan from authenticated PTUK Edugate browser extension",
+      responses: {
+        200: {
+          description:
+            "Imported profile persisted and single-use handoff code returned",
+        },
+        422: {
+          description: "Payload did not contain transcript or study plan data",
+        },
+      },
+    },
+  },
+  "/student/exchange-import": {
+    post: {
+      tags: ["Student Portal & Auth"],
+      summary:
+        "Consume a single-use browser extension handoff code to issue a signed student JWT session",
+      responses: {
+        200: {
+          description: "Sanitized imported student profile and session JWT",
+        },
+        404: {
+          description: "Invalid or expired handoff code",
+        },
+      },
+    },
+  },
   "/student/{studentId}": {
     get: {
       tags: ["Student Portal & Auth"],

@@ -357,6 +357,29 @@ export const majorBodySchema = z
   })
   .strict();
 
+export const extensionImportSchema = z
+  .object({
+    studentId: z.string().trim().max(40).optional(),
+    domMetadata: z.record(z.string(), z.any()).optional(),
+    landingRaw: z.string().max(200000).optional(),
+    transcriptRawText: z.string().max(400000).optional(),
+    semesterTables: z.array(z.any()).max(80).optional(),
+    scrapedExams: z.array(z.any()).max(100).optional(),
+    scrapedPlanResult: z.union([z.record(z.string(), z.any()), z.array(z.any())]).optional().nullable(),
+    transactions: z.array(z.any()).max(200).optional(),
+    financialPayments: z.array(z.any()).max(200).optional(),
+  })
+  .strict();
+
+export const exchangeImportSchema = z
+  .object({
+    code: z
+      .string({ required_error: "رمز الاستيراد مطلوب" })
+      .trim()
+      .regex(/^[a-fA-F0-9]{24,96}$/, "رمز الاستيراد غير صالح أو منتهي الصلاحية."),
+  })
+  .strict();
+
 /**
  * Express middleware to validate request query parameters with Zod schema.
  */

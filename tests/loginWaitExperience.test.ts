@@ -359,3 +359,267 @@ test("navigateEdugateSection tries sidebar menu navigation before direct URLs on
   assert.equal(ok, true);
   assert.deepEqual(events, ['menu:a:has-text("الخطة الدراسية")']);
 });
+
+test("EdugateClient detects Cloudflare challenge and refuses silent fake login", async () => {
+  const { EdugateClient, detectEdugateAccessBlock, isUsableCachedEdugateRecord } =
+    (await import("../server/services/portal/EdugateClient.js")) as any;
+
+  // 1. Poisoned empty edugate_live_curriculum cache record must be rejected
+  assert.equal(
+    isUsableCachedEdugateRecord({
+      isLiveEdugate: true,
+      planSource: "edugate_live_curriculum",
+      planCourses: [{ id: "12110236", name: "CSE fallback" }],
+      passedCourseIds: [],
+      registeredCourseIds: [],
+      failedCourseIds: [],
+      semesters: [],
+    }),
+    false,
+  );
+
+  // 2. Real edugate_live_curriculum with transcript courses is accepted
+  assert.equal(
+    isUsableCachedEdugateRecord({
+      isLiveEdugate: true,
+      planSource: "edugate_live_curriculum",
+      planCourses: [{ id: "19030101", name: "مقدمة في البرمجة" }],
+      passedCourseIds: ["19030101"],
+      registeredCourseIds: [],
+      failedCourseIds: [],
+      semesters: [{ title: "الفصل الأول", courses: [{ code: "19030101" }] }],
+    }),
+    true,
+  );
+
+  // 3. detectEdugateAccessBlock detects Cloudflare challenge header and HTML
+  const cfPage = {
+    evaluate: async () => ({
+      title: "Just a moment...",
+      bodyText: "Enable JavaScript and cookies to continue",
+      htmlSnippet: "https://challenges.cloudflare.com",
+    }),
+  };
+  const cfBlock = await detectEdugateAccessBlock(cfPage, {
+    status: () => 403,
+    headers: () => ({ "cf-mitigated": "challenge" }),
+  });
+  assert.equal(cfBlock.blocked, true);
+  assert.equal(cfBlock.reason, "cloudflare");
+
+  // 4. authenticateAndSyncStudent throws on Cloudflare 403 and does NOT save any record
+  let savedCount = 0;
+  const mockClient = new EdugateClient({
+    browserPool: {
+      withStudentContext: async (_id: string, fn: (page: any) => Promise<any>) => {
+        const mockPage = {
+          url: () => "https://edugate.ptuk.edu.ps/faces/ui/login.xhtml",
+          goto: async () => ({
+            status: () => 403,
+            headers: () => ({ "cf-mitigated": "challenge" }),
+          }),
+          evaluate: async () => ({
+            title: "Just a moment...",
+            bodyText: "Enable JavaScript and cookies to continue",
+            htmlSnippet: "challenges.cloudflare.com",
+          }),
+          locator: () => ({ first: () => ({ count: async () => 0 }) }),
+        };
+        return await fn(mockPage);
+      },
+    },
+    circuitBreaker: {
+      canExecute: () => ({ allowed: true }),
+      recordSuccess: () => {},
+      recordFailure: () => {},
+    },
+    saveStudentRecord: () => {
+      savedCount += 1;
+    },
+    getStudentRecord: () => null,
+    getCourses: async () => [],
+  });
+
+  await assert.rejects(
+    () => mockClient.authenticateAndSyncStudent("202410123", "SecretPass!"),
+    /Cloudflare/,
+  );
+  assert.equal(savedCount, 0, "Blocked login must never persist a fake record");
+});
+
+test("Extension import pipeline parses Edugate DOM payload and rejects empty payloads", async () => {
+  const { existsSync, readFileSync } = await import("node:fs");
+  const { importStudentFromExtension } =
+    (await import("../server/services/studentPortalService.js")) as any;
+
+  // Empty payload must be rejected
+  await assert.rejects(
+    () =>
+      importStudentFromExtension({
+        domMetadata: {},
+        semesterTables: [],
+        scrapedPlanResult: null,
+      }),
+    /لم يتم العثور/,
+  );
+
+  // Valid payload from authenticated Edugate tab must build a verified live profile
+  const imported = await importStudentFromExtension({
+    studentId: "202410888",
+    domMetadata: {
+      studentId: "202410888",
+      studentName: "محمد اختبار",
+      majorName: "الذكاء الاصطناعي",
+      college: "كلية تكنولوجيا المعلومات والاتصالات",
+    },
+    transcriptRawText: "المعدل التراكمي: 89.4",
+    semesterTables: [
+      {
+        title: "الفصل الأول 2024/2025",
+        courses: [
+          {
+            code: "19030101",
+            name: "مقدمة في البرمجة",
+            credits: 3,
+            grade: 91,
+            status: "ناجح",
+          },
+        ],
+      },
+    ],
+    scrapedPlanResult: {
+      courses: [
+        {
+          id: "19030101",
+          code: "19030101",
+          name: "مقدمة في البرمجة",
+          credits: 3,
+          category: "متطلب تخصص إجباري",
+          prerequisites: [],
+        },
+        {
+          id: "19030201",
+          code: "19030201",
+          name: "تراكيب البيانات",
+          credits: 3,
+          category: "متطلب تخصص إجباري",
+          prerequisites: ["19030101"],
+        },
+      ],
+      categoryRequirements: { "متطلب تخصص إجباري": 6 },
+      totalDegreeCredits: 132,
+    },
+  });
+
+  assert.equal(imported.isLiveEdugate, true);
+  assert.equal(imported.planSource, "edugate_major_plan");
+  assert.equal(imported.studentId, "202410888");
+  assert.equal(imported.majorName, "الذكاء الاصطناعي");
+  assert.equal(imported.passedCourseIds.includes("19030101"), true);
+  assert.equal(imported.planCourses.length >= 2, true);
+
+  // Verify extension Manifest V3 + icon files exist
+  const manifest = JSON.parse(readFileSync("extension/manifest.json", "utf8"));
+  assert.equal(manifest.manifest_version, 3);
+  for (const iconPath of Object.values(manifest.icons)) {
+    assert.equal(
+      existsSync(`extension/${iconPath}`),
+      true,
+      `Missing icon file: ${iconPath}`,
+    );
+  }
+  assert.equal(existsSync("public/ptuk-edugate-extension.zip"), true);
+});
+
+test("HTTP extension import + single-use exchange-import handoff flow works and rejects replay", async () => {
+  const { default: app } = (await import("../server/app.js")) as any;
+  const { formatUserError } = await import("../src/utils/errorHandler");
+
+  // Verify Cloudflare error formatting guides users to the extension
+  const cfFormatted = formatUserError(
+    new Error("بوابة الجامعة (Edugate) تفرض حالياً تحقق حماية Cloudflare"),
+  );
+  assert.equal(cfFormatted.canRetry, false);
+  assert.ok(cfFormatted.message.includes("إضافة المتصفح"));
+
+  const server = app.listen(0);
+  try {
+    const addr = server.address();
+    const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+    // 1. POST /api/student/import-extension simulating Chrome extension origin
+    const importResp = await fetch(`${baseUrl}/api/student/import-extension`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "chrome-extension://abcdefghijklmnopabcdefghijklmnop",
+        "Sec-Fetch-Site": "cross-site",
+      },
+      body: JSON.stringify({
+        studentId: "202410901",
+        domMetadata: {
+          studentId: "202410901",
+          studentName: "سارة اختبار",
+          majorName: "الذكاء الاصطناعي",
+          college: "كلية تكنولوجيا المعلومات والاتصالات",
+        },
+        transcriptRawText: "المعدل التراكمي: 93.2",
+        semesterTables: [
+          {
+            semesterTitle: "الفصل الأول 2024/2025",
+            rows: [
+              {
+                code: "19030101",
+                name: "مقدمة في البرمجة",
+                credits: 3,
+                grade: 94,
+                statusText: "ناجح",
+              },
+            ],
+          },
+        ],
+      }),
+    });
+
+    assert.equal(importResp.status, 200);
+    const importBody = (await importResp.json()) as any;
+    assert.equal(importBody.success, true);
+    assert.ok(
+      typeof importBody.handoffCode === "string" &&
+        importBody.handoffCode.length >= 24,
+    );
+
+    // 2. Consume handoff code via POST /api/student/exchange-import
+    const exchangeResp = await fetch(`${baseUrl}/api/student/exchange-import`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:3001",
+      },
+      body: JSON.stringify({ code: importBody.handoffCode }),
+    });
+    assert.equal(exchangeResp.status, 200);
+    const exchangeBody = (await exchangeResp.json()) as any;
+    assert.equal(exchangeBody.success, true);
+    assert.ok(typeof exchangeBody.token === "string" && exchangeBody.token.length > 20);
+    assert.equal(exchangeBody.data.studentId, "202410901");
+    assert.equal(exchangeBody.data.importSource, "browser_extension");
+    assert.equal(exchangeBody.data.isLiveEdugate, true);
+
+    // 3. Replaying the same handoff code must fail with 404 (single-use)
+    const replayResp = await fetch(`${baseUrl}/api/student/exchange-import`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:3001",
+      },
+      body: JSON.stringify({ code: importBody.handoffCode }),
+    });
+    assert.equal(replayResp.status, 404);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+
+

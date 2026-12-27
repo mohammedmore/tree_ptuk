@@ -113,11 +113,24 @@ const allowedOrigins = [
   ...configuredFrontendUrls,
 ].filter(Boolean);
 
-app.use(
+app.use((req, res, next) => {
+  const isExtensionImportRoute =
+    req.path === "/api/student/import-extension" &&
+    (req.method === "POST" || req.method === "OPTIONS");
+
   cors({
     origin: (origin, callback) => {
       // Allow requests with no origin (mobile apps, curl, server-to-server, same-origin)
       if (!origin) {
+        return callback(null, true);
+      }
+
+      // Allow browser extension origins strictly on the extension import endpoint
+      if (
+        isExtensionImportRoute &&
+        (origin.startsWith("chrome-extension://") ||
+          origin.startsWith("moz-extension://"))
+      ) {
         return callback(null, true);
       }
 
@@ -161,8 +174,8 @@ app.use(
       "X-Requested-With",
     ],
     credentials: true,
-  }),
-);
+  })(req, res, next);
+});
 
 // ─── Telemetry & Logging ──────────────────────────────────────────────────
 app.use(telemetryMiddleware);
@@ -330,7 +343,11 @@ if (existsSync(distIndexPath)) {
     express.static(distDir, {
       index: "index.html",
       setHeaders: (res, filePath) => {
-        if (filePath.endsWith("sw.js") || filePath.endsWith("index.html")) {
+        if (
+          filePath.endsWith("sw.js") ||
+          filePath.endsWith("index.html") ||
+          filePath.endsWith("ptuk-edugate-extension.zip")
+        ) {
           res.setHeader("Cache-Control", "no-cache, must-revalidate");
         }
       },

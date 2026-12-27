@@ -6,7 +6,11 @@ import {
 } from "../data";
 import type { StudentSyncProfile } from "../services/studentService";
 import { getCachedStudentProfile } from "../services/studentService";
-import { getActiveMajorId, getActiveMajorName } from "../services/majorService";
+import {
+  getActiveMajorId,
+  getActiveMajorName,
+  setActiveMajorId,
+} from "../services/majorService";
 import { triggerHaptic } from "../utils/haptics";
 import { SEMESTERS } from "../constants";
 import { readAppStorageValue, writeAppStorageValue } from "../appStorage";
@@ -530,7 +534,7 @@ export const useAcademicStore = create<AcademicState>((set, get) => ({
       state.currentStudent?.studentId &&
       state.currentStudent.studentId === profile.studentId;
     const mergedGrades = isSameStudent
-      ? { ...extractedGrades, ...state.courseGrades }
+      ? { ...state.courseGrades, ...extractedGrades }
       : extractedGrades;
 
     const failedIds = Array.isArray(profile.failedCourseIds)
@@ -541,9 +545,24 @@ export const useAcademicStore = create<AcademicState>((set, get) => ({
 
     const registeredSet = new Set<string>(profile.registeredCourseIds || []);
 
+    const resolvedMajorId =
+      profile.majorId ||
+      (profile.majorName
+        ? profile.majorName.trim().replace(/\s+/g, "-")
+        : state.activeMajorId);
+    const resolvedMajorName = profile.majorName || state.activeMajorName;
+    const didSwitchMajor = Boolean(
+      resolvedMajorId && resolvedMajorId !== state.activeMajorId,
+    );
+
+    const effectiveCourseIds = new Set(effectiveCourses.map((c) => c.id));
     const nextPlanned: Record<string, string> = {};
     for (const [courseId, semName] of Object.entries(state.plannedCourses)) {
-      if (!allPassed.has(courseId) && !registeredSet.has(courseId)) {
+      if (
+        (effectiveCourseIds.size === 0 || effectiveCourseIds.has(courseId)) &&
+        !allPassed.has(courseId) &&
+        !registeredSet.has(courseId)
+      ) {
         nextPlanned[courseId] = semName;
       }
     }
@@ -554,6 +573,7 @@ export const useAcademicStore = create<AcademicState>((set, get) => ({
       effectiveCourses,
     );
     const shouldAlignPlanningSem =
+      didSwitchMajor ||
       !state.currentPlanningSemester ||
       (state.currentPlanningSemester.includes("صيفي") &&
         !upcomingSem.includes("صيفي"));
@@ -570,6 +590,10 @@ export const useAcademicStore = create<AcademicState>((set, get) => ({
           )
         : state.categoryRequirements;
 
+    if (resolvedMajorId) {
+      setActiveMajorId(resolvedMajorId, resolvedMajorName);
+    }
+
     safeWriteAppStorage("completed_courses", allPassed);
     safeWriteAppStorage("failed_course_ids", failedIds);
     safeWriteAppStorage("course_grades", mergedGrades);
@@ -579,8 +603,8 @@ export const useAcademicStore = create<AcademicState>((set, get) => ({
     set({
       currentStudent: profile,
       courses: effectiveCourses,
-      activeMajorId: profile.majorId || state.activeMajorId,
-      activeMajorName: profile.majorName || state.activeMajorName,
+      activeMajorId: resolvedMajorId,
+      activeMajorName: resolvedMajorName,
       categoryRequirements: nextCategoryRequirements,
       completedCourses: allPassed,
       registeredCourses: registeredSet,

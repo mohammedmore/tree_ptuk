@@ -949,7 +949,9 @@ export const StudentRecordsModal: React.FC<StudentRecordsModalProps> = ({
       {/* Footer */}
       <div className="px-6 py-3.5 border-t border-[var(--line)] bg-[var(--sunken)] flex items-center justify-between">
         <div className="text-[12px] text-[var(--text-3)]">
-          آخر مزامنة مع Edugate:{" "}
+          {profile?.importSource === "browser_extension"
+            ? "آخر مزامنة عبر إضافة Edugate: "
+            : "آخر مزامنة مع Edugate: "}
           {profile?.lastSyncedAt
             ? new Date(profile.lastSyncedAt).toLocaleString("ar-EG")
             : "مزامنة محلية"}
@@ -961,7 +963,7 @@ export const StudentRecordsModal: React.FC<StudentRecordsModalProps> = ({
               onClick={onOpenSyncModal}
               className="px-3 py-1.5 rounded-[var(--r-control)] text-[12px] font-medium border border-[var(--line-control)] bg-[var(--surface)] hover:bg-[var(--sunken)] text-[var(--text)] transition-colors cursor-pointer"
             >
-              تحديث البيانات من Edugate
+              تحديث المزامنة من Edugate
             </button>
           )}
           <button

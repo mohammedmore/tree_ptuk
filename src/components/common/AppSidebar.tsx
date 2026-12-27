@@ -408,8 +408,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   currentStudent
                     ? `${currentStudent.studentName || currentStudent.studentId} • ${activeMajorName}`
                     : isAr
-                      ? "تسجيل الدخول"
-                      : "Login"
+                      ? "مزامنة بوابة Edugate"
+                      : "Sync with Edugate"
                 }
                 className="w-9 h-9 rounded-[var(--r-control)] flex items-center justify-center text-[var(--accent)] hover:bg-[var(--surface)] transition-colors cursor-pointer relative"
               >
@@ -489,7 +489,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                     onClick={() => onNavigate("login")}
                     className="w-full mt-0.5 text-start text-[10px] text-[var(--accent)] hover:underline cursor-pointer font-medium"
                   >
-                    {isAr ? "تسجيل الدخول إلى Edugate" : "Login to Edugate"}
+                    {isAr
+                      ? "مزامنة السجل عبر Edugate"
+                      : "Sync via Edugate"}
                   </button>
                 )}
               </div>
@@ -839,7 +841,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                     }}
                     className="w-full text-start text-[11px] text-[var(--accent)] hover:underline font-medium cursor-pointer"
                   >
-                    {isAr ? "تسجيل الدخول" : "Login"}
+                    {isAr ? "مزامنة السجل عبر Edugate" : "Sync via Edugate"}
                   </button>
                 )}
               </div>

@@ -19,6 +19,7 @@ import {
   type SyncStatus,
 } from "../services/syncService";
 import {
+  exchangeExtensionImportCode,
   getCachedStudentProfile,
   STORAGE_STUDENT_KEY,
   type StudentSyncProfile,
@@ -236,32 +237,48 @@ export function usePlannerShell(navigateTo: (route: AppRoute) => void) {
     return formatArabicSyncTime(syncStatus.lastSyncTime);
   }, [syncStatus]);
 
+  const majorRequestSeqRef = useRef(0);
+
   // Sync major plan if activeMajorId does not match cached student plan
   useEffect(() => {
     if (!activeMajorId) return;
-    const student = getCachedStudentProfile();
+    const student =
+      useAuthStore.getState().currentStudent ?? getCachedStudentProfile();
+    const derivedStudentMajorId =
+      student?.majorId ||
+      (student?.majorName
+        ? student.majorName.trim().replace(/\s+/g, "-")
+        : undefined);
     if (
       student &&
       (activeMajorId === student.majorId ||
-        activeMajorId === student.majorName) &&
+        activeMajorId === student.majorName ||
+        activeMajorId === derivedStudentMajorId) &&
       student.planCourses?.length
     ) {
       return;
     }
+    const requestSeq = ++majorRequestSeqRef.current;
     let cancelled = false;
     fetchMajorPlan(activeMajorId)
       .then((detail) => {
-        if (!cancelled && detail) {
-          const store = useAcademicStore.getState();
-          if (Array.isArray(detail.courses) && detail.courses.length > 0) {
-            store.setCourses(detail.courses);
-          }
-          store.setActiveMajor(
-            activeMajorId,
-            detail.name || store.activeMajorName,
-            detail.categoryRequirements,
-          );
+        if (
+          cancelled ||
+          requestSeq !== majorRequestSeqRef.current ||
+          !detail ||
+          useAcademicStore.getState().activeMajorId !== activeMajorId
+        ) {
+          return;
         }
+        const store = useAcademicStore.getState();
+        if (Array.isArray(detail.courses) && detail.courses.length > 0) {
+          store.setCourses(detail.courses);
+        }
+        store.setActiveMajor(
+          activeMajorId,
+          detail.name || store.activeMajorName,
+          detail.categoryRequirements,
+        );
       })
       .catch((e) => console.error("Initial major plan fetch failed:", e));
     return () => {
@@ -270,13 +287,16 @@ export function usePlannerShell(navigateTo: (route: AppRoute) => void) {
   }, [activeMajorId]);
 
   const handleSelectMajor = useCallback(async (majorId: string) => {
+    const requestSeq = ++majorRequestSeqRef.current;
     const store = useAcademicStore.getState();
     try {
       const detail = await fetchMajorPlan(majorId);
+      if (requestSeq !== majorRequestSeqRef.current) return;
       store.setCourses(detail.courses);
       store.setActiveMajor(majorId, detail.name, detail.categoryRequirements);
       setActiveMajorId(majorId, detail.name);
     } catch (e) {
+      if (requestSeq !== majorRequestSeqRef.current) return;
       console.error("Error loading major plan", e);
       const fallback = FALLBACK_MAJORS.find((m) => m.id === majorId);
       if (fallback) {
@@ -704,6 +724,8 @@ export function usePlannerShell(navigateTo: (route: AppRoute) => void) {
 
   const handleLoginSuccess = useCallback(
     (profile: StudentSyncProfile) => {
+      // Cancel any in-flight manual major switch so the imported major always takes precedence
+      majorRequestSeqRef.current += 1;
       const studentMajorId =
         profile.majorId ||
         (profile.majorName
@@ -816,6 +838,39 @@ export function usePlannerShell(navigateTo: (route: AppRoute) => void) {
     },
     [navigateTo],
   );
+
+  // Auto-consume one-time browser extension handoff code (?ext_import=...)
+  const extImportHandledRef = useRef(false);
+  useEffect(() => {
+    if (extImportHandledRef.current || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const extCode = params.get("ext_import");
+    if (!extCode) return;
+    extImportHandledRef.current = true;
+
+    // Immediately scrub the one-time code from the URL bar and history
+    params.delete("ext_import");
+    const cleanSearch = params.toString();
+    const cleanUrl = `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ""}${window.location.hash}`;
+    window.history.replaceState({}, "", cleanUrl);
+
+    void (async () => {
+      try {
+        const profile = await exchangeExtensionImportCode(extCode);
+        handleLoginSuccess(profile);
+        showAppToast(
+          `تم استيراد خطة ${profile.majorName || "تخصصك"} وسجلك الأكاديمي من إضافة Edugate بنجاح.`,
+        );
+      } catch (err: unknown) {
+        console.error("Extension import handoff failed:", err);
+        showAppToast(
+          err instanceof Error
+            ? err.message
+            : "تعذر إكمال الاستيراد من إضافة Edugate. حاول المزامنة مجدداً.",
+        );
+      }
+    })();
+  }, [handleLoginSuccess, showAppToast]);
 
   // A12: Reset all student/academic/schedule state and student storage keys while keeping ptuk_major_plan_*
   const handleLogout = useCallback(async () => {

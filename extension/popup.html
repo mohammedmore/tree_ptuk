@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>مزامنة بوابة خضوري</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <div class="brand">
+          <img src="icons/icon-48.png" alt="PTUK Sync" class="logo" width="28" height="28" />
+          <div>
+            <h1>مزامنة بوابة خضوري</h1>
+            <p class="subtitle">PTUK Edugate Sync</p>
+          </div>
+        </div>
+        <span id="status-badge" class="badge badge-muted">جاري الفحص...</span>
+      </header>
+
+      <section class="card" id="context-card">
+        <p id="context-message" class="context-text">
+          افتح بوابة خضوري (Edugate) وسجّل دخولك بشكل طبيعي ثم اضغط زر المزامنة.
+        </p>
+        <div class="actions">
+          <button id="sync-btn" type="button" class="btn btn-primary">
+            مزامنة السجل والخطة الآن
+          </button>
+          <button id="open-edugate-btn" type="button" class="btn btn-secondary">
+            فتح بوابة Edugate
+          </button>
+        </div>
+      </section>
+
+      <div id="feedback-box" class="feedback hidden" role="status" aria-live="polite"></div>
+
+      <section id="summary-card" class="card summary hidden">
+        <h2>آخر مزامنة ناجحة</h2>
+        <div class="summary-grid">
+          <div>
+            <span class="label">التخصص</span>
+            <strong id="summary-major">—</strong>
+          </div>
+          <div>
+            <span class="label">المعدل</span>
+            <strong id="summary-gpa">—</strong>
+          </div>
+          <div>
+            <span class="label">مواد مجتازة</span>
+            <strong id="summary-passed">0</strong>
+          </div>
+          <div>
+            <span class="label">مواد الخطة</span>
+            <strong id="summary-plan">0</strong>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <label class="server-label" for="server-select">خادم المخطط:</label>
+        <select id="server-select" class="server-select" dir="ltr">
+          <option value="https://tree-ptuk.onrender.com">tree-ptuk.onrender.com (الرسمي)</option>
+          <option value="http://localhost:3001">localhost:3001 (تطوير محلي)</option>
+        </select>
+        <p class="privacy-note">
+          آمن 100%: كلمة مرورك لا تُقرأ ولا تُرسل أبداً — تُنقل فقط بيانات السجل والخطة من جلستك المفتوحة.
+        </p>
+      </footer>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

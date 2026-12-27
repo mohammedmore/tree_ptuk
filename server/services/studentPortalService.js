@@ -40,6 +40,16 @@ export async function authenticateAndSyncStudent(
   return defaultClient.authenticateAndSyncStudent(studentId, password, options);
 }
 
+/**
+ * Imports and persists a verified student record from authenticated Edugate DOM
+ * data extracted by the PTUK browser extension.
+ *
+ * @param {object} payload
+ */
+export async function importStudentFromExtension(payload = {}) {
+  return defaultClient.importFromExtensionPayload(payload);
+}
+
 export {
   AI_CURRICULUM_COURSES,
   AI_CATEGORY_REQUIREMENTS,

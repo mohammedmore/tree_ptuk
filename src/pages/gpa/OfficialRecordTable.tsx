@@ -160,8 +160,8 @@ export const OfficialRecordTable: React.FC<OfficialRecordTableProps> = ({
                     colSpan={4}
                     className="p-6 sm:p-8 text-center text-[var(--text-2)] text-[12px] sm:text-[13px]"
                   >
-                    لم يتم سحب درجات أو مواد مجتازة بعد. سجّل الدخول بالرقم
-                    الجامعي لسحب سجلك الأكاديمي تلقائياً.
+                    لم يتم سحب درجات أو مواد مجتازة بعد. زامن حسابك عبر إضافة
+                    بوابة خضوري (Edugate) لسحب سجلك الأكاديمي تلقائياً.
                   </td>
                 </tr>
               ) : (

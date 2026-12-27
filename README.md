@@ -178,6 +178,17 @@ Vercel ينشر واجهة Vite الثابتة، ولا يشغّل خادم Expr
 
 ---
 
+## 🧩 إضافة المتصفح لمزامنة Edugate (Chrome / Edge Extension)
+
+لتجاوز حماية Cloudflare على بوابة الجامعة ولضمان عدم إدخال كلمة مرور الطالب على أي خادم، يتضمن المشروع إضافة متصفح (Manifest V3) داخل مجلد `extension/` وحزمة جاهزة للتحميل على المسار `/ptuk-edugate-extension.zip`:
+
+1. حمّل `ptuk-edugate-extension.zip` من صفحة المزامنة وفك الضغط عنه.
+2. افتح `chrome://extensions` (أو `edge://extensions`) وفعّل **Developer mode** ثم اختر **Load unpacked** وحدد المجلد المفكوك.
+3. سجّل دخولك في `https://edugate.ptuk.edu.ps` بشكل طبيعي، ثم اضغط أيقونة الإضافة ← **مزامنة السجل والخطة الآن**.
+4. ترسل الإضافة بيانات السجل والخطة إلى `POST /api/student/import-extension` وتفتح المخطط تلقائياً برمز مؤقت لمرة واحدة عبر `POST /api/student/exchange-import`.
+
+---
+
 ## 📄 الترخيص (License)
 
 هذا المشروع متاح للاستخدام الأكاديمي والطلابي.

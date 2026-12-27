@@ -94,7 +94,7 @@ export const CoursePersonalNotes: React.FC<CoursePersonalNotesProps> = ({
     e.preventDefault();
     if (!cachedStudent?.studentId) {
       setReviewError(
-        "حفظ الملاحظات والتقييمات الشخصية متاح فقط بعد تسجيل الدخول بالرقم الجامعي.",
+        "حفظ الملاحظات والتقييمات الشخصية متاح فقط بعد مزامنة حسابك الجامعي من Edugate.",
       );
       return;
     }
@@ -365,8 +365,8 @@ export const CoursePersonalNotes: React.FC<CoursePersonalNotesProps> = ({
               className="shrink-0 text-amber-700 dark:text-amber-300"
             />
             <span>
-              حفظ الملاحظات الشخصية متاح محلياً لحسابك بعد تسجيل الدخول بالرقم
-              الجامعي.
+              حفظ الملاحظات الشخصية متاح محلياً لحسابك بعد مزامنة سجلك الجامعي من
+              Edugate.
             </span>
           </div>
         )}

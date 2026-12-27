@@ -488,4 +488,77 @@ describe("M3.1 Transport, Auth Injection, Strict demoMode & Honest Offline Statu
     assert.ok(addModalHtml.includes("متطلب تخصص فرعي"));
     assert.ok(addModalHtml.includes('role="dialog"'));
   });
+
+  test("loginWithProfile restores imported major after browsing another major and filters stale planned courses", () => {
+    const env = setupMockBrowserEnv();
+    cleanupEnv = env.restore;
+
+    useAcademicStore.getState().resetForLogout();
+    const sem = SEMESTERS[0] || "السنة الأولى - الفصل الأول";
+
+    // Simulate user browsing another major out of curiosity before logging in
+    useAcademicStore.getState().setActiveMajor("cse-2023", "هندسة أنظمة الحاسوب");
+    useAcademicStore.getState().planCourse("12110236", sem);
+    env.localStorage.setItem("ptuk_active_major_id", "cse-2023");
+
+    const importedProfile: StudentSyncProfile = {
+      studentId: "202410777",
+      studentName: "طالب ذكاء اصطناعي",
+      majorId: "",
+      majorName: "الذكاء الاصطناعي",
+      cohortYear: "2024",
+      earnedCredits: 6,
+      totalCredits: 132,
+      gpa: 91,
+      passedCourseIds: ["19030101"],
+      registeredCourseIds: ["19030201"],
+      failedCourseIds: [],
+      courseGrades: { "19030101": 92 },
+      planSource: "edugate_major_plan",
+      isLiveEdugate: true,
+      planCourses: [
+        {
+          id: "19030101",
+          code: "19030101",
+          name: "مقدمة في البرمجة",
+          credits: 3,
+          category: "متطلب تخصص إجباري",
+          prerequisites: [],
+        },
+        {
+          id: "19030201",
+          code: "19030201",
+          name: "تراكيب البيانات",
+          credits: 3,
+          category: "متطلب تخصص إجباري",
+          prerequisites: ["19030101"],
+        },
+      ],
+    };
+
+    useAuthStore.getState().loginWithProfile(importedProfile, "jwt-test");
+
+    const acad = useAcademicStore.getState();
+    assert.equal(acad.activeMajorId, "الذكاء-الاصطناعي");
+    assert.equal(acad.activeMajorName, "الذكاء الاصطناعي");
+    assert.equal(
+      env.localStorage.getItem("ptuk_active_major_id"),
+      "الذكاء-الاصطناعي",
+    );
+    assert.equal(acad.courses.length, 2);
+    assert.equal(acad.completedCourses.has("19030101"), true);
+    assert.equal(acad.plannedCourses["12110236"], undefined);
+    assert.equal(acad.courseGrades["19030101"], 92);
+
+    // Re-syncing same student with updated grade must override stale local grade
+    useAuthStore.getState().loginWithProfile(
+      {
+        ...importedProfile,
+        courseGrades: { "19030101": 96 },
+      },
+      "jwt-test-2",
+    );
+    assert.equal(useAcademicStore.getState().courseGrades["19030101"], 96);
+  });
 });
+

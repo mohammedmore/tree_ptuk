@@ -233,7 +233,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             onClick={onLogin}
             className="h-8 px-3 text-[13px] font-semibold rounded-md bg-[var(--accent-primary)] text-[var(--accent-primary-text)] hover:bg-[var(--accent-primary-hover)] transition-colors cursor-pointer whitespace-nowrap"
           >
-            {isAr ? "تسجيل الدخول" : "Sign in"}
+            {isAr ? "مزامنة Edugate" : "Sync Edugate"}
           </button>
         )}
 

@@ -108,6 +108,7 @@ export interface StudentSyncProfile {
   exemptionExams?: ExemptionExamRecord[];
   isDemo?: boolean;
   isLiveEdugate?: boolean;
+  importSource?: string;
   fromCache?: boolean;
   lastSyncedAt?: string;
   note?: string;
@@ -241,6 +242,58 @@ export async function syncStudentProfile(
   }
 
   // Persist student profile in localStorage and session JWT strictly in sessionStorage
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage?.setItem(
+        STORAGE_STUDENT_KEY,
+        JSON.stringify(profile),
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+    if (result.token) {
+      persistStudentSessionToken(result.token);
+    }
+  }
+
+  return profile;
+}
+
+export async function exchangeExtensionImportCode(
+  code: string,
+): Promise<StudentSyncProfile> {
+  const cleanCode = (code || "").trim();
+  if (!cleanCode) {
+    throw new Error("رمز الاستيراد غير صالح.");
+  }
+
+  const result = await apiClient.post<{
+    success: boolean;
+    token?: string;
+    data?: StudentSyncProfile;
+    error?: string;
+  }>(
+    "/api/student/exchange-import",
+    { code: cleanCode },
+    {
+      timeoutMs: 15000,
+      skipAuth: true,
+    },
+  );
+
+  if (!result.success || !result.data) {
+    throw new Error(
+      result.error || "تعذر استلام البيانات المستوردة من إضافة المتصفح.",
+    );
+  }
+
+  const profile: StudentSyncProfile = result.data;
+  if (!profile.isLiveEdugate || !hasVerifiedEdugatePlan(profile)) {
+    throw new Error(
+      "لم تصل خطة موثقة من إضافة بوابة الجامعة؛ يرجى إعادة المزامنة من الإضافة.",
+    );
+  }
+
   if (typeof window !== "undefined") {
     try {
       window.localStorage?.setItem(

@@ -1,5 +1,9 @@
+import crypto from "node:crypto";
 import express from "express";
-import { authenticateAndSyncStudent } from "../services/studentPortalService.js";
+import {
+  authenticateAndSyncStudent,
+  importStudentFromExtension,
+} from "../services/studentPortalService.js";
 import { getStudentRecord } from "../db.js";
 import { authLimiter } from "../middleware/rateLimiters.js";
 import { authenticateStudentSession } from "../middleware/security.js";
@@ -18,10 +22,24 @@ import {
   validateParams,
   studentLoginSchema,
   studentParamSchema,
+  extensionImportSchema,
+  exchangeImportSchema,
 } from "../validators.js";
 import { extractBearerToken } from "../utils/extractBearerToken.js";
 
 const router = express.Router();
+
+const EXTENSION_HANDOFF_TTL_MS = 2 * 60 * 1000;
+const EXTENSION_HANDOFF_MAX_ENTRIES = 200;
+const extensionHandoffStore = new Map();
+
+function pruneExpiredHandoffs(now = Date.now()) {
+  for (const [key, entry] of extensionHandoffStore.entries()) {
+    if (!entry || entry.expiresAt <= now) {
+      extensionHandoffStore.delete(key);
+    }
+  }
+}
 
 /**
  * POST /api/student/sync
@@ -177,6 +195,120 @@ router.post("/logout", (req, res) => {
     message: "تم تسجيل الخروج وإلغاء صلاحية الجلسة بنجاح.",
   });
 });
+
+/**
+ * POST /api/student/import-extension
+ * Receives Edugate DOM data extracted by the student's authenticated browser extension,
+ * parses transcript + major plan via the canonical CurriculumBuilder pipeline,
+ * and returns a short-lived one-time handoff code for the web app.
+ */
+router.post(
+  "/import-extension",
+  authLimiter,
+  validateBody(extensionImportSchema),
+  async (req, res) => {
+    try {
+      const studentRecord = await importStudentFromExtension(req.body);
+      const clientSafeData = sanitizeStudentRecordForClient(studentRecord);
+
+      pruneExpiredHandoffs();
+      if (extensionHandoffStore.size >= EXTENSION_HANDOFF_MAX_ENTRIES) {
+        const oldestKey = extensionHandoffStore.keys().next().value;
+        if (oldestKey) extensionHandoffStore.delete(oldestKey);
+      }
+
+      const handoffCode = crypto.randomBytes(24).toString("hex");
+      extensionHandoffStore.set(handoffCode, {
+        record: clientSafeData,
+        studentId: studentRecord.studentId,
+        cohortYear: studentRecord.cohortYear,
+        expiresAt: Date.now() + EXTENSION_HANDOFF_TTL_MS,
+      });
+
+      return res.json({
+        success: true,
+        message: "تم استيراد بياناتك الأكاديمية من الإضافة بنجاح.",
+        handoffCode,
+        summary: {
+          studentId: clientSafeData.studentId,
+          studentName: clientSafeData.studentName,
+          majorName: clientSafeData.majorName,
+          passedCount: Array.isArray(clientSafeData.passedCourseIds)
+            ? clientSafeData.passedCourseIds.length
+            : 0,
+          registeredCount: Array.isArray(clientSafeData.registeredCourseIds)
+            ? clientSafeData.registeredCourseIds.length
+            : 0,
+          planCount: Array.isArray(clientSafeData.planCourses)
+            ? clientSafeData.planCourses.length
+            : 0,
+          gpa: clientSafeData.gpa ?? null,
+        },
+      });
+    } catch (err) {
+      const msg = typeof err?.message === "string" ? err.message : "";
+      console.error(
+        "Extension import error",
+        err?.name || "ExtensionImportError",
+      );
+      const isValidationLike =
+        msg.includes("لم يتم العثور") ||
+        msg.includes("غير صالح") ||
+        msg.includes("السجل الأكاديمي");
+      return res.status(isValidationLike ? 422 : 500).json({
+        success: false,
+        error:
+          isValidationLike || process.env.NODE_ENV !== "production"
+            ? msg || "تعذر معالجة البيانات المستوردة من إضافة المتصفح."
+            : "تعذر معالجة البيانات المستوردة من إضافة المتصفح.",
+      });
+    }
+  },
+);
+
+/**
+ * POST /api/student/exchange-import
+ * Consumes a single-use extension handoff code, issues a signed student session JWT,
+ * and returns the sanitized imported profile to the web app.
+ */
+router.post(
+  "/exchange-import",
+  authLimiter,
+  validateBody(exchangeImportSchema),
+  (req, res) => {
+    const { code } = req.body;
+    pruneExpiredHandoffs();
+    const entry = extensionHandoffStore.get(code);
+    // Single-use: always delete immediately on lookup
+    extensionHandoffStore.delete(code);
+
+    if (!entry || entry.expiresAt <= Date.now()) {
+      return res.status(404).json({
+        success: false,
+        error:
+          "رمز الاستيراد غير صالح أو انتهت صلاحيته. يرجى الضغط على زر المزامنة في الإضافة مجدداً.",
+      });
+    }
+
+    const token = signSessionToken(
+      {
+        studentId: entry.studentId,
+        actualStudentId: entry.studentId,
+        cohortYear: entry.cohortYear,
+        role: "student",
+        isDemo: false,
+      },
+      7 * 24 * 3600,
+    );
+
+    return res.json({
+      success: true,
+      message: "تم تطبيق بياناتك المستوردة من إضافة Edugate بنجاح.",
+      token,
+      data: entry.record,
+    });
+  },
+);
 
 /**
  * GET /api/student/:studentId

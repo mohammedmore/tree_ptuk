@@ -37,6 +37,95 @@ function isVerifiedEdugatePlanSource(source) {
   );
 }
 
+/**
+ * Validates that a cached live Edugate student record actually contains real
+ * imported data rather than an empty fallback shell saved after a blocked scrape.
+ */
+export function isUsableCachedEdugateRecord(record) {
+  if (
+    !record ||
+    !record.isLiveEdugate ||
+    !isVerifiedEdugatePlanSource(record.planSource) ||
+    !Array.isArray(record.planCourses) ||
+    record.planCourses.length === 0
+  ) {
+    return false;
+  }
+
+  if (record.planSource === EDUGATE_PLAN_SOURCE) {
+    return true;
+  }
+
+  const hasSemesters =
+    Array.isArray(record.semesters) &&
+    record.semesters.some(
+      (s) => Array.isArray(s?.courses) && s.courses.length > 0,
+    );
+  const hasCourseProgress =
+    (Array.isArray(record.passedCourseIds) &&
+      record.passedCourseIds.length > 0) ||
+    (Array.isArray(record.registeredCourseIds) &&
+      record.registeredCourseIds.length > 0) ||
+    (Array.isArray(record.failedCourseIds) &&
+      record.failedCourseIds.length > 0);
+
+  return hasSemesters || hasCourseProgress;
+}
+
+/**
+ * Detects Cloudflare anti-bot challenges or upstream HTTP access blocks on an
+ * Edugate page so login never silently continues on a challenge/error page.
+ */
+export async function detectEdugateAccessBlock(page, response = null) {
+  const status =
+    response && typeof response.status === "function"
+      ? Number(response.status())
+      : null;
+  const headers =
+    response && typeof response.headers === "function"
+      ? response.headers() || {}
+      : {};
+  const cfMitigated = String(headers["cf-mitigated"] || "").toLowerCase();
+
+  if (cfMitigated.includes("challenge")) {
+    return { blocked: true, reason: "cloudflare", status: status ?? 403 };
+  }
+
+  const pageSignals = await page
+    .evaluate(() => {
+      const title = String(document.title || "").trim();
+      const bodyText = String(
+        document.body?.innerText || document.body?.textContent || "",
+      ).slice(0, 2000);
+      const htmlSnippet = String(
+        document.documentElement?.innerHTML || "",
+      ).slice(0, 4000);
+      return { title, bodyText, htmlSnippet };
+    })
+    .catch(() => ({ title: "", bodyText: "", htmlSnippet: "" }));
+
+  const combined =
+    `${pageSignals.title}\n${pageSignals.bodyText}\n${pageSignals.htmlSnippet}`.toLowerCase();
+  const isCloudflareChallenge =
+    combined.includes("just a moment") ||
+    combined.includes("challenges.cloudflare.com") ||
+    combined.includes("cf-browser-verification") ||
+    combined.includes("_cf_chl_opt") ||
+    combined.includes("checking your browser") ||
+    combined.includes("enable javascript and cookies to continue") ||
+    combined.includes("attention required! | cloudflare");
+
+  if (isCloudflareChallenge) {
+    return { blocked: true, reason: "cloudflare", status: status ?? 403 };
+  }
+
+  if (status !== null && status >= 400) {
+    return { blocked: true, reason: "http_error", status };
+  }
+
+  return { blocked: false, reason: null, status };
+}
+
 const EDUGATE_LOGIN_URLS = [
   "https://edugate.ptuk.edu.ps/faces/ui/login.xhtml",
   "https://edugate.ptuk.edu.ps/faces/ui/pages/guest/login.xhtml",
@@ -372,10 +461,7 @@ export class EdugateClient {
     if (!options.forceLive && rawPassword) {
       const existing = this.getStudentRecord(normId);
       if (
-        existing &&
-        isVerifiedEdugatePlanSource(existing.planSource) &&
-        Array.isArray(existing.planCourses) &&
-        existing.planCourses.length > 0 &&
+        isUsableCachedEdugateRecord(existing) &&
         existing.authHash &&
         (await verifyStudentPassword(rawPassword, existing.authHash))
       ) {
@@ -405,12 +491,14 @@ export class EdugateClient {
         async (page) => {
           // 1. Go to Edugate login page (try candidate URLs)
           let loginLoaded = false;
+          let lastLoginResponse = null;
           for (const loginUrl of EDUGATE_LOGIN_URLS) {
             try {
               const resp = await page.goto(loginUrl, {
                 waitUntil: "domcontentloaded",
                 timeout: 20000,
               });
+              lastLoginResponse = resp;
               if (resp && resp.status() < 400) {
                 loginLoaded = true;
                 break;
@@ -419,10 +507,27 @@ export class EdugateClient {
           }
 
           if (!loginLoaded) {
-            await page.goto(EDUGATE_LOGIN_URLS[0], {
-              waitUntil: "domcontentloaded",
-              timeout: 20000,
-            });
+            lastLoginResponse = await page
+              .goto(EDUGATE_LOGIN_URLS[0], {
+                waitUntil: "domcontentloaded",
+                timeout: 20000,
+              })
+              .catch(() => lastLoginResponse);
+          }
+
+          const preLoginBlock = await detectEdugateAccessBlock(
+            page,
+            lastLoginResponse,
+          );
+          if (preLoginBlock.blocked) {
+            if (preLoginBlock.reason === "cloudflare") {
+              throw new Error(
+                "بوابة الجامعة (Edugate) تفرض حالياً تحقق حماية Cloudflare يمنع الاتصال التلقائي من الخادم؛ تعذر استيراد بياناتك حالياً.",
+              );
+            }
+            throw new Error(
+              `تعذر فتح صفحة تسجيل الدخول في بوابة الجامعة (Edugate)؛ الخادم أعاد حالة غير متاحة.`,
+            );
           }
 
           const userField = page
@@ -441,7 +546,36 @@ export class EdugateClient {
             )
             .first();
 
-          if ((await passField.count()) > 0) {
+          const hasPasswordField = (await passField.count()) > 0;
+          if (!hasPasswordField) {
+            const currentUrl =
+              typeof page.url === "function" ? page.url() || "" : "";
+            const isAlreadyAuthenticated =
+              !currentUrl.includes("login.xhtml") &&
+              (await page
+                .evaluate(() => {
+                  const txt =
+                    (document.body?.innerText || "") +
+                    (document.body?.textContent || "");
+                  return (
+                    Boolean(
+                      document.querySelector(
+                        ".topbar-username, .user-name, .layout-topbar",
+                      ),
+                    ) ||
+                    txt.includes("تسجيل الخروج") ||
+                    txt.includes("السجل الأكاديمي") ||
+                    txt.includes("الخطة الدراسية")
+                  );
+                })
+                .catch(() => false));
+
+            if (!isAlreadyAuthenticated) {
+              throw new Error(
+                "تعذر تحميل نموذج تسجيل الدخول في بوابة الجامعة (Edugate)؛ لم يتم تسجيل الدخول أو استيراد البيانات.",
+              );
+            }
+          } else {
             await userField.fill(normId);
             await passField.fill(rawPassword);
 
@@ -463,6 +597,13 @@ export class EdugateClient {
               )
               .catch(() => {});
 
+            const postLoginBlock = await detectEdugateAccessBlock(page);
+            if (postLoginBlock.blocked) {
+              throw new Error(
+                "بوابة الجامعة (Edugate) تفرض حالياً تحقق حماية Cloudflare يمنع الاتصال التلقائي من الخادم؛ تعذر استيراد بياناتك حالياً.",
+              );
+            }
+
             if (
               (await page.locator('input[type="password"]:visible').count()) > 0
             ) {
@@ -477,6 +618,14 @@ export class EdugateClient {
               throw new Error(
                 errorMsg?.trim() ||
                   "بيانات الدخول غير صحيحة. يرجى التأكد من اسم المستخدم أو الرقم الجامعي وكلمة المرور.",
+              );
+            }
+
+            const postLoginUrl =
+              typeof page.url === "function" ? page.url() || "" : "";
+            if (postLoginUrl.includes("login.xhtml")) {
+              throw new Error(
+                "تعذر إتمام تسجيل الدخول في بوابة الجامعة (Edugate)؛ بقيت الجلسة على صفحة الدخول.",
               );
             }
           }
@@ -836,6 +985,22 @@ export class EdugateClient {
             exemptionExams,
           } = parsedTranscript;
 
+          const hasScrapedPlan =
+            Array.isArray(scrapedPlanCourses) && scrapedPlanCourses.length > 0;
+          const hasTranscriptCourses =
+            structuredSemesters.some(
+              (s) => Array.isArray(s?.courses) && s.courses.length > 0,
+            ) ||
+            passedCourseIds.size > 0 ||
+            registeredCourseIds.size > 0 ||
+            failedCourseIds.size > 0;
+
+          if (!hasScrapedPlan && !hasTranscriptCourses) {
+            throw new Error(
+              "تم الاتصال ببوابة الجامعة (Edugate) لكن تعذر استخراج السجل الأكاديمي أو الخطة الدراسية؛ لم يتم اعتماد بيانات فارغة أو محلية.",
+            );
+          }
+
           // 4. Match with Major Curriculum Plan & Persist
           const curriculum =
             await this.curriculumBuilder.buildCohortCurriculumAndPersist({
@@ -1035,13 +1200,7 @@ export class EdugateClient {
       }
 
       const existingSaved = this.getStudentRecord(normId);
-      if (
-        existingSaved &&
-        existingSaved.isLiveEdugate &&
-        isVerifiedEdugatePlanSource(existingSaved.planSource) &&
-        Array.isArray(existingSaved.planCourses) &&
-        existingSaved.planCourses.length > 0
-      ) {
+      if (isUsableCachedEdugateRecord(existingSaved)) {
         if (
           rawPassword &&
           existingSaved.authHash &&
@@ -1073,5 +1232,308 @@ export class EdugateClient {
         `تعذر استكمال سحب البيانات من بوابة الطالب: ${err.message}`,
       );
     }
+  }
+
+  /**
+   * Builds and persists a verified live student profile from DOM data extracted
+   * directly by the student's authenticated PTUK Edugate browser extension.
+   *
+   * @param {object} payload
+   */
+  async importFromExtensionPayload(payload = {}) {
+    const rawStudentId = String(payload.studentId || "").trim();
+    const domMetadata =
+      payload.domMetadata && typeof payload.domMetadata === "object"
+        ? payload.domMetadata
+        : {};
+    const landingRaw =
+      typeof payload.landingRaw === "string" ? payload.landingRaw : "";
+    const transcriptRawText =
+      typeof payload.transcriptRawText === "string"
+        ? payload.transcriptRawText
+        : "";
+    const rawSemesterTables = Array.isArray(payload.semesterTables)
+      ? payload.semesterTables
+      : [];
+    const semesterTables = rawSemesterTables.map((t) => {
+      const rawRows = Array.isArray(t?.rows)
+        ? t.rows
+        : Array.isArray(t?.courses)
+          ? t.courses
+          : [];
+      return {
+        semesterTitle: t?.semesterTitle || t?.title || "",
+        rows: rawRows.map((r) => ({
+          ...r,
+          statusText:
+            r?.statusText !== undefined ? r.statusText : r?.status || "",
+        })),
+      };
+    });
+    const rawScrapedExams = Array.isArray(payload.scrapedExams)
+      ? payload.scrapedExams
+      : [];
+    const scrapedExams = rawScrapedExams.map((ex) =>
+      Array.isArray(ex) ? { cells: ex, text: ex.join(" ") } : ex,
+    );
+    const scrapedPlanResult = payload.scrapedPlanResult || null;
+    const liveTransactions = Array.isArray(payload.transactions)
+      ? payload.transactions
+      : [];
+    const extractedFin = Array.isArray(payload.financialPayments)
+      ? payload.financialPayments
+      : [];
+
+    const initialCohortYear = extractStudentCohortYear(rawStudentId);
+    const landingMeta = parseLandingTextMetadata(
+      domMetadata,
+      landingRaw,
+      rawStudentId,
+      initialCohortYear,
+    );
+
+    let {
+      actualStudentId,
+      resolvedCohort,
+      studentName,
+      college,
+      majorName,
+      academicWarning,
+    } = landingMeta;
+    const {
+      currentSemester,
+      academicStatus,
+      academicAdvisor,
+      financialBalance,
+      scrapedDegree,
+    } = landingMeta;
+
+    const transcriptFullText = normalizeDigitsAndText(transcriptRawText);
+
+    if (!studentName && transcriptFullText) {
+      const transNameMatch = transcriptFullText.match(
+        /(?:اسم الطالب|الاسم|الطالب|Student Name)\s*[:：\s]*([^\n\r\t:]{3,60}?)(?=\s*(?:رقم الطالب|الرقم الجامعي|الكلية|التخصص|Student ID|رقم|\d{7,10}|$))/i,
+      );
+      if (transNameMatch) {
+        studentName = cleanStudentName(transNameMatch[1]);
+      }
+    }
+    if (
+      (!actualStudentId || !/^\d{7,10}$/.test(actualStudentId)) &&
+      transcriptFullText
+    ) {
+      const transIdMatch = transcriptFullText.match(
+        /(?:الرقم الجامعي|رقم الطالب|Student ID)\s*[:：\n\r\t]*(\d{7,10})/i,
+      );
+      if (transIdMatch) {
+        actualStudentId = transIdMatch[1].trim();
+        resolvedCohort = extractStudentCohortYear(actualStudentId);
+      }
+    }
+    if (!majorName && transcriptFullText) {
+      const transMajorMatch = transcriptFullText.match(
+        /(?:التخصص|البرنامج|البرنامج الأكاديمي)\s*[:：\n\r\t]*([^\n\r\t]{3,60})/i,
+      );
+      if (transMajorMatch) {
+        majorName = transMajorMatch[1].trim();
+      }
+    }
+    if (!college && transcriptFullText) {
+      const transColMatch = transcriptFullText.match(
+        /(?:الكلية|Faculty|College)\s*[:：\n\r\t]*([^\n\r\t]{3,60})/i,
+      );
+      if (transColMatch) {
+        college = transColMatch[1].trim();
+      }
+    }
+
+    const gpaMatch = transcriptFullText.match(
+      /(?:المعدل\s*التراكمي|المعدل\s*العام|مجموع\s*المعدل|Cumulative\s*GPA|GPA)\s*[:：]?\s*%?\s*([\d.]+)/i,
+    );
+    const parsedGpa = gpaMatch ? parseFloat(gpaMatch[1]) : null;
+
+    const transcriptWarningMatch = transcriptFullText.match(
+      /(?:حالة\s*الإنذار|حالة\s*الانذار|الإنذار)\s*[:：]?\s*([^\n\r\t]+)/i,
+    );
+    if (transcriptWarningMatch) {
+      academicWarning = transcriptWarningMatch[1].trim();
+    }
+
+    let scrapedPlanCourses = [];
+    let scrapedPlanSource = null;
+    let scrapedMajorCategoryRequirements = {};
+    let scrapedMajorTotalCredits = 0;
+
+    if (scrapedPlanResult) {
+      const normalizedPlan = normalizeEdugateMajorPlan(
+        Array.isArray(scrapedPlanResult)
+          ? { courses: scrapedPlanResult }
+          : scrapedPlanResult,
+      );
+      scrapedPlanCourses = normalizedPlan.courses;
+      scrapedPlanSource = normalizedPlan.source;
+      scrapedMajorCategoryRequirements = normalizedPlan.categoryRequirements;
+      scrapedMajorTotalCredits = normalizedPlan.totalDegreeCredits;
+    }
+
+    const parsedTranscript = this.transcriptParser.parseTranscriptTables({
+      semesterTables,
+      parsedGpa,
+      scrapedExams,
+      scrapedPlanCourses,
+      parsedExemptionData: parseExemptionExamRows(scrapedExams),
+    });
+
+    const {
+      passedCourseIds,
+      registeredCourseIds,
+      failedCourseIds,
+      courseGrades,
+      structuredSemesters,
+      exemptionExams,
+    } = parsedTranscript;
+
+    const hasScrapedPlan =
+      Array.isArray(scrapedPlanCourses) && scrapedPlanCourses.length > 0;
+    const hasTranscriptCourses =
+      structuredSemesters.some(
+        (s) => Array.isArray(s?.courses) && s.courses.length > 0,
+      ) ||
+      passedCourseIds.size > 0 ||
+      registeredCourseIds.size > 0 ||
+      failedCourseIds.size > 0;
+
+    if (!hasScrapedPlan && !hasTranscriptCourses) {
+      throw new Error(
+        "لم يتم العثور على سجل أكاديمي أو خطة دراسية في صفحات بوابة الطالب المرسلة. يرجى فتح صفحة السجل الأكاديمي أو الخطة الدراسية في Edugate والمحاولة مجدداً.",
+      );
+    }
+
+    if (!actualStudentId) {
+      actualStudentId = `ext_${Date.now().toString(36)}`;
+    }
+
+    const curriculum =
+      await this.curriculumBuilder.buildCohortCurriculumAndPersist({
+        actualStudentId,
+        resolvedCohort,
+        majorName,
+        college,
+        scrapedDegree,
+        structuredSemesters,
+        scrapedPlanCourses,
+        scrapedPlanSource,
+        scrapedMajorCategoryRequirements,
+        scrapedMajorTotalCredits,
+        passedCourseIds,
+        registeredCourseIds,
+        failedCourseIds,
+        courseGrades,
+        parsedGpa,
+        isLiveEdugate: true,
+      });
+
+    majorName = curriculum.majorName;
+    college = curriculum.college;
+
+    const enrolledCourses = [];
+    const dbCourses = await this.getCourses({
+      codes: Array.from(registeredCourseIds),
+    });
+    const dbCourseMap = new Map(dbCourses.map((c) => [c.code, c]));
+
+    for (const regCode of registeredCourseIds) {
+      const match = dbCourseMap.get(regCode);
+      const planCourse = curriculum.coursesWithStatus.find(
+        (c) => c.code === regCode,
+      );
+      const courseName = match?.name || planCourse?.name || regCode;
+
+      if (match && Array.isArray(match.sections) && match.sections.length > 0) {
+        const sec = match.sections[0];
+        enrolledCourses.push({
+          code: regCode,
+          name: courseName,
+          sec: sec.sec || "1",
+          instructor: sec.instructor,
+          room: sec.room,
+          building: sec.building,
+          blocks: sec.blocks || [],
+        });
+      } else {
+        enrolledCourses.push({
+          code: regCode,
+          name: courseName,
+          sec: "1",
+          blocks: [],
+        });
+      }
+    }
+
+    const liveFinancial = {
+      balance: financialBalance || "0 دائن",
+      currency: "دينار أردني (JOD)",
+      totalDebit: null,
+      totalCredit: null,
+      payments: extractedFin,
+      hasPortalData: extractedFin.length > 0,
+    };
+
+    if (
+      !studentName ||
+      studentName.includes("رقم") ||
+      studentName.length < 3
+    ) {
+      studentName = `طالب جامعي (${maskStudentId(actualStudentId)})`;
+    }
+
+    const record = {
+      studentId: actualStudentId,
+      studentName,
+      cohortYear: resolvedCohort,
+      majorId: curriculum.cleanMajorKey,
+      majorName,
+      college: curriculum.cleanMajorRecord.college,
+      degree: curriculum.resolvedDegree,
+      academicStatus: academicStatus || "منتظم",
+      academicAdvisor: academicAdvisor || "غير محدد",
+      academicWarning: academicWarning || "لا يوجد",
+      currentSemester: currentSemester || "الفصل الحالي",
+      financialBalance: financialBalance || "0",
+      earnedCredits: curriculum.earnedCredits,
+      totalCredits: curriculum.finalTotalCredits,
+      planSource:
+        curriculum.planSource ||
+        scrapedPlanSource ||
+        (curriculum.coursesWithStatus.length > 0
+          ? EDUGATE_LIVE_CURRICULUM_SOURCE
+          : undefined),
+      gpa: curriculum.gpa,
+      courseGrades,
+      planCourses: curriculum.coursesWithStatus,
+      passedCourseIds: Array.from(passedCourseIds),
+      registeredCourseIds: Array.from(registeredCourseIds),
+      failedCourseIds: Array.from(failedCourseIds),
+      remainingCourseIds: curriculum.coursesWithStatus
+        .filter((c) => c.status === "remaining")
+        .map((c) => c.id),
+      enrolledCourses,
+      semesters: structuredSemesters,
+      transactions: liveTransactions,
+      financial: liveFinancial,
+      exemptionExams,
+      categoryRequirements: curriculum.calculatedCategoryReqs,
+      isLiveEdugate: true,
+      importSource: "browser_extension",
+      lastSyncedAt: new Date().toISOString(),
+    };
+
+    this.saveStudentRecord(record.studentId, record);
+
+    console.log(
+      `🧩 [EXTENSION IMPORT] تمت مزامنة الطالب (${maskStudentId(record.studentId)}) عبر إضافة المتصفح: ${record.passedCourseIds.length} مجتازة، ${record.registeredCourseIds.length} مسجلة، ${record.planCourses.length} مادة بالخطة.`,
+    );
+
+    return record;
   }
 }
