@@ -31,7 +31,6 @@ function PlanFlowContent(props: PlanPageProps) {
     onPlanCourse,
     activeMajorName,
     activeMajorId,
-    onSelectMajor,
     onNavigateToSemesterPlanning,
     onAddCourse,
     weeklySchedule = {},
@@ -71,7 +70,6 @@ function PlanFlowContent(props: PlanPageProps) {
             setShowCategoryBreakdown={vm.setShowCategoryBreakdown}
             activeMajorName={activeMajorName}
             activeMajorId={activeMajorId}
-            onSelectMajor={onSelectMajor}
             searchInputRef={vm.searchInputRef}
             searchQuery={vm.searchQuery}
             setSearchQuery={vm.setSearchQuery}
@@ -276,7 +274,7 @@ function PlanFlowContent(props: PlanPageProps) {
             activeMajorId ||
             (activeMajorName?.includes("أنظمة") ? "cse-2023" : "general")
           }
-          currentMajorName={activeMajorName || "اختر التخصص"}
+          currentMajorName={activeMajorName || "التخصص الحالي"}
           completedCourses={completedCourses}
           courseGrades={courseGrades}
           allCourses={courses}

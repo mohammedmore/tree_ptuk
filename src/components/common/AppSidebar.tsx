@@ -161,8 +161,6 @@ export interface AppSidebarProps {
   // Student & Academic Profile
   currentStudent?: Partial<StudentSyncProfile> | null;
   activeMajorName?: string;
-  onSelectMajor?: () => void;
-  onOpenMajorSelector?: () => void;
   syncTimeText?: string;
   isOnline?: boolean;
   isSyncing?: boolean;
@@ -199,8 +197,6 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   onNavigate,
   currentStudent,
   activeMajorName = "الخطة الدراسية الجامعية",
-  onSelectMajor,
-  onOpenMajorSelector,
   syncTimeText = "الآن",
   isOnline = true,
   isSyncing: _isSyncing = false,
@@ -221,7 +217,6 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   isAdmin: _isAdmin = false,
 }) => {
   const isAr = language === "ar";
-  const handleSelectMajor = onOpenMajorSelector ?? onSelectMajor;
   const handleOpenRecords = onOpenRecordsModal ?? onOpenRecords;
   const handleOpenCalendar = onOpenCalendarModal ?? onOpenCalendar;
   const handleOpenExport = onOpenExportModal ?? onOpenExport;
@@ -400,34 +395,45 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             )}
           >
             {collapsed ? (
-              <button
-                type="button"
-                onClick={
-                  currentStudent
-                    ? handleOpenRecords
-                    : FEATURE_FLAGS.edugateImportEnabled
-                      ? () => onNavigate("login")
-                      : handleSelectMajor
-                }
-                title={
-                  currentStudent
-                    ? `${currentStudent.studentName || currentStudent.studentId} • ${activeMajorName}`
-                    : FEATURE_FLAGS.edugateImportEnabled
-                      ? isAr
+              currentStudent || FEATURE_FLAGS.edugateImportEnabled ? (
+                <button
+                  type="button"
+                  onClick={
+                    currentStudent
+                      ? handleOpenRecords
+                      : () => onNavigate("login")
+                  }
+                  title={
+                    currentStudent
+                      ? `${currentStudent.studentName || currentStudent.studentId} • ${activeMajorName}`
+                      : isAr
                         ? "استيراد من Edugate"
                         : "Import from Edugate"
-                      : activeMajorName
-                }
-                className="w-9 h-9 rounded-[var(--r-control)] flex items-center justify-center text-[var(--accent)] hover:bg-[var(--surface)] transition-colors cursor-pointer relative"
-              >
-                <GraduationCap size={18} />
-                <span
-                  className={cn(
-                    "absolute bottom-1 end-1 w-2 h-2 rounded-full ring-2 ring-[var(--surface)]",
-                    isOnline ? "bg-emerald-500" : "bg-amber-500",
-                  )}
-                />
-              </button>
+                  }
+                  className="w-9 h-9 rounded-[var(--r-control)] flex items-center justify-center text-[var(--accent)] hover:bg-[var(--surface)] transition-colors cursor-pointer relative"
+                >
+                  <GraduationCap size={18} />
+                  <span
+                    className={cn(
+                      "absolute bottom-1 end-1 w-2 h-2 rounded-full ring-2 ring-[var(--surface)]",
+                      isOnline ? "bg-emerald-500" : "bg-amber-500",
+                    )}
+                  />
+                </button>
+              ) : (
+                <div
+                  title={activeMajorName}
+                  className="w-9 h-9 rounded-[var(--r-control)] flex items-center justify-center text-[var(--accent)] relative"
+                >
+                  <GraduationCap size={18} />
+                  <span
+                    className={cn(
+                      "absolute bottom-1 end-1 w-2 h-2 rounded-full ring-2 ring-[var(--surface)]",
+                      isOnline ? "bg-emerald-500" : "bg-amber-500",
+                    )}
+                  />
+                </div>
+              )
             ) : (
               <div className="flex flex-col gap-1.5 min-w-0">
                 <div className="flex items-center justify-between gap-1.5">
@@ -471,15 +477,13 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   </div>
                 </div>
 
-                {/* Major Selector Trigger */}
-                <button
-                  type="button"
-                  onClick={handleSelectMajor}
-                  className="w-full text-start text-[11px] text-[var(--text-2)] hover:text-[var(--text)] hover:underline truncate cursor-pointer transition-colors"
+                {/* Active Major Display */}
+                <span
+                  className="w-full text-start text-[11px] text-[var(--text-2)] truncate"
                   title={activeMajorName}
                 >
                   {activeMajorName}
-                </button>
+                </span>
 
                 {/* Logged in action or visitor login */}
                 {currentStudent ? (
@@ -855,16 +859,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    onCloseMobile();
-                    handleSelectMajor?.();
-                  }}
-                  className="w-full text-start text-[11px] text-[var(--text-2)] hover:text-[var(--text)] hover:underline truncate cursor-pointer"
-                >
+                <span className="w-full text-start text-[11px] text-[var(--text-2)] truncate">
                   {activeMajorName}
-                </button>
+                </span>
 
                 {currentStudent ? (
                   <button

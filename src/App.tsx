@@ -101,7 +101,6 @@ export function App() {
       toastMessage: s.toastMessage,
       undoSnapshot: s.undoSnapshot,
       setUndoSnapshot: s.setUndoSnapshot,
-      setShowMajorSelector: s.setShowMajorSelector,
       setRecordsModalOpen: s.setRecordsModalOpen,
       setCalendarModalOpen: s.setCalendarModalOpen,
       setExportModalOpen: s.setExportModalOpen,
@@ -148,7 +147,6 @@ export function App() {
         currentStudent={currentStudent}
         activeMajorName={academic.activeMajorName}
         syncTimeText={shell.syncTimeText}
-        onSelectMajor={() => ui.setShowMajorSelector(true)}
         onOpenRecords={() => ui.setRecordsModalOpen(true)}
         onOpenCalendar={() => ui.setCalendarModalOpen(true)}
         onOpenExport={() => ui.setExportModalOpen(true)}
@@ -172,7 +170,6 @@ export function App() {
         <AppHeader
           currentRoute={currentRoute}
           language={shell.language}
-          activeMajorName={academic.activeMajorName}
           syncTimeText={shell.syncTimeText}
           isAdmin={shell.isAdmin}
           hasCurrentStudent={Boolean(currentStudent)}
@@ -192,7 +189,6 @@ export function App() {
           onOpenMobileSidebar={() => ui.setMobileSidebarOpen(true)}
           onOpenCommandPalette={() => ui.setCommandPaletteOpen(true)}
           onOpenSystemHealth={() => ui.setSystemHealthModalOpen(true)}
-          onOpenMajorSelector={() => ui.setShowMajorSelector(true)}
           onOpenAddCourse={() => ui.setAddCourseModalOpen(true)}
           onOpenShare={shell.handleOpenShare}
           onOpenLoadSchedule={() => ui.setLoadScheduleOpen(true)}
@@ -224,7 +220,6 @@ export function App() {
                   onPlanCourse={shell.handlePlanCourse}
                   activeMajorName={academic.activeMajorName}
                   activeMajorId={academic.activeMajorId}
-                  onSelectMajor={() => ui.setShowMajorSelector(true)}
                   onNavigateToSemesterPlanning={() =>
                     navigateTo("semester-planning")
                   }
@@ -276,7 +271,6 @@ export function App() {
                   onToggleEquivalent={shell.handleToggleEquivalent}
                   onPlanCourse={shell.handlePlanCourse}
                   activeMajorName={academic.activeMajorName}
-                  onSelectMajor={() => ui.setShowMajorSelector(true)}
                   syncTimeText={shell.syncTimeText}
                   weeklySchedule={schedule.weeklySchedule}
                   setWeeklySchedule={schedule.setWeeklySchedule}
@@ -337,7 +331,6 @@ export function App() {
                       academic.setFailedCourseIds(Array.from(ids))
                     }
                     activeMajorName={academic.activeMajorName}
-                    onSelectMajor={() => ui.setShowMajorSelector(true)}
                     categoryRequirements={academic.categoryRequirements}
                     totalDegreeCredits={shell.degreeTotalCredits}
                   />
@@ -386,7 +379,6 @@ export function App() {
           earnedCredits={shell.earnedCredits}
           degreeTotalCredits={shell.degreeTotalCredits}
           onConfirmReset={shell.handleConfirmReset}
-          onSelectMajor={shell.handleSelectMajor}
           onCreateSharedLink={shell.handleCreateSharedLink}
           onLoadSharedSchedule={shell.handleLoadSharedSchedule}
           onApplySharedSchedule={shell.applySharedSchedule}

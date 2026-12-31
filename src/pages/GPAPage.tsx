@@ -30,7 +30,6 @@ interface GPAPageProps {
   failedCourseIds: Set<string>;
   setFailedCourseIds: (ids: Set<string>) => void;
   activeMajorName?: string;
-  onSelectMajor?: () => void;
   categoryRequirements?: Record<string, number>;
   totalDegreeCredits?: number;
 }
@@ -42,7 +41,6 @@ export const GPAPage: React.FC<GPAPageProps> = ({
   setCourseGrades,
   failedCourseIds,
   activeMajorName,
-  onSelectMajor,
   categoryRequirements,
   totalDegreeCredits,
 }) => {
@@ -348,7 +346,6 @@ export const GPAPage: React.FC<GPAPageProps> = ({
       <div data-feature-tour="gpa-standing gpa-privacy">
         <GpaHeaderAndStanding
           activeMajorName={activeMajorName}
-          onSelectMajor={onSelectMajor}
           showGradingGuide={showGradingGuide}
           onToggleGradingGuide={() => setShowGradingGuide((prev) => !prev)}
           isPrivacyMasked={isPrivacyMasked}

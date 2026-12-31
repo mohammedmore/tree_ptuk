@@ -8,7 +8,6 @@ import {
 } from "../utils/semesterUtils";
 import type { Course, ScheduleEntry } from "../data";
 import {
-  FALLBACK_MAJORS,
   clearActiveMajor,
   fetchMajorPlan,
   setActiveMajorId,
@@ -285,33 +284,6 @@ export function usePlannerShell(navigateTo: (route: AppRoute) => void) {
       cancelled = true;
     };
   }, [activeMajorId]);
-
-  const handleSelectMajor = useCallback(async (majorId: string) => {
-    const requestSeq = ++majorRequestSeqRef.current;
-    const store = useAcademicStore.getState();
-    try {
-      const detail = await fetchMajorPlan(majorId);
-      if (requestSeq !== majorRequestSeqRef.current) return;
-      store.setCourses(detail.courses);
-      store.setActiveMajor(majorId, detail.name, detail.categoryRequirements);
-      setActiveMajorId(majorId, detail.name);
-    } catch (e) {
-      if (requestSeq !== majorRequestSeqRef.current) return;
-      console.error("Error loading major plan", e);
-      const fallback = FALLBACK_MAJORS.find((m) => m.id === majorId);
-      if (fallback) {
-        store.setActiveMajor(
-          majorId,
-          fallback.name,
-          fallback.categoryRequirements,
-        );
-        setActiveMajorId(majorId, fallback.name);
-      } else {
-        store.setActiveMajor(majorId);
-        setActiveMajorId(majorId);
-      }
-    }
-  }, []);
 
   const handleToggleComplete = useCallback((courseId: string) => {
     useAcademicStore.getState().toggleCompleteCourse(courseId);
@@ -951,7 +923,6 @@ export function usePlannerShell(navigateTo: (route: AppRoute) => void) {
     fileInputRef,
     showAppToast,
     handleSetCurrentPlanningSemester,
-    handleSelectMajor,
     handleToggleComplete,
     handleToggleEquivalent,
     handlePlanCourse,

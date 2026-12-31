@@ -9,7 +9,6 @@ import { Search, Check, X } from "lucide-react";
 import type { Course } from "../../data";
 import type { AppRoute } from "../../router";
 import { cn, normalizeArabicText } from "../../utils";
-import { FALLBACK_MAJORS } from "../../services/majorService";
 import { themeManager } from "../../themeManager";
 import { triggerHaptic } from "../../utils/haptics";
 import { togglePrivacyMask } from "../../services/privacyMaskStore";
@@ -24,8 +23,6 @@ export interface CommandPaletteProps {
   onNavigate: (route: AppRoute) => void;
   onSelectCourse?: (course: Course) => void;
   onOpenExport?: () => void;
-  onOpenMajorSelector?: () => void;
-  onSelectMajor?: (majorId: string) => void;
   onOpenComparison?: () => void;
   onOpenCalendar?: () => void;
   onOpenSystemHealth?: () => void;
@@ -35,7 +32,7 @@ export interface CommandPaletteProps {
   isAdmin?: boolean;
 }
 
-type ActionCategory = "navigation" | "courses" | "majors" | "theme" | "actions";
+type ActionCategory = "navigation" | "courses" | "theme" | "actions";
 
 interface PaletteAction {
   id: string;
@@ -51,7 +48,6 @@ interface PaletteAction {
 const CATEGORY_LABELS: Record<ActionCategory, string> = {
   navigation: "صفحة",
   courses: "مساق",
-  majors: "تخصص",
   theme: "مظهر",
   actions: "إجراء",
 };
@@ -64,8 +60,6 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
   onNavigate,
   onSelectCourse,
   onOpenExport,
-  onOpenMajorSelector: _onOpenMajorSelector,
-  onSelectMajor,
   onOpenComparison,
   onOpenCalendar,
   onOpenSystemHealth,
@@ -295,20 +289,6 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
       },
     ];
 
-    FALLBACK_MAJORS.forEach((m) => {
-      list.push({
-        id: `major-${m.id}`,
-        title: `التبديل إلى تخصص: ${m.name}`,
-        code: m.code,
-        subtitle: m.college,
-        category: "majors",
-        perform: () => {
-          onSelectMajor?.(m.id);
-        },
-        keywords: [m.name, m.code, m.college, "تخصص", "major"],
-      });
-    });
-
     courses.forEach((c) => {
       const isDone = completedCourses.has(c.id);
       list.push({
@@ -336,7 +316,6 @@ export const CommandPaletteModal: React.FC<CommandPaletteProps> = ({
     onNavigate,
     onSelectCourse,
     onOpenExport,
-    onSelectMajor,
     onOpenComparison,
     onPrintTranscript,
     isAdmin,

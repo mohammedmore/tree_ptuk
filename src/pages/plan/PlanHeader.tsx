@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { CheckCircle2, ChevronDown, Lock, MoreHorizontal } from "lucide-react";
+import { CheckCircle2, Lock, MoreHorizontal } from "lucide-react";
 import type { AdvisoryPlanResult } from "../../core/advisoryPlan";
 import type {
   AcademicStandingInfo,
@@ -27,7 +27,6 @@ interface PlanHeaderProps {
   setShowCategoryBreakdown: React.Dispatch<React.SetStateAction<boolean>>;
   activeMajorName: string;
   activeMajorId?: string;
-  onSelectMajor: () => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
@@ -85,7 +84,6 @@ export const PlanHeader: React.FC<PlanHeaderProps> = (props) => {
     showCategoryBreakdown,
     setShowCategoryBreakdown,
     activeMajorName,
-    onSelectMajor,
     optionsMenuRef,
     isOptionsMenuOpen,
     setIsOptionsMenuOpen,
@@ -144,21 +142,11 @@ export const PlanHeader: React.FC<PlanHeaderProps> = (props) => {
     <header className="bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] shrink-0">
       <div className="min-h-[var(--toolbar-h)] px-4 sm:px-6 flex flex-wrap items-center gap-x-5 gap-y-1 py-1 md:py-0 md:h-[var(--toolbar-h)]">
         <div className="flex items-center gap-4 min-w-0">
-          <button
-            type="button"
-            onClick={onSelectMajor}
-            className="h-8 px-2.5 text-[13px] font-medium text-[var(--text-primary)] border border-[var(--border-strong)] rounded-md bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer flex items-center gap-1.5 max-w-[200px]"
-          >
-            <span className="truncate">
-              {activeMajorName && activeMajorName !== "تخصص الطالب"
-                ? activeMajorName
-                : "اختر التخصص"}
+          {activeMajorName && activeMajorName !== "تخصص الطالب" && (
+            <span className="text-[13px] font-medium text-[var(--text-primary)] truncate max-w-[200px]">
+              {activeMajorName}
             </span>
-            <ChevronDown
-              size={13}
-              className="text-[var(--text-muted)] shrink-0"
-            />
-          </button>
+          )}
 
           <div
             className="relative flex items-center gap-2 text-[12.5px] text-[var(--text-secondary)] whitespace-nowrap"

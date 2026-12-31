@@ -41,7 +41,6 @@ export interface UIState {
   isAdvisorModalOpen: boolean;
   isThemeStudioOpen: boolean;
   showResetConfirm: boolean;
-  showMajorSelector: boolean;
   showSupportModal: boolean;
   isShareScheduleOpen: boolean;
   isLoadScheduleOpen: boolean;
@@ -79,7 +78,6 @@ export interface UIState {
   setAdvisorModalOpen: (open: boolean) => void;
   setThemeStudioOpen: (open: boolean) => void;
   setShowResetConfirm: (open: boolean) => void;
-  setShowMajorSelector: (open: boolean) => void;
   setShowSupportModal: (open: boolean) => void;
   setShareScheduleOpen: (open: boolean) => void;
   setLoadScheduleOpen: (open: boolean) => void;
@@ -118,7 +116,6 @@ export const useUIStore = create<UIState>((set) => ({
   isAdvisorModalOpen: false,
   isThemeStudioOpen: false,
   showResetConfirm: false,
-  showMajorSelector: false,
   showSupportModal: false,
   isShareScheduleOpen: false,
   isLoadScheduleOpen: false,
@@ -150,7 +147,6 @@ export const useUIStore = create<UIState>((set) => ({
   setAdvisorModalOpen: (open) => set({ isAdvisorModalOpen: open }),
   setThemeStudioOpen: (open) => set({ isThemeStudioOpen: open }),
   setShowResetConfirm: (open) => set({ showResetConfirm: open }),
-  setShowMajorSelector: (open) => set({ showMajorSelector: open }),
   setShowSupportModal: (open) => set({ showSupportModal: open }),
   setShareScheduleOpen: (open) => set({ isShareScheduleOpen: open }),
   setLoadScheduleOpen: (open) => set({ isLoadScheduleOpen: open }),
@@ -247,7 +243,6 @@ export const useUIStore = create<UIState>((set) => ({
       isAdvisorModalOpen: false,
       isThemeStudioOpen: false,
       showResetConfirm: false,
-      showMajorSelector: false,
       showSupportModal: false,
       isShareScheduleOpen: false,
       isLoadScheduleOpen: false,

@@ -17,7 +17,6 @@ import { cn } from "../../utils";
 
 interface GpaHeaderAndStandingProps {
   activeMajorName?: string;
-  onSelectMajor?: () => void;
   showGradingGuide: boolean;
   onToggleGradingGuide: () => void;
   isPrivacyMasked: boolean;
@@ -28,7 +27,6 @@ interface GpaHeaderAndStandingProps {
 
 export const GpaHeaderAndStanding: React.FC<GpaHeaderAndStandingProps> = ({
   activeMajorName,
-  onSelectMajor,
   showGradingGuide,
   onToggleGradingGuide,
   isPrivacyMasked,
@@ -45,17 +43,7 @@ export const GpaHeaderAndStanding: React.FC<GpaHeaderAndStandingProps> = ({
           </h1>
           {activeMajorName && (
             <p className="text-[13px] text-[var(--text-2)] mt-1 mb-0">
-              {onSelectMajor ? (
-                <button
-                  type="button"
-                  onClick={onSelectMajor}
-                  className="p-0 bg-transparent border-0 text-[var(--text-2)] hover:text-[var(--text)] hover:underline cursor-pointer"
-                >
-                  التخصص: {activeMajorName}
-                </button>
-              ) : (
-                `التخصص: ${activeMajorName}`
-              )}
+              التخصص: {activeMajorName}
             </p>
           )}
         </div>

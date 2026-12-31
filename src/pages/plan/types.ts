@@ -9,7 +9,6 @@ export interface PlanPageProps {
   onPlanCourse: (courseId: string) => void;
   activeMajorName: string;
   activeMajorId?: string;
-  onSelectMajor: () => void;
   onNavigateToSemesterPlanning: () => void;
   onAddCourse?: () => void;
   weeklySchedule?: Record<string, Record<string, ScheduleEntry>>;

@@ -45,7 +45,6 @@ interface CoursesPageProps {
   onToggleEquivalent?: (courseId: string) => void;
   onPlanCourse: (courseId: string) => void;
   activeMajorName?: string;
-  onSelectMajor?: () => void;
   syncTimeText?: string;
   weeklySchedule?: Record<string, Record<string, ScheduleEntry>>;
   setWeeklySchedule?: React.Dispatch<
@@ -66,8 +65,7 @@ export const CoursesPage: React.FC<CoursesPageProps> = ({
   onToggleComplete,
   onToggleEquivalent,
   onPlanCourse,
-  activeMajorName = "الخطة الدراسية الجامعية",
-  onSelectMajor,
+  activeMajorName: _activeMajorName = "الخطة الدراسية الجامعية",
   syncTimeText = "منذ قليل",
   weeklySchedule,
   setWeeklySchedule,
@@ -294,8 +292,6 @@ export const CoursesPage: React.FC<CoursesPageProps> = ({
           totalEquivalentCredits={catalogState.totalEquivalentCredits}
           viewMode={viewMode}
           onChangeViewMode={setViewMode}
-          activeMajorName={activeMajorName}
-          onSelectMajor={onSelectMajor}
           searchQuery={searchQuery}
           onChangeSearchQuery={setSearchQuery}
           statusFilter={statusFilter}

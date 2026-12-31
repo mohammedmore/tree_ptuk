@@ -459,7 +459,6 @@ describe("Global Standards Verification Suite (Milestone M2)", () => {
         "CourseComparisonDrawer.tsx",
         "DoctorScheduleModal.tsx",
         "ExportModal.tsx",
-        "MajorSelectorModal.tsx",
         "MajorTransferModal.tsx",
         "ResetConfirmationModal.tsx",
         "SectionSwapModal.tsx",

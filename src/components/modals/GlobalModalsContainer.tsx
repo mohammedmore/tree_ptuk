@@ -12,16 +12,10 @@ import {
 } from "../../core/academicPolicy";
 import { isCourseAvailable } from "../../core/courseProgress";
 import { SEMESTERS } from "../../constants";
-import { FEATURE_FLAGS } from "../../constants/featureFlags";
 
 const ResetConfirmationModal = lazyWithRetry(() =>
   import("./ResetConfirmationModal").then((m) => ({
     default: m.ResetConfirmationModal,
-  })),
-);
-const MajorSelectorModal = lazyWithRetry(() =>
-  import("./MajorSelectorModal").then((m) => ({
-    default: m.MajorSelectorModal,
   })),
 );
 const SupportModal = lazyWithRetry(() => import("./SupportModal"));
@@ -77,7 +71,6 @@ export interface GlobalModalsContainerProps {
   earnedCredits: number;
   degreeTotalCredits: number;
   onConfirmReset: () => void;
-  onSelectMajor: (majorId: string) => void;
   onCreateSharedLink: () => Promise<void>;
   onLoadSharedSchedule: (code: string) => Promise<void>;
   onApplySharedSchedule: (
@@ -96,7 +89,6 @@ export const GlobalModalsContainer: React.FC<GlobalModalsContainerProps> = ({
   earnedCredits,
   degreeTotalCredits,
   onConfirmReset,
-  onSelectMajor,
   onCreateSharedLink,
   onLoadSharedSchedule,
   onApplySharedSchedule,
@@ -181,21 +173,6 @@ export const GlobalModalsContainer: React.FC<GlobalModalsContainerProps> = ({
           showResetConfirm={ui.showResetConfirm}
           onClose={() => ui.setShowResetConfirm(false)}
           onConfirm={onConfirmReset}
-        />
-      )}
-
-      {ui.showMajorSelector && (
-        <MajorSelectorModal
-          isOpen={ui.showMajorSelector}
-          onClose={() => ui.setShowMajorSelector(false)}
-          onSelectMajor={onSelectMajor}
-          currentMajorId={activeMajorId}
-          isGuest={!currentStudent}
-          onOpenLogin={
-            FEATURE_FLAGS.edugateImportEnabled
-              ? () => navigateTo("login")
-              : undefined
-          }
         />
       )}
 
@@ -341,14 +318,6 @@ export const GlobalModalsContainer: React.FC<GlobalModalsContainerProps> = ({
         onOpenExport={() => {
           ui.setCommandPaletteOpen(false);
           ui.setExportModalOpen(true);
-        }}
-        onOpenMajorSelector={() => {
-          ui.setCommandPaletteOpen(false);
-          ui.setShowMajorSelector(true);
-        }}
-        onSelectMajor={(majorId) => {
-          onSelectMajor(majorId);
-          ui.setCommandPaletteOpen(false);
         }}
         onOpenComparison={() => {
           ui.setCommandPaletteOpen(false);

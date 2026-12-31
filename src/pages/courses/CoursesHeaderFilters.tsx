@@ -1,7 +1,6 @@
 import React from "react";
 import {
   Search,
-  ChevronDown,
   Bell,
   X,
   LayoutGrid,
@@ -29,8 +28,6 @@ interface CoursesHeaderFiltersProps {
   totalEquivalentCredits: number;
   viewMode: "flat" | "grouped";
   onChangeViewMode: (mode: "flat" | "grouped") => void;
-  activeMajorName: string;
-  onSelectMajor?: () => void;
   searchQuery: string;
   onChangeSearchQuery: (q: string) => void;
   statusFilter: CoursesStatusFilter;
@@ -58,8 +55,6 @@ export const CoursesHeaderFilters: React.FC<CoursesHeaderFiltersProps> = ({
   totalEquivalentCredits,
   viewMode,
   onChangeViewMode,
-  activeMajorName,
-  onSelectMajor,
   searchQuery,
   onChangeSearchQuery,
   statusFilter,
@@ -141,21 +136,6 @@ export const CoursesHeaderFilters: React.FC<CoursesHeaderFiltersProps> = ({
                 <span>حسب السنوات</span>
               </button>
             </div>
-
-            {onSelectMajor && (
-              <button
-                type="button"
-                onClick={onSelectMajor}
-                className="min-h-[var(--control-h)] px-3 text-[13px] text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line-control)] rounded-[var(--r-control)] bg-[var(--surface)] hover:bg-[var(--sunken)] transition-colors cursor-pointer flex items-center gap-1.5"
-              >
-                <span>التخصص: {activeMajorName}</span>
-                <ChevronDown
-                  size={14}
-                  className="text-[var(--text-2)]"
-                  aria-hidden="true"
-                />
-              </button>
-            )}
 
             <div className="relative">
               <Search

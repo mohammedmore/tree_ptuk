@@ -9,7 +9,6 @@ import { SIDEBAR_NAV_ITEMS } from "./AppSidebar";
 export interface AppHeaderProps {
   currentRoute: AppRoute;
   language: "ar" | "en";
-  activeMajorName: string;
   syncTimeText: string;
   isAdmin: boolean;
   hasCurrentStudent: boolean;
@@ -26,7 +25,6 @@ export interface AppHeaderProps {
   onOpenMobileSidebar: () => void;
   onOpenCommandPalette: () => void;
   onOpenSystemHealth: () => void;
-  onOpenMajorSelector: () => void;
   onOpenAddCourse: () => void;
   onOpenShare: () => void;
   onOpenLoadSchedule: () => void;
@@ -43,7 +41,6 @@ export interface AppHeaderProps {
 export const AppHeader: React.FC<AppHeaderProps> = ({
   currentRoute,
   language,
-  activeMajorName,
   syncTimeText,
   isAdmin,
   hasCurrentStudent,
@@ -60,7 +57,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onOpenMobileSidebar,
   onOpenCommandPalette,
   onOpenSystemHealth,
-  onOpenMajorSelector,
   onOpenAddCourse,
   onOpenShare,
   onOpenLoadSchedule,
@@ -102,12 +98,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   const isAr = language === "ar";
   const navLinks = SIDEBAR_NAV_ITEMS;
   const studentLabel = studentName ?? (isAr ? "حسابي" : "Account");
-  const displayMajorName =
-    activeMajorName && activeMajorName !== "تخصص الطالب"
-      ? activeMajorName
-      : isAr
-        ? "اختر التخصص"
-        : "Select Major";
   const themeLabel =
     themeMode === "dark"
       ? isAr
@@ -344,18 +334,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               </div>
 
               <div className="py-1">
-                <button
-                  type="button"
-                  onClick={closeAnd(onOpenMajorSelector)}
-                  className={menuItemClass}
-                >
-                  <span className="truncate">
-                    {isAr
-                      ? `تغيير التخصص (${displayMajorName})`
-                      : `Change Major (${displayMajorName})`}
-                  </span>
-                </button>
-
                 <button
                   type="button"
                   onClick={closeAnd(onOpenAddCourse)}
