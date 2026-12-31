@@ -4,7 +4,7 @@
   "short_name": "PTUK Sync",
   "version": "1.0.0",
   "description": "استيراد السجل الأكاديمي والخطة الدراسية من بوابة خضوري Edugate إلى مخطط خضوري بضغطة زر دون إدخال كلمة المرور.",
-  "homepage_url": "https://tree-ptuk.onrender.com",
+  "homepage_url": "https://tree-ptuk-red.vercel.app",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
@@ -26,6 +26,6 @@
   "permissions": ["tabs", "scripting", "storage"],
   "host_permissions": [
     "https://edugate.ptuk.edu.ps/*",
-    "https://tree-ptuk.onrender.com/*"
+    "https://tree-ptuk-red.vercel.app/*"
   ]
 }

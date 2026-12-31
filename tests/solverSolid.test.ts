@@ -532,7 +532,7 @@ describe("M1 Solver SOLID & Time/Planning Unit Suite", () => {
     try {
       Object.defineProperty(globalThis, "window", {
         configurable: true,
-        value: { location: { hostname: "tree-ptuk.onrender.com" } },
+        value: { location: { hostname: "tree-ptuk-red.vercel.app" } },
       });
 
       const err502 = formatUserError(new Error("HTTP 502"));

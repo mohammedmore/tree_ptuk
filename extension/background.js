@@ -1,11 +1,11 @@
 /**
  * PTUK Planner — Edugate Sync (Manifest V3 Service Worker)
  * Coordinates extraction from the student's authenticated Edugate tab on explicit click,
- * sends the structured academic data to tree-ptuk.onrender.com, and opens the planner
+ * sends the structured academic data to tree-ptuk-red.vercel.app, and opens the planner
  * with a short-lived single-use handoff code.
  */
 
-const PLANNER_ORIGIN = "https://tree-ptuk.onrender.com";
+const PLANNER_ORIGIN = "https://tree-ptuk-red.vercel.app";
 
 async function openOrReusePlannerTab(targetUrl) {
   const tabs = await chrome.tabs.query({});
