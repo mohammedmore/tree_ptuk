@@ -235,3 +235,93 @@ body {
 .footer-links a:hover {
   text-decoration: underline;
 }
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.section-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.field-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.field-label {
+  font-size: 11.5px;
+  color: #a1a1aa;
+  font-weight: 600;
+}
+
+.select-input,
+.text-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #27272f;
+  background: #141418;
+  color: #f4f4f5;
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.select-input:focus,
+.text-input:focus {
+  border-color: #10b981;
+}
+
+.settings-details {
+  margin-top: 10px;
+  border-top: 1px solid #1e1e24;
+  padding-top: 8px;
+}
+
+.settings-details summary {
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #a1a1aa;
+  user-select: none;
+}
+
+.settings-details summary:hover {
+  color: #f4f4f5;
+}
+
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.btn-sm {
+  height: 32px;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.tiny-note {
+  margin: 2px 0 0;
+  font-size: 10.5px;
+  color: #71717a;
+  line-height: 1.4;
+}
+
+.tiny-muted {
+  font-size: 11px;
+  color: #a1a1aa;
+}

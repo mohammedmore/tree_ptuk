@@ -20,6 +20,7 @@ const RUNTIME_FILES = [
   "manifest.json",
   "background.js",
   "extractor.js",
+  "sectionsExtractor.js",
   "popup.html",
   "popup.css",
   "popup.js",

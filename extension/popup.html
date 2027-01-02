@@ -19,52 +19,96 @@
         <span id="status-badge" class="badge badge-muted">جاري الفحص...</span>
       </header>
 
-      <section class="card" id="context-card">
+      <!-- Admin 1-Click Sections Sync Card -->
+      <section class="card" id="admin-sections-card">
+        <div class="section-head">
+          <h2>تحديث شعب الموقع (بضغطة زر)</h2>
+          <span id="admin-config-badge" class="badge badge-muted">غير مضبوط</span>
+        </div>
         <p id="context-message" class="context-text">
-          افتح بوابة خضوري (Edugate) وسجّل دخولك بشكل طبيعي ثم اضغط زر المزامنة.
+          افتح بوابة خضوري (Edugate) وسجّل دخولك بشكل طبيعي ثم اضغط زر التحديث لسحب كل الشعب ورفعها مباشرة للموقع.
         </p>
+
+        <div class="field-row">
+          <label for="branch-select" class="field-label">الفرع:</label>
+          <select id="branch-select" class="select-input">
+            <option value="1" selected>طولكرم (المقر الرئيسي)</option>
+            <option value="3">رام الله</option>
+            <option value="4">العروب</option>
+            <option value="all">جميع الفروع (طولكرم + رام الله + العروب)</option>
+          </select>
+        </div>
+
         <div class="actions">
-          <button id="sync-btn" type="button" class="btn btn-primary">
-            مزامنة السجل والخطة الآن
+          <button id="admin-sync-btn" type="button" class="btn btn-primary">
+            تحديث جميع شعب الموقع الآن
           </button>
           <button id="open-edugate-btn" type="button" class="btn btn-secondary">
             فتح بوابة Edugate
           </button>
         </div>
+
+        <details id="admin-settings-details" class="settings-details">
+          <summary>إعدادات Supabase (تُدخل مرة واحدة فقط)</summary>
+          <div class="settings-body">
+            <label class="field-label" for="supabase-url-input">رابط مشروع Supabase (URL)</label>
+            <input
+              id="supabase-url-input"
+              type="url"
+              class="text-input"
+              dir="ltr"
+              placeholder="https://xxxx.supabase.co"
+              autocomplete="off"
+            />
+            <label class="field-label" for="supabase-key-input">مفتاح Service Role Key</label>
+            <input
+              id="supabase-key-input"
+              type="password"
+              class="text-input"
+              dir="ltr"
+              placeholder="eyJhbGciOi..."
+              autocomplete="off"
+            />
+            <button id="save-admin-config-btn" type="button" class="btn btn-secondary btn-sm">
+              حفظ الإعدادات على هذا المتصفح
+            </button>
+            <p class="tiny-note">
+              يُحفظ المفتاح محلياً على متصفحك فقط ولا يُرسل إلا إلى مشروعك في Supabase عند الضغط على زر التحديث.
+            </p>
+          </div>
+        </details>
       </section>
 
       <div id="feedback-box" class="feedback hidden" role="status" aria-live="polite"></div>
 
-      <section id="summary-card" class="card summary hidden">
+      <section id="admin-summary-card" class="card summary hidden">
         <div class="summary-header">
-          <h2>آخر مزامنة ناجحة</h2>
-          <button id="clear-summary-btn" type="button" class="link-btn">
-            مسح الملخص
-          </button>
+          <h2>آخر تحديث للشعب</h2>
+          <span id="admin-summary-time" class="tiny-muted">—</span>
         </div>
         <div class="summary-grid">
           <div>
-            <span class="label">التخصص</span>
-            <strong id="summary-major">—</strong>
+            <span class="label">المساقات</span>
+            <strong id="admin-summary-courses">0</strong>
           </div>
           <div>
-            <span class="label">المعدل</span>
-            <strong id="summary-gpa">—</strong>
+            <span class="label">الشعب</span>
+            <strong id="admin-summary-sections">0</strong>
           </div>
           <div>
-            <span class="label">مواد مجتازة</span>
-            <strong id="summary-passed">0</strong>
+            <span class="label">المواعيد</span>
+            <strong id="admin-summary-blocks">0</strong>
           </div>
           <div>
-            <span class="label">مواد الخطة</span>
-            <strong id="summary-plan">0</strong>
+            <span class="label">الصفحات المسحوبة</span>
+            <strong id="admin-summary-pages">0</strong>
           </div>
         </div>
       </section>
 
       <footer class="footer">
         <p class="privacy-note">
-          آمن 100%: كلمة مرورك لا تُقرأ ولا تُرسل أبداً — تُنقل فقط بيانات السجل والخطة عند الضغط على زر المزامنة.
+          تعمل الإضافة من خلال جلستك النشطة في المتصفح (متوافقة مع Cloudflare) دون قراءة كلمة مرورك أبداً.
         </p>
         <div class="footer-links">
           <a href="https://tree-ptuk-red.vercel.app" target="_blank" rel="noopener noreferrer">
