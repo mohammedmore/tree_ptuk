@@ -661,6 +661,76 @@ export function domExtractMajorPlanData() {
     return typeof name === "string" && name.includes("استدراكي");
   }
 
+  function inferCat(rawText) {
+    const t = norm(rawText).replace(/[إأآ]/g, "ا");
+    if (t.includes("استدراكي")) return "متطلب استدراكي إجباري";
+    if (
+      t.includes("متطلب جامعة") ||
+      t.includes("متطلبات جامعة") ||
+      t.includes("متطلبات الجامعة")
+    ) {
+      return t.includes("اجباري")
+        ? "متطلب جامعة إجباري"
+        : "متطلب جامعة اختياري";
+    }
+    if (
+      t.includes("متطلب كلية") ||
+      t.includes("متطلبات كلية") ||
+      t.includes("متطلبات الكلية")
+    ) {
+      return t.includes("اختياري")
+        ? "متطلب كلية اختياري"
+        : "متطلب كلية إجباري";
+    }
+    if (
+      t.includes("متطلب تخصص") ||
+      t.includes("متطلبات تخصص") ||
+      t.includes("متطلبات التخصص")
+    ) {
+      return t.includes("اختياري")
+        ? "متطلب تخصص اختياري"
+        : "متطلب تخصص إجباري";
+    }
+    return "";
+  }
+
+  function extractPrerequisiteRules(rawText, selfCode) {
+    const text = norm(rawText);
+    if (!text) return [];
+    const rules = [];
+    const seen = new Set();
+    const orChainRegex =
+      /\(?\s*\b\d{6,8}\b\s*\)?(?:\s*(?:\||\/|\bOR\b|او|أو)\s*\(?\s*\b\d{6,8}\b\s*\)?)+/gi;
+    const remaining = text.replace(orChainRegex, (match) => {
+      const codes = Array.from(
+        new Set(
+          (match.match(/\b\d{6,8}\b/g) || []).filter((c) => c !== selfCode),
+        ),
+      );
+      if (codes.length >= 2) {
+        const rule = codes.join("|");
+        if (!seen.has(rule)) {
+          seen.add(rule);
+          rules.push(rule);
+        }
+      } else if (codes.length === 1 && !seen.has(codes[0])) {
+        seen.add(codes[0]);
+        rules.push(codes[0]);
+      }
+      return " ";
+    });
+    const standalone = (remaining.match(/\b\d{6,8}\b/g) || []).filter(
+      (c) => c !== selfCode,
+    );
+    for (const c of standalone) {
+      if (!seen.has(c)) {
+        seen.add(c);
+        rules.push(c);
+      }
+    }
+    return rules;
+  }
+
   const results = [];
   const seenCodes = new Set();
   let currentCategory = "متطلب تخصص إجباري";
@@ -690,18 +760,9 @@ export function domExtractMajorPlanData() {
       : "";
     const headerContext = `${containerHeader} ${norm(table.querySelector("caption, th[colspan]")?.textContent || "")}`;
 
-    if (headerContext.includes("متطلب جامعة")) {
-      currentCategory = headerContext.includes("إجباري")
-        ? "متطلب جامعة إجباري"
-        : "متطلب جامعة اختياري";
-    } else if (headerContext.includes("متطلب كلية")) {
-      currentCategory = "متطلب كلية إجباري";
-    } else if (headerContext.includes("متطلب تخصص")) {
-      currentCategory = headerContext.includes("إجباري")
-        ? "متطلب تخصص إجباري"
-        : "متطلب تخصص اختياري";
-    } else if (headerContext.includes("استدراكي")) {
-      currentCategory = "متطلب استدراكي إجباري";
+    const detectedHeaderCat = inferCat(headerContext);
+    if (detectedHeaderCat) {
+      currentCategory = detectedHeaderCat;
     }
 
     if (headerContext.includes("السنة") || headerContext.includes("الفصل")) {
@@ -759,19 +820,8 @@ export function domExtractMajorPlanData() {
 
       const hasCode = cells.some((c) => /\b\d{6,8}\b/.test(c));
       if (!hasCode) {
-        if (fullRowText.includes("متطلب جامعة")) {
-          currentCategory = fullRowText.includes("إجباري")
-            ? "متطلب جامعة إجباري"
-            : "متطلب جامعة اختياري";
-        } else if (fullRowText.includes("متطلب كلية")) {
-          currentCategory = "متطلب كلية إجباري";
-        } else if (fullRowText.includes("متطلب تخصص")) {
-          currentCategory = fullRowText.includes("إجباري")
-            ? "متطلب تخصص إجباري"
-            : "متطلب تخصص اختياري";
-        } else if (fullRowText.includes("استدراكي")) {
-          currentCategory = "متطلب استدراكي إجباري";
-        }
+        const dividerCat = inferCat(fullRowText);
+        if (dividerCat) currentCategory = dividerCat;
         if (fullRowText.includes("السنة") || fullRowText.includes("الفصل")) {
           currentSemester = fullRowText.split("\n")[0].trim();
         }
@@ -842,36 +892,24 @@ export function domExtractMajorPlanData() {
 
       let prerequisites = [];
       if (colMap.prereq !== -1 && cells[colMap.prereq]) {
-        prerequisites = (
-          cells[colMap.prereq].match(/\b\d{6,8}\b/g) || []
-        ).filter((c) => c !== code);
+        prerequisites = extractPrerequisiteRules(cells[colMap.prereq], code);
       }
       if (prerequisites.length === 0) {
+        const fallbackCells = [];
         for (let i = 0; i < cells.length; i++) {
           if (i === colMap.code || i === colMap.name || i === colMap.credits)
             continue;
-          const found = (cells[i].match(/\b\d{6,8}\b/g) || []).filter(
-            (c) => c !== code,
-          );
-          if (found.length > 0) {
-            prerequisites.push(...found);
-          }
+          fallbackCells.push(cells[i]);
         }
+        prerequisites = extractPrerequisiteRules(
+          fallbackCells.join(" "),
+          code,
+        );
       }
-      prerequisites = Array.from(new Set(prerequisites));
 
-      let rowCategory = currentCategory;
-      if (fullRowText.includes("متطلب جامعة")) {
-        rowCategory = fullRowText.includes("إجباري")
-          ? "متطلب جامعة إجباري"
-          : "متطلب جامعة اختياري";
-      } else if (fullRowText.includes("متطلب كلية")) {
-        rowCategory = "متطلب كلية إجباري";
-      } else if (fullRowText.includes("متطلب تخصص")) {
-        rowCategory = fullRowText.includes("إجباري")
-          ? "متطلب تخصص إجباري"
-          : "متطلب تخصص اختياري";
-      } else if (fullRowText.includes("استدراكي") || isRemedial(code, name)) {
+      const detectedRowCat = inferCat(fullRowText);
+      let rowCategory = detectedRowCat || currentCategory;
+      if (isRemedial(code, name)) {
         rowCategory = "متطلب استدراكي إجباري";
       }
 
@@ -916,42 +954,11 @@ export function domExtractMajorPlanData() {
           norm(c.textContent || "").trim(),
         );
         if (cells.length >= 2) {
-          let matchedCat = "";
-          if (
-            text.includes("متطلب جامعة") ||
-            text.includes("متطلبات جامعة") ||
-            text.includes("متطلبات الجامعة")
-          ) {
-            matchedCat =
-              text.includes("إجباري") || text.includes("إجبارية")
-                ? "متطلب جامعة إجباري"
-                : "متطلب جامعة اختياري";
-          } else if (
-            text.includes("متطلب كلية") ||
-            text.includes("متطلبات كلية") ||
-            text.includes("متطلبات الكلية")
-          ) {
-            matchedCat =
-              text.includes("اختياري") || text.includes("اختيارية")
-                ? "متطلب كلية اختياري"
-                : "متطلب كلية إجباري";
-          } else if (
-            text.includes("متطلب تخصص") ||
-            text.includes("متطلبات تخصص") ||
-            text.includes("متطلبات التخصص")
-          ) {
-            matchedCat =
-              text.includes("اختياري") || text.includes("اختيارية")
-                ? "متطلب تخصص اختياري"
-                : "متطلب تخصص إجباري";
-          } else if (text.includes("استدراكي") || text.includes("استدراكية")) {
-            matchedCat = "متطلب استدراكي إجباري";
-          }
-
+          const matchedCat = inferCat(text);
           if (matchedCat) {
             for (let i = 1; i < cells.length; i++) {
               const num = parseInt(cells[i], 10);
-              if (!isNaN(num) && num >= 1 && num <= 140) {
+              if (!isNaN(num) && num >= 1 && num <= 180) {
                 scrapedCategoryRequirements[matchedCat] = num;
                 break;
               }
@@ -962,7 +969,8 @@ export function domExtractMajorPlanData() {
             text.includes("المجموع") ||
             text.includes("الإجمالي") ||
             text.includes("إجمالي الساعات") ||
-            text.includes("مجموع الساعات")
+            text.includes("مجموع الساعات") ||
+            text.includes("ساعات الخطة")
           ) {
             for (let i = 1; i < cells.length; i++) {
               const num = parseInt(cells[i], 10);
@@ -976,66 +984,54 @@ export function domExtractMajorPlanData() {
       });
     });
 
+  const seenHeaderEls = new Set();
   document
-    .querySelectorAll("fieldset, .ui-fieldset, .ui-panel, .ui-accordion, div")
-    .forEach((container) => {
-      const headerEl = container.querySelector(
-        "legend, .ui-fieldset-legend, .ui-panel-title, .ui-accordion-header, h2, h3, h4, caption",
-      );
-      if (!headerEl) return;
+    .querySelectorAll(
+      "legend, .ui-fieldset-legend, .ui-panel-title, .ui-accordion-header, h2, h3, h4, caption",
+    )
+    .forEach((headerEl) => {
+      if (seenHeaderEls.has(headerEl)) return;
+      seenHeaderEls.add(headerEl);
       const headerText = norm(headerEl.textContent || "").trim();
       if (!headerText) return;
 
-      let matchedCat = "";
-      if (
-        headerText.includes("متطلب جامعة") ||
-        headerText.includes("متطلبات جامعة") ||
-        headerText.includes("متطلبات الجامعة")
-      ) {
-        matchedCat =
-          headerText.includes("إجباري") || headerText.includes("إجبارية")
-            ? "متطلب جامعة إجباري"
-            : "متطلب جامعة اختياري";
-      } else if (
-        headerText.includes("متطلب كلية") ||
-        headerText.includes("متطلبات كلية") ||
-        headerText.includes("متطلبات الكلية")
-      ) {
-        matchedCat =
-          headerText.includes("اختياري") || headerText.includes("اختيارية")
-            ? "متطلب كلية اختياري"
-            : "متطلب كلية إجباري";
-      } else if (
-        headerText.includes("متطلب تخصص") ||
-        headerText.includes("متطلبات تخصص") ||
-        headerText.includes("متطلبات التخصص")
-      ) {
-        matchedCat =
-          headerText.includes("اختياري") || headerText.includes("اختيارية")
-            ? "متطلب تخصص اختياري"
-            : "متطلب تخصص إجباري";
-      } else if (
-        headerText.includes("استدراكي") ||
-        headerText.includes("استدراكية")
-      ) {
-        matchedCat = "متطلب استدراكي إجباري";
-      }
-
-      if (matchedCat && !scrapedCategoryRequirements[matchedCat]) {
+      const matchedCat = inferCat(headerText);
+      if (matchedCat) {
         const m =
+          headerText.match(
+            /(?:\(\s*)?(\d{1,3})(?:\s*\))?\s*(?:ساعة|ساعات|معتمدة|س\.م)/,
+          ) ||
           headerText.match(
             /(?:ساعات|ساعة|المعتمدة|المطلوبة|س\.م|عدد\s*الساعات)\s*[:：([\s]*(\d{1,3})/i,
           ) ||
-          headerText.match(/\((\d{1,3})\s*(?:ساعة|ساعات|س\.م)?\)/) ||
-          headerText.match(/\b(\d{1,3})\s*(?:ساعة|ساعات|س\.م)\b/);
+          headerText.match(/\(\s*(\d{1,3})\s*(?:ساعة|ساعات|س\.م)?\s*\)/);
         if (m) {
           const num = parseInt(m[1], 10);
-          if (num >= 1 && num <= 140) {
-            scrapedCategoryRequirements[matchedCat] = num;
+          if (num >= 1 && num <= 180) {
+            if (
+              matchedCat === "متطلب جامعة اختياري" &&
+              scrapedCategoryRequirements[matchedCat] &&
+              num <= 3
+            ) {
+              scrapedCategoryRequirements[matchedCat] += num;
+            } else if (!scrapedCategoryRequirements[matchedCat]) {
+              scrapedCategoryRequirements[matchedCat] = num;
+            }
           }
         }
       }
     });
+
+  if (!scrapedTotalCredits) {
+    const bodyText = norm(document.body?.textContent || "");
+    const totalMatch = bodyText.match(
+      /(?:ساعات\s*الخطة|مجموع\s*الساعات|إجمالي\s*الساعات|اجمالي\s*الساعات|الساعات\s*المطلوبة\s*للتخرج)\s*[:：]?\s*(\d{2,3})/,
+    );
+    if (totalMatch) {
+      const parsed = parseInt(totalMatch[1], 10);
+      if (parsed >= 60 && parsed <= 260) scrapedTotalCredits = parsed;
+    }
+  }
 
   return {
     courses: results,

@@ -3,6 +3,10 @@ import { X, Sliders, ArrowRightLeft, Plus, Trash2 } from "lucide-react";
 import { BaseModal } from "../common/BaseModal";
 import { UI_COPY } from "../../constants/uiCopy";
 import { getCourseDetails } from "../../core/courseExplanations";
+import {
+  formatPrerequisiteRule,
+  isPrerequisiteSatisfied,
+} from "../../core/courseProgress";
 import type { Course } from "../../data";
 import { triggerHaptic } from "../../utils/haptics";
 
@@ -84,12 +88,14 @@ export const CourseComparisonDrawer: React.FC<CourseComparisonDrawerProps> = ({
     const isPlanned = Boolean(plannedCourses[c.id]);
     const prereqs = c.prerequisites || [];
 
-    const prereqStatus = prereqs.map((prereqId) => {
-      const pCourse = courses.find((p) => p.id === prereqId);
-      const satisfied = completedCourses.has(prereqId);
+    const prereqStatus = prereqs.map((prereqRule) => {
+      const satisfied = isPrerequisiteSatisfied(prereqRule, completedCourses);
       return {
-        id: prereqId,
-        name: pCourse?.name || prereqId,
+        id: prereqRule,
+        name: formatPrerequisiteRule(
+          prereqRule,
+          (id) => courses.find((p) => p.id === id)?.name || id,
+        ),
         satisfied,
       };
     });

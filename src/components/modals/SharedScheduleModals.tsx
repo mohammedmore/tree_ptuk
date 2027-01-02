@@ -6,6 +6,7 @@ import {
   normalizeScheduleCode,
   type SharedScheduleSnapshot,
 } from "../../core/sharedSchedules";
+import { formatPrerequisiteRule } from "../../core/courseProgress";
 
 interface ShareScheduleModalProps {
   isOpen: boolean;
@@ -532,7 +533,10 @@ export const SharedSchedulePreviewModal: React.FC<
                     <span>القاعة: {course.room || "غير محددة"}</span>
                     {(course.prerequisites?.length ?? 0) > 0 && (
                       <span className="sm:col-span-2">
-                        المتطلبات السابقة: {course.prerequisites?.join("، ")}
+                        المتطلبات السابقة:{" "}
+                        {course.prerequisites
+                          ?.map((p) => formatPrerequisiteRule(p))
+                          .join("، ")}
                       </span>
                     )}
                   </div>

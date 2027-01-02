@@ -366,14 +366,32 @@ export function checkCoursePrerequisites(params: {
       });
 
       if (!satisfiedEarlier) {
-        missingPrereqs.push(alternatives[0] || rule);
+        missingPrereqs.push(rule);
       }
     }
   }
 
-  const missingPrereqNames = missingPrereqs.map(
-    (id) => coursesById.get(id)?.name || id,
-  );
+  if (course.coPrerequisites && course.coPrerequisites.length > 0) {
+    for (const coId of course.coPrerequisites) {
+      if (completedCourses.has(coId)) continue;
+      const plannedSem = plannedCourses[coId];
+      const plannedSemIdx = plannedSem ? SEMESTERS.indexOf(plannedSem) : -1;
+      const satisfiedSameOrEarlier =
+        plannedSem === semesterName ||
+        (plannedSemIdx >= 0 && (semIdx < 0 || plannedSemIdx <= semIdx));
+      if (!satisfiedSameOrEarlier) {
+        missingPrereqs.push(coId);
+      }
+    }
+  }
+
+  const missingPrereqNames = missingPrereqs.map((rule) => {
+    const alts = rule
+      .split(/[/|]|\s+OR\s+/i)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return alts.map((id) => coursesById.get(id)?.name || id).join(" أو ");
+  });
 
   return {
     ok: missingPrereqs.length === 0 && !creditThresholdViolated,

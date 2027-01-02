@@ -339,14 +339,14 @@
 
     const fullText = norm(doc.body?.innerText || doc.body?.textContent || "");
     const totalMatch = fullText.match(
-      /(?:مجموع\s*الساعات|إجمالي\s*الساعات|الساعات\s*المطلوبة\s*للتخرج)\s*[:：]?\s*(\d{2,3})/,
+      /(?:ساعات\s*الخطة|مجموع\s*الساعات|إجمالي\s*الساعات|اجمالي\s*الساعات|الساعات\s*المطلوبة\s*للتخرج)\s*[:：]?\s*(\d{2,3})/,
     );
     if (totalMatch) {
       totalDegreeCredits = parseInt(totalMatch[1], 10);
     }
 
     const inferCategoryFromHeading = (heading) => {
-      const h = norm(heading);
+      const h = norm(heading).replace(/[إأآ]/g, "ا");
       if (!h) return "";
       if (h.includes("استدراكي")) return "متطلب استدراكي إجباري";
       if (h.includes("جامعة") && h.includes("اختياري"))
@@ -361,6 +361,43 @@
       if (h.includes("مساند")) return "متطلب مساند إجباري";
       if (h.includes("حر")) return "متطلب اختياري حر";
       return "";
+    };
+
+    const extractPrerequisiteRules = (rawText, selfCode) => {
+      const text = norm(rawText);
+      if (!text) return [];
+      const rules = [];
+      const seen = new Set();
+      const orChainRegex =
+        /\(?\s*\b\d{6,8}\b\s*\)?(?:\s*(?:\||\/|\bOR\b|او|أو)\s*\(?\s*\b\d{6,8}\b\s*\)?)+/gi;
+      const remaining = text.replace(orChainRegex, (match) => {
+        const codes = Array.from(
+          new Set(
+            (match.match(/\b\d{6,8}\b/g) || []).filter((c) => c !== selfCode),
+          ),
+        );
+        if (codes.length >= 2) {
+          const rule = codes.join("|");
+          if (!seen.has(rule)) {
+            seen.add(rule);
+            rules.push(rule);
+          }
+        } else if (codes.length === 1 && !seen.has(codes[0])) {
+          seen.add(codes[0]);
+          rules.push(codes[0]);
+        }
+        return " ";
+      });
+      const standalone = (remaining.match(/\b\d{6,8}\b/g) || []).filter(
+        (c) => c !== selfCode,
+      );
+      for (const c of standalone) {
+        if (!seen.has(c)) {
+          seen.add(c);
+          rules.push(c);
+        }
+      }
+      return rules;
     };
 
     const tables = Array.from(
@@ -414,9 +451,26 @@
       if (headingEl) {
         const headingText = norm(headingEl.textContent);
         currentCategory = inferCategoryFromHeading(headingText);
-        const crMatch = headingText.match(/(\d{1,2})\s*(?:ساعة|ساعات|معتمدة)/);
+        const crMatch =
+          headingText.match(
+            /(?:\(\s*)?(\d{1,3})(?:\s*\))?\s*(?:ساعة|ساعات|معتمدة|س\.م)/,
+          ) ||
+          headingText.match(
+            /(?:ساعات|ساعة|المعتمدة|المطلوبة|س\.م)\s*[:：(\s]*(\d{1,3})/,
+          );
         if (currentCategory && crMatch) {
-          categoryRequirements[currentCategory] = parseInt(crMatch[1], 10);
+          const parsedCr = parseInt(crMatch[1], 10);
+          if (parsedCr >= 1 && parsedCr <= 180) {
+            if (
+              currentCategory === "متطلب جامعة اختياري" &&
+              categoryRequirements[currentCategory] &&
+              parsedCr <= 3
+            ) {
+              categoryRequirements[currentCategory] += parsedCr;
+            } else {
+              categoryRequirements[currentCategory] = parsedCr;
+            }
+          }
         }
       }
 
@@ -488,12 +542,9 @@
 
         let prerequisites = [];
         if (colMap.prereq !== -1 && cells[colMap.prereq]) {
-          prerequisites = (cells[colMap.prereq].match(/\b\d{6,8}\b/g) || []).filter(
-            (p) => p !== code,
-          );
+          prerequisites = extractPrerequisiteRules(cells[colMap.prereq], code);
         } else {
-          const allCodes = cells.join(" ").match(/\b\d{6,8}\b/g) || [];
-          prerequisites = Array.from(new Set(allCodes.filter((p) => p !== code)));
+          prerequisites = extractPrerequisiteRules(cells.join(" "), code);
         }
 
         courses.push({

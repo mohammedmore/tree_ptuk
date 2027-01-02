@@ -11,9 +11,9 @@ export const courseCommonNames: Record<string, string> = {
   "15200112": "إنجليزي 2",
   "15200099": "استدراكي إنجليزي",
   "13010006": "مهارات حاسوب",
-  "14010101": "عربي",
-  "14010102": "فلسطينية",
-  "14010103": "إسلامية",
+  "15200102": "عربي",
+  "15200101": "فلسطينية",
+  "15200107": "إسلامية",
   "12140101": "C++",
   "12140102": "جافا",
   "12140203": "داتا ستركشر",
@@ -34,7 +34,7 @@ export const courseCommonNames: Record<string, string> = {
   "12110355": "كنترول",
   "12140412": "ISAD",
   "12140420": "VHDL",
-  "11300001": "برمجة مرئية",
+  "12140536": "برمجة مرئية",
   "12140523": "ويب",
   "12140535": "تنجيم",
 };
@@ -331,27 +331,35 @@ export const getRecommendedSemesterOfCourse = (
   return `${yearWord} - ${isSemester2 ? "الفصل الثاني" : "الفصل الأول"}`;
 };
 
-export const ELECTIVE_SLOTS_DEFS: Record<
-  string,
-  { id: string; category: string; label: string; defaultCourseId: string }
-> = {
+export interface ElectiveSlotDef {
+  id: string;
+  category: string;
+  label: string;
+  defaultCourseId: string;
+  electiveGroup?: string;
+}
+
+export const ELECTIVE_SLOTS_DEFS: Record<string, ElectiveSlotDef> = {
   univ_1: {
     id: "univ_1",
     category: "متطلب جامعة اختياري",
-    label: "مساق اختياري جامعة (1)",
+    label: "اختياري جامعة — المجموعة 1 (اللغات · 2 س)",
     defaultCourseId: "13020001",
+    electiveGroup: "المجموعة الأولى (اللغات)",
   },
   univ_2: {
     id: "univ_2",
     category: "متطلب جامعة اختياري",
-    label: "مساق اختياري جامعة (2)",
+    label: "اختياري جامعة — المجموعة 2 (الثقافة والمجتمع · 2 س)",
     defaultCourseId: "13020009",
+    electiveGroup: "المجموعة الثانية (الثقافة والمجتمع)",
   },
   univ_3: {
     id: "univ_3",
     category: "متطلب جامعة اختياري",
-    label: "مساق اختياري جامعة (3)",
+    label: "اختياري جامعة — المجموعة 3 (العلوم والمهارات · 2 س)",
     defaultCourseId: "13020026",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
   spec_1: {
     id: "spec_1",

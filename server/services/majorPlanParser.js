@@ -74,17 +74,23 @@ export function normalizeEdugateMajorPlan(result) {
     const prerequisites = Array.isArray(course.prerequisites)
       ? [
           ...new Set(
-            course.prerequisites.map((value) => normalizeDigits(value).trim()),
+            course.prerequisites.map((value) => {
+              const normalized = normalizeDigits(value).trim();
+              const parts = normalized
+                .split(/\s*(?:\||\/|\bOR\b|او|أو)\s*/i)
+                .map((part) => part.replace(/[()]/g, "").trim())
+                .filter(Boolean);
+              if (
+                parts.length === 0 ||
+                parts.some((part) => !COURSE_CODE_PATTERN.test(part))
+              ) {
+                throw new Error(`المتطلبات السابقة للمادة ${id} غير صالحة.`);
+              }
+              return parts.join("|");
+            }),
           ),
         ]
       : [];
-    if (
-      prerequisites.some(
-        (prerequisite) => !COURSE_CODE_PATTERN.test(prerequisite),
-      )
-    ) {
-      throw new Error(`المتطلبات السابقة للمادة ${id} غير صالحة.`);
-    }
 
     const semester = String(
       course.semester || course.recommendedSemester || "",

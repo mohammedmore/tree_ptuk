@@ -460,6 +460,15 @@ export function computeGraphLayout(options: LayoutOptions): LayoutResult {
   });
 
   // Ensure prerequisite dependencies always precede their dependents in column index
+  // Preserve explicit catalog semester placement when the prerequisite is a remedial placement course (e.g. 15200099 -> 15200106)
+  const isRemedialNode = (nodeId: string): boolean => {
+    if (nodeId === "15200099" || nodeId === "15200098") return true;
+    const node = nodeMap.get(nodeId);
+    const cat = String(node?.data?.category || "");
+    const label = String(node?.data?.label || "");
+    return cat.includes("استدراكي") || label.includes("استدراكي");
+  };
+
   let changed = true;
   let iterations = 0;
   while (changed && iterations < 10) {
@@ -468,6 +477,13 @@ export function computeGraphLayout(options: LayoutOptions): LayoutResult {
     edges.forEach((e) => {
       if ((e.data as Record<string, unknown> | undefined)?.isCoRequisite)
         return;
+      if (
+        layoutMode === "catalog" &&
+        typeof courseSemesterMap[e.target] === "number" &&
+        isRemedialNode(e.source)
+      ) {
+        return;
+      }
       const srcCol = nodeColumn.get(e.source) ?? 0;
       const targetCol = nodeColumn.get(e.target) ?? 0;
       if (srcCol >= targetCol) {

@@ -1,5 +1,9 @@
 import React from "react";
 import type { Course } from "../../data";
+import {
+  formatPrerequisiteRule,
+  isPrerequisiteSatisfied,
+} from "../../core/courseProgress";
 
 interface PlannedSemesterSection {
   semesterName: string;
@@ -111,8 +115,11 @@ export const AuditPrintTables: React.FC<AuditPrintTablesProps> = ({
                         c.prerequisites && c.prerequisites.length > 0
                           ? c.prerequisites
                               .map((p) => {
-                                const isPPassed = completedCourses.has(p);
-                                return `${p}${isPPassed ? " (مستوفى ✓)" : " (قيد الإنجاز)"}`;
+                                const isPPassed = isPrerequisiteSatisfied(
+                                  p,
+                                  completedCourses,
+                                );
+                                return `${formatPrerequisiteRule(p)}${isPPassed ? " (مستوفى ✓)" : " (قيد الإنجاز)"}`;
                               })
                               .join("، ")
                           : "—";
@@ -267,7 +274,11 @@ export const AuditPrintTables: React.FC<AuditPrintTablesProps> = ({
                     {c.category}
                   </td>
                   <td className="py-0.5 px-2 text-[9.5px] text-gray-700">
-                    {c.prerequisites?.join("، ") || "—"}
+                    {c.prerequisites && c.prerequisites.length > 0
+                      ? c.prerequisites
+                          .map((p) => formatPrerequisiteRule(p))
+                          .join("، ")
+                      : "—"}
                   </td>
                 </tr>
               ))}

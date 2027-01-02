@@ -252,6 +252,16 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
               {course.category || "متطلب تخصص"}
             </span>
           </div>
+          {course.electiveGroup && (
+            <div className="flex justify-between items-center gap-2">
+              <span className="text-[13px] text-[var(--text-2)] shrink-0">
+                المجموعة
+              </span>
+              <span className="text-[13px] text-[var(--text)] text-left">
+                {course.electiveGroup}
+              </span>
+            </div>
+          )}
           {deliveryBadge && (
             <div className="flex justify-between items-center">
               <span className="text-[13px] text-[var(--text-2)]">

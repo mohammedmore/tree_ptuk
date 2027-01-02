@@ -419,18 +419,58 @@ export function computeDynamicAdvisoryPlan(
     }
 
     // Step 5: Strict Invariant Enforcement (Prerequisites must precede dependents)
+    // Skip remedial prerequisites (e.g. 15200099 -> 15200106) when the dependent already has an
+    // explicit official advisory semester (since remedial is placement-conditional and Y1 S1 includes 15200106).
+    const explicitCourseIds = new Set<string>();
+    courses.forEach((c) => {
+      if (
+        c.semester ||
+        c.recommendedSemester ||
+        (isCSE && courseRecommendedSemesters[c.id])
+      ) {
+        explicitCourseIds.add(c.id);
+      }
+    });
+
+    const isRemedialId = (id: string): boolean => {
+      const course = courseMap.get(id);
+      return (
+        id === "15200099" ||
+        id === "15200098" ||
+        Boolean(course?.category?.includes("استدراكي")) ||
+        Boolean(course?.name?.includes("استدراكي"))
+      );
+    };
+
     let violationFound = true;
     let guardIterations = 0;
     while (violationFound && guardIterations < 20) {
       violationFound = false;
       for (const c of courses) {
         const cCol = courseColumnMap[c.id] ?? 0;
-        const prereqs = prereqGraph.get(c.id) || [];
-        for (const pId of prereqs) {
-          const pCol = courseColumnMap[pId] ?? 0;
-          if (cCol <= pCol) {
-            // Dependent course c is placed before or in same semester as prerequisite p
-            const newCCol = Math.min(maxRegularSemesters - 1, pCol + 1);
+        const rawPrereqs = Array.isArray(c.prerequisites) ? c.prerequisites : [];
+        for (const prereqRule of rawPrereqs) {
+          const alts = String(prereqRule)
+            .split(/[/|]|\s+OR\s+/i)
+            .map((s) => s.trim())
+            .filter((pId) => Boolean(pId) && courseMap.has(pId));
+          if (alts.length === 0) continue;
+
+          // If this course has an explicit official advisory semester and the only prerequisite
+          // in this rule is a remedial placement course, keep the official advisory semester.
+          if (
+            explicitCourseIds.has(c.id) &&
+            alts.every((pId) => isRemedialId(pId))
+          ) {
+            continue;
+          }
+
+          // For OR-prerequisites, the earliest alternative column governs feasibility
+          const minAltCol = Math.min(
+            ...alts.map((pId) => courseColumnMap[pId] ?? 0),
+          );
+          if (cCol <= minAltCol) {
+            const newCCol = Math.min(maxRegularSemesters - 1, minAltCol + 1);
             if (newCCol !== cCol) {
               courseColumnMap[c.id] = newCCol;
               violationFound = true;
@@ -465,16 +505,14 @@ export function computeDynamicAdvisoryPlan(
 
 /**
  * Returns elective slot configurations tailored to the active major.
- * For CSE, returns the standard 8 slots. For other majors, avoids polluting with CSE-specific course IDs.
+ * For CSE, returns the standard 8 slots (3 university elective groups × 2 cr + 5 specialization electives × 3 cr).
+ * For other majors, avoids polluting with CSE-specific course IDs.
  */
 export function getMajorElectiveSlots(
   majorId?: string,
   _totalCredits?: number,
 ): {
-  electiveDefs: Record<
-    string,
-    { id: string; category: string; label: string; defaultCourseId: string }
-  >;
+  electiveDefs: Record<string, import("../constants").ElectiveSlotDef>;
   semesterSlots: Record<string, string[]>;
 } {
   if (isCseMajor(majorId)) {

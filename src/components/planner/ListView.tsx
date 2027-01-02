@@ -346,7 +346,10 @@ function ListView({
                   const selectedCourseId = selectedElectives[item.slotId];
                   const slotDef = electiveDefs[item.slotId];
                   const matchingCourses = courses.filter(
-                    (c) => c.category === slotDef?.category,
+                    (c) =>
+                      c.category === slotDef?.category &&
+                      (!slotDef?.electiveGroup ||
+                        c.electiveGroup === slotDef.electiveGroup),
                   );
                   const course = selectedCourseId
                     ? coursesById.get(selectedCourseId)

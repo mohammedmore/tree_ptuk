@@ -356,23 +356,28 @@ export function autoPlanToGraduation(
 
   const coursesById = new Map(courses.map((c) => [c.id, c]));
 
-  // Track credits already completed, currently registered, or assigned per category to respect elective limits
+  // Track credits already completed, currently registered, or assigned per category and elective group
   const categoryCreditsScheduled: Record<string, number> = {};
-  courses.forEach((c) => {
-    if (
-      (completedCourseIds.has(c.id) || registeredSet.has(c.id)) &&
-      c.category
-    ) {
+  const electiveGroupCreditsScheduled: Record<string, number> = {};
+  const recordScheduledCourse = (c?: Course) => {
+    if (!c) return;
+    const cr = c.credits ?? 3;
+    if (c.category) {
       categoryCreditsScheduled[c.category] =
-        (categoryCreditsScheduled[c.category] || 0) + (c.credits ?? 3);
+        (categoryCreditsScheduled[c.category] || 0) + cr;
+    }
+    if (c.electiveGroup) {
+      electiveGroupCreditsScheduled[c.electiveGroup] =
+        (electiveGroupCreditsScheduled[c.electiveGroup] || 0) + cr;
+    }
+  };
+  courses.forEach((c) => {
+    if (completedCourseIds.has(c.id) || registeredSet.has(c.id)) {
+      recordScheduledCourse(c);
     }
   });
   Object.entries(result).forEach(([cId]) => {
-    const c = coursesById.get(cId);
-    if (c?.category) {
-      categoryCreditsScheduled[c.category] =
-        (categoryCreditsScheduled[c.category] || 0) + (c.credits ?? 3);
-    }
+    recordScheduledCourse(coursesById.get(cId));
   });
 
   // Set of courses already passed, registered in progress, or locked
@@ -442,10 +447,13 @@ export function autoPlanToGraduation(
       ...completedCourseIds,
       ...registeredSet,
     ]);
+    const assignedInCurrentTerm = new Set<string>();
     for (const [assignedId, assignedSem] of Object.entries(result)) {
       const assignedIdx = targetSemesters.indexOf(assignedSem as any);
       if (assignedIdx >= 0 && assignedIdx < sIdx) {
         satisfiedBeforeTerm.add(assignedId);
+      } else if (assignedSem === semName) {
+        assignedInCurrentTerm.add(assignedId);
       }
     }
 
@@ -462,6 +470,14 @@ export function autoPlanToGraduation(
             categoryCreditsScheduled[candidate.category] || 0;
           if (currentCatCredits >= catCap) {
             // Group ceiling already reached, do not add more electives from this category
+            continue;
+          }
+        }
+        // University elective group cap (2 credits = 1 course per official group)
+        if (candidate.electiveGroup) {
+          const groupCredits =
+            electiveGroupCreditsScheduled[candidate.electiveGroup] || 0;
+          if (groupCredits >= 2) {
             continue;
           }
         }
@@ -503,6 +519,14 @@ export function autoPlanToGraduation(
 
       if (!prereqsSatisfied) continue;
 
+      // Co-requisite check: must be completed/registered/prior OR scheduled in the same term
+      const coPrereqs = candidate.coPrerequisites || [];
+      const coPrereqsSatisfied = coPrereqs.every(
+        (coId) =>
+          satisfiedBeforeTerm.has(coId) || assignedInCurrentTerm.has(coId),
+      );
+      if (!coPrereqsSatisfied) continue;
+
       // Credit limit check: strictly enforce termMaxCredits unless empty term receives a single course exceeding cap
       const courseCredits = candidate.credits ?? 3;
       if (termCredits + courseCredits > termMaxCredits && termCredits > 0) {
@@ -519,12 +543,10 @@ export function autoPlanToGraduation(
       // Assign candidate
       result[candidate.id] = semName;
       passedOrAssigned.add(candidate.id);
+      assignedInCurrentTerm.add(candidate.id);
       termCredits += courseCredits;
 
-      if (candidate.category) {
-        categoryCreditsScheduled[candidate.category] =
-          (categoryCreditsScheduled[candidate.category] || 0) + courseCredits;
-      }
+      recordScheduledCourse(candidate);
 
       if (termCredits >= termMaxCredits) break;
     }

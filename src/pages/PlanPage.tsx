@@ -11,6 +11,7 @@ import { usePlanController } from "./plan/usePlanController";
 import { PlanHeader } from "./plan/PlanHeader";
 import { PlanOnboardingBanner } from "./plan/PlanOnboardingBanner";
 import { PlanCanvas } from "./plan/PlanCanvas";
+import { formatPrerequisiteRule } from "../core/courseProgress";
 
 const ExportModal = React.lazy(
   () => import("../components/modals/ExportModal"),
@@ -169,7 +170,7 @@ function PlanFlowContent(props: PlanPageProps) {
                       ساعات.
                       {c.prerequisites &&
                         c.prerequisites.length > 0 &&
-                        ` المتطلبات السابقة: ${c.prerequisites.join(", ")}`}
+                        ` المتطلبات السابقة: ${c.prerequisites.map((p) => formatPrerequisiteRule(p)).join("، ")}`}
                     </li>
                   ),
                 )}

@@ -1,9 +1,17 @@
 import React from "react";
 import { Pin, CalendarDays, Check } from "lucide-react";
 import { cn } from "../../utils";
-import { courseCommonNames, SEMESTERS } from "../../constants";
+import {
+  courseCommonNames,
+  SEMESTERS,
+  type ElectiveSlotDef,
+} from "../../constants";
 import type { Course } from "../../data";
-import type { CriticalPathAnalysis } from "../../core/courseProgress";
+import {
+  extractPrerequisiteIds,
+  isPrerequisiteSatisfied,
+  type CriticalPathAnalysis,
+} from "../../core/courseProgress";
 
 export interface CoursePath {
   ancestors: Set<string>;
@@ -15,10 +23,7 @@ interface ListViewCourseCardProps {
   course: Course;
   slotLabel?: string;
   slotId?: string;
-  electiveDefs: Record<
-    string,
-    { id: string; category: string; label: string; defaultCourseId: string }
-  >;
+  electiveDefs: Record<string, ElectiveSlotDef>;
   courses: Course[];
   completedCourses: ReadonlySet<string>;
   plannedCourses: Record<string, string>;
@@ -75,13 +80,19 @@ export const ListViewCourseCard: React.FC<ListViewCourseCardProps> = ({
     );
 
   const plannedSem = plannedCourses[course.id];
+  const plannedSemIdx = plannedSem ? SEMESTERS.indexOf(plannedSem) : -1;
   const hasPlannedConflict =
     Boolean(plannedSem) &&
-    course.prerequisites.some((pId) => {
-      if (completedCourses.has(pId)) return false;
-      const pSem = plannedCourses[pId];
-      if (!pSem || !plannedSem) return true;
-      return SEMESTERS.indexOf(pSem) >= SEMESTERS.indexOf(plannedSem);
+    course.prerequisites.some((prereqRule) => {
+      if (isPrerequisiteSatisfied(prereqRule, completedCourses)) return false;
+      const alternatives = extractPrerequisiteIds(prereqRule);
+      if (alternatives.length === 0) return false;
+      return !alternatives.some((altId) => {
+        if (completedCourses.has(altId)) return true;
+        const pSem = plannedCourses[altId];
+        if (!pSem) return false;
+        return SEMESTERS.indexOf(pSem) < plannedSemIdx;
+      });
     });
 
   const isPinned = pinnedCourseId === course.id;
@@ -181,7 +192,12 @@ export const ListViewCourseCard: React.FC<ListViewCourseCardProps> = ({
             className="h-7 px-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[12px] font-medium text-[var(--text-primary)] cursor-pointer outline-none focus:border-[var(--border-strong)]"
           >
             {courses
-              .filter((c: Course) => c.category === slotDef.category)
+              .filter(
+                (c: Course) =>
+                  c.category === slotDef.category &&
+                  (!slotDef.electiveGroup ||
+                    c.electiveGroup === slotDef.electiveGroup),
+              )
               .map((opt: Course) => (
                 <option
                   key={opt.id}

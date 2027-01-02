@@ -5,6 +5,7 @@ export interface Course {
   coPrerequisites?: string[];
   credits: number;
   category: string;
+  electiveGroup?: string; // مجموعة المتطلب الاختياري (مثل مجموعات اختياري الجامعة الـ 3 × ساعتين)
   seasonal?: "first" | "second" | "both" | "summer"; // 'first' = الفصل الأول, 'second' = الفصل الثاني, 'both' = كلاهما, 'summer' = صيفي
   availableSemesters?: ("first" | "second" | "summer")[]; // فترات طرح المادة: الفصل الأول، الثاني، الصيفي
   resourceLink?: string; // Optional link to IVR Library resources for this course
@@ -29,6 +30,24 @@ export interface ScheduleEntry {
   isOnline?: boolean;
 }
 
+export const UNIVERSITY_ELECTIVE_GROUPS = [
+  {
+    id: "group_1",
+    label: "المجموعة الأولى (اللغات)",
+    requiredCredits: 2,
+  },
+  {
+    id: "group_2",
+    label: "المجموعة الثانية (الثقافة والمجتمع)",
+    requiredCredits: 2,
+  },
+  {
+    id: "group_3",
+    label: "المجموعة الثالثة (العلوم والمهارات)",
+    requiredCredits: 2,
+  },
+] as const;
+
 export const categoryRequirements: Record<string, number> = {
   "متطلب جامعة إجباري": 18,
   "متطلب جامعة اختياري": 6,
@@ -39,22 +58,26 @@ export const categoryRequirements: Record<string, number> = {
 };
 
 export const courses: Course[] = [
-  // متطلب استدراكي إجباري
+  // متطلب استدراكي إجباري (3 ساعات غير محتسبة ضمن الـ 164 ساعة المعتمدة للتخرج)
   {
     id: "15200099",
     name: "إنجليزي إستدراكي",
     prerequisites: [],
     credits: 3,
     category: "متطلب استدراكي إجباري",
+    semester: "السنة الأولى - الفصل الأول",
+    recommendedSemester: "السنة الأولى - الفصل الأول",
   },
 
-  // متطلب جامعة إجباري
+  // متطلب جامعة إجباري (18 ساعة)
   {
     id: "13010006",
     name: "مهارات الحاسوب وتطبيقاته",
     prerequisites: [],
     credits: 1,
     category: "متطلب جامعة إجباري",
+    semester: "السنة الأولى - الفصل الأول",
+    recommendedSemester: "السنة الأولى - الفصل الأول",
   },
   {
     id: "13010007",
@@ -62,6 +85,8 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 1,
     category: "متطلب جامعة إجباري",
+    semester: "السنة الثانية - الفصل الثاني",
+    recommendedSemester: "السنة الثانية - الفصل الثاني",
   },
   {
     id: "15200101",
@@ -69,6 +94,8 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 3,
     category: "متطلب جامعة إجباري",
+    semester: "السنة الثانية - الفصل الثاني",
+    recommendedSemester: "السنة الثانية - الفصل الثاني",
   },
   {
     id: "15200102",
@@ -76,6 +103,8 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 3,
     category: "متطلب جامعة إجباري",
+    semester: "السنة الثالثة - الفصل الأول",
+    recommendedSemester: "السنة الثالثة - الفصل الأول",
   },
   {
     id: "15200104",
@@ -83,6 +112,8 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 1,
     category: "متطلب جامعة إجباري",
+    semester: "السنة الثانية - الفصل الأول",
+    recommendedSemester: "السنة الثانية - الفصل الأول",
   },
   {
     id: "15200106",
@@ -90,6 +121,8 @@ export const courses: Course[] = [
     prerequisites: ["15200099"],
     credits: 3,
     category: "متطلب جامعة إجباري",
+    semester: "السنة الأولى - الفصل الأول",
+    recommendedSemester: "السنة الأولى - الفصل الأول",
   },
   {
     id: "15200107",
@@ -97,6 +130,8 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 3,
     category: "متطلب جامعة إجباري",
+    semester: "السنة الخامسة - الفصل الثاني",
+    recommendedSemester: "السنة الخامسة - الفصل الثاني",
   },
   {
     id: "15200112",
@@ -104,15 +139,18 @@ export const courses: Course[] = [
     prerequisites: ["15200106"],
     credits: 3,
     category: "متطلب جامعة إجباري",
+    semester: "السنة الأولى - الفصل الثاني",
+    recommendedSemester: "السنة الأولى - الفصل الثاني",
   },
 
-  // متطلب جامعة اختياري
+  // متطلب جامعة اختياري — المجموعة الأولى: اللغات (2 ساعة)
   {
     id: "13020001",
     name: "اللغة العبرية",
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الأولى (اللغات)",
   },
   {
     id: "13020002",
@@ -120,6 +158,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الأولى (اللغات)",
   },
   {
     id: "13020003",
@@ -127,6 +166,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الأولى (اللغات)",
   },
   {
     id: "13020004",
@@ -134,6 +174,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الأولى (اللغات)",
   },
   {
     id: "13020005",
@@ -141,6 +182,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الأولى (اللغات)",
   },
   {
     id: "13020006",
@@ -148,6 +190,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الأولى (اللغات)",
   },
   {
     id: "13020007",
@@ -155,13 +198,17 @@ export const courses: Course[] = [
     prerequisites: ["15200112"],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الأولى (اللغات)",
   },
+
+  // متطلب جامعة اختياري — المجموعة الثانية: الثقافة والمجتمع (2 ساعة)
   {
     id: "13020008",
     name: "الثقافة البدنية",
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثانية (الثقافة والمجتمع)",
   },
   {
     id: "13020009",
@@ -169,6 +216,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثانية (الثقافة والمجتمع)",
   },
   {
     id: "13020010",
@@ -176,6 +224,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثانية (الثقافة والمجتمع)",
   },
   {
     id: "13020011",
@@ -183,6 +232,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثانية (الثقافة والمجتمع)",
   },
   {
     id: "13020012",
@@ -190,6 +240,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثانية (الثقافة والمجتمع)",
   },
   {
     id: "13020013",
@@ -197,6 +248,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثانية (الثقافة والمجتمع)",
   },
   {
     id: "13020014",
@@ -204,6 +256,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثانية (الثقافة والمجتمع)",
   },
   {
     id: "13020015",
@@ -211,6 +264,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثانية (الثقافة والمجتمع)",
   },
   {
     id: "13020016",
@@ -218,6 +272,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثانية (الثقافة والمجتمع)",
   },
   {
     id: "13020017",
@@ -225,6 +280,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثانية (الثقافة والمجتمع)",
   },
   {
     id: "13020018",
@@ -232,6 +288,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثانية (الثقافة والمجتمع)",
   },
   {
     id: "13020019",
@@ -239,6 +296,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثانية (الثقافة والمجتمع)",
   },
   {
     id: "13020020",
@@ -246,13 +304,17 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثانية (الثقافة والمجتمع)",
   },
+
+  // متطلب جامعة اختياري — المجموعة الثالثة: العلوم والمهارات (2 ساعة)
   {
     id: "13020021",
     name: "تاريخ العلوم عند العرب",
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
   {
     id: "13020022",
@@ -260,6 +322,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
   {
     id: "13020023",
@@ -267,6 +330,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
   {
     id: "13020024",
@@ -274,6 +338,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
   {
     id: "13020025",
@@ -281,6 +346,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
   {
     id: "13020026",
@@ -288,6 +354,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
   {
     id: "13020027",
@@ -295,6 +362,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
   {
     id: "13020028",
@@ -302,6 +370,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
   {
     id: "13020029",
@@ -309,6 +378,7 @@ export const courses: Course[] = [
     prerequisites: ["13020028"],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
   {
     id: "13020030",
@@ -316,6 +386,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
   {
     id: "13020031",
@@ -323,6 +394,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
   {
     id: "13020032",
@@ -330,6 +402,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
   {
     id: "13020033",
@@ -337,6 +410,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
   {
     id: "13020034",
@@ -344,6 +418,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
   {
     id: "13020035",
@@ -351,6 +426,7 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
   {
     id: "13020036",
@@ -358,15 +434,18 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 2,
     category: "متطلب جامعة اختياري",
+    electiveGroup: "المجموعة الثالثة (العلوم والمهارات)",
   },
 
-  // متطلب كلية إجباري
+  // متطلب كلية إجباري (18 ساعة)
   {
     id: "12210137",
     name: "مشغل هندسي",
     prerequisites: [],
     credits: 1,
     category: "متطلب كلية إجباري",
+    semester: "السنة الأولى - الفصل الثاني",
+    recommendedSemester: "السنة الأولى - الفصل الثاني",
   },
   {
     id: "15010101",
@@ -374,6 +453,8 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 3,
     category: "متطلب كلية إجباري",
+    semester: "السنة الأولى - الفصل الأول",
+    recommendedSemester: "السنة الأولى - الفصل الأول",
   },
   {
     id: "15010102",
@@ -381,6 +462,8 @@ export const courses: Course[] = [
     prerequisites: ["15010101"],
     credits: 3,
     category: "متطلب كلية إجباري",
+    semester: "السنة الأولى - الفصل الثاني",
+    recommendedSemester: "السنة الأولى - الفصل الثاني",
   },
   {
     id: "15020101",
@@ -388,6 +471,8 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 3,
     category: "متطلب كلية إجباري",
+    semester: "السنة الأولى - الفصل الأول",
+    recommendedSemester: "السنة الأولى - الفصل الأول",
   },
   {
     id: "15020102",
@@ -395,6 +480,8 @@ export const courses: Course[] = [
     prerequisites: ["15020101"],
     credits: 3,
     category: "متطلب كلية إجباري",
+    semester: "السنة الأولى - الفصل الثاني",
+    recommendedSemester: "السنة الأولى - الفصل الثاني",
   },
   {
     id: "15020105",
@@ -403,6 +490,8 @@ export const courses: Course[] = [
     coPrerequisites: ["15020101"],
     credits: 1,
     category: "متطلب كلية إجباري",
+    semester: "السنة الأولى - الفصل الأول",
+    recommendedSemester: "السنة الأولى - الفصل الأول",
   },
   {
     id: "15020106",
@@ -411,6 +500,8 @@ export const courses: Course[] = [
     coPrerequisites: ["15020102"],
     credits: 1,
     category: "متطلب كلية إجباري",
+    semester: "السنة الأولى - الفصل الثاني",
+    recommendedSemester: "السنة الأولى - الفصل الثاني",
   },
   {
     id: "12210444",
@@ -418,22 +509,28 @@ export const courses: Course[] = [
     prerequisites: ["15200112"],
     credits: 3,
     category: "متطلب كلية إجباري",
+    semester: "السنة الثالثة - الفصل الأول",
+    recommendedSemester: "السنة الثالثة - الفصل الأول",
   },
 
-  // متطلب تخصص إجباري
+  // متطلب تخصص إجباري (107 ساعات)
   {
     id: "12110236",
     name: "الدوائر الكهربائية",
     prerequisites: ["15010101", "15020102"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثانية - الفصل الأول",
+    recommendedSemester: "السنة الثانية - الفصل الأول",
   },
   {
     id: "12110237",
     name: "مختبر دوائر كهربائية",
-    prerequisites: [],
+    prerequisites: ["12110236"],
     credits: 1,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثانية - الفصل الثاني",
+    recommendedSemester: "السنة الثانية - الفصل الثاني",
   },
   {
     id: "12110316",
@@ -441,6 +538,8 @@ export const courses: Course[] = [
     prerequisites: ["12120207"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثالثة - الفصل الأول",
+    recommendedSemester: "السنة الثالثة - الفصل الأول",
   },
   {
     id: "12110355",
@@ -448,6 +547,8 @@ export const courses: Course[] = [
     prerequisites: ["12110236", "15010230"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الرابعة - الفصل الأول",
+    recommendedSemester: "السنة الرابعة - الفصل الأول",
   },
   {
     id: "12120205",
@@ -455,14 +556,17 @@ export const courses: Course[] = [
     prerequisites: ["12110236"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثانية - الفصل الثاني",
+    recommendedSemester: "السنة الثانية - الفصل الثاني",
   },
   {
     id: "12120206",
     name: "مختبر الكترونيات",
-    prerequisites: ["12110237"],
-    coPrerequisites: ["12120205"],
+    prerequisites: ["12110237", "12120205"],
     credits: 1,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثالثة - الفصل الأول",
+    recommendedSemester: "السنة الثالثة - الفصل الأول",
   },
   {
     id: "12120207",
@@ -471,13 +575,17 @@ export const courses: Course[] = [
     coPrerequisites: ["12120205"],
     credits: 3,
     category: "متطلب تخصص إجباري",
-  }, // Corrected
+    semester: "السنة الثانية - الفصل الثاني",
+    recommendedSemester: "السنة الثانية - الفصل الثاني",
+  },
   {
     id: "12120208",
     name: "مختبر تصميم الدوائر المنطقية",
     prerequisites: ["12120207"],
     credits: 1,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثالثة - الفصل الأول",
+    recommendedSemester: "السنة الثالثة - الفصل الأول",
   },
   {
     id: "12130302",
@@ -485,6 +593,8 @@ export const courses: Course[] = [
     prerequisites: ["15010230"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثالثة - الفصل الأول",
+    recommendedSemester: "السنة الثالثة - الفصل الأول",
   },
   {
     id: "12130303",
@@ -492,6 +602,8 @@ export const courses: Course[] = [
     prerequisites: ["15010102"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثالثة - الفصل الثاني",
+    recommendedSemester: "السنة الثالثة - الفصل الثاني",
   },
   {
     id: "12130350",
@@ -499,6 +611,8 @@ export const courses: Course[] = [
     prerequisites: ["12130302"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الرابعة - الفصل الثاني",
+    recommendedSemester: "السنة الرابعة - الفصل الثاني",
   },
   {
     id: "12130527",
@@ -506,6 +620,8 @@ export const courses: Course[] = [
     prerequisites: ["12130302"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثالثة - الفصل الثاني",
+    recommendedSemester: "السنة الثالثة - الفصل الثاني",
   },
   {
     id: "12140101",
@@ -513,6 +629,8 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 4,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الأولى - الفصل الأول",
+    recommendedSemester: "السنة الأولى - الفصل الأول",
     availableSemesters: ["first", "second", "summer"],
   },
   {
@@ -521,14 +639,18 @@ export const courses: Course[] = [
     prerequisites: ["12140101"],
     credits: 4,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الأولى - الفصل الثاني",
+    recommendedSemester: "السنة الأولى - الفصل الثاني",
     availableSemesters: ["second", "summer"],
   },
   {
     id: "12140203",
     name: "تركيب بيانات",
-    prerequisites: ["12140101"],
+    prerequisites: ["12140102"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثانية - الفصل الأول",
+    recommendedSemester: "السنة الثانية - الفصل الأول",
     availableSemesters: ["first", "summer"],
   },
   {
@@ -537,6 +659,8 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثانية - الفصل الأول",
+    recommendedSemester: "السنة الثانية - الفصل الأول",
     availableSemesters: ["first", "summer"],
   },
   {
@@ -545,6 +669,8 @@ export const courses: Course[] = [
     prerequisites: ["12140203"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثانية - الفصل الثاني",
+    recommendedSemester: "السنة الثانية - الفصل الثاني",
     availableSemesters: ["second"],
   },
   {
@@ -554,6 +680,8 @@ export const courses: Course[] = [
     coPrerequisites: ["12140203"],
     credits: 1,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثانية - الفصل الأول",
+    recommendedSemester: "السنة الثانية - الفصل الأول",
   },
   {
     id: "12140210",
@@ -561,6 +689,8 @@ export const courses: Course[] = [
     prerequisites: ["12140205"],
     credits: 1,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثالثة - الفصل الثاني",
+    recommendedSemester: "السنة الثالثة - الفصل الثاني",
     availableSemesters: ["second", "summer"],
   },
   {
@@ -569,6 +699,8 @@ export const courses: Course[] = [
     prerequisites: ["12140210", "12140414"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الرابعة - الفصل الأول",
+    recommendedSemester: "السنة الرابعة - الفصل الأول",
     availableSemesters: ["first", "summer"],
   },
   {
@@ -577,6 +709,8 @@ export const courses: Course[] = [
     prerequisites: ["12140203"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثالثة - الفصل الأول",
+    recommendedSemester: "السنة الثالثة - الفصل الأول",
     availableSemesters: ["first"],
   },
   {
@@ -585,6 +719,8 @@ export const courses: Course[] = [
     prerequisites: ["12140203"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثالثة - الفصل الثاني",
+    recommendedSemester: "السنة الثالثة - الفصل الثاني",
     availableSemesters: ["second"],
   },
   {
@@ -594,6 +730,8 @@ export const courses: Course[] = [
     coPrerequisites: ["12140312"],
     credits: 1,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثالثة - الفصل الثاني",
+    recommendedSemester: "السنة الثالثة - الفصل الثاني",
     availableSemesters: ["second"],
   },
   {
@@ -603,6 +741,8 @@ export const courses: Course[] = [
     coPrerequisites: ["12140309"],
     credits: 1,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثالثة - الفصل الأول",
+    recommendedSemester: "السنة الثالثة - الفصل الأول",
     availableSemesters: ["first"],
   },
   {
@@ -611,6 +751,8 @@ export const courses: Course[] = [
     prerequisites: ["12140418"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الرابعة - الفصل الثاني",
+    recommendedSemester: "السنة الرابعة - الفصل الثاني",
     availableSemesters: ["second"],
   },
   {
@@ -619,6 +761,8 @@ export const courses: Course[] = [
     prerequisites: ["12140414"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الرابعة - الفصل الأول",
+    recommendedSemester: "السنة الرابعة - الفصل الأول",
     availableSemesters: ["first"],
   },
   {
@@ -627,15 +771,18 @@ export const courses: Course[] = [
     prerequisites: ["12110316", "12120208"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثالثة - الفصل الثاني",
+    recommendedSemester: "السنة الثالثة - الفصل الثاني",
     availableSemesters: ["second"],
   },
   {
     id: "12140415",
     name: "مختبر المعالجات الدقيقة ولغة اسمبلي",
     prerequisites: ["12140414"],
-    coPrerequisites: [],
     credits: 1,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الرابعة - الفصل الأول",
+    recommendedSemester: "السنة الرابعة - الفصل الأول",
     availableSemesters: ["first"],
   },
   {
@@ -644,6 +791,8 @@ export const courses: Course[] = [
     prerequisites: ["12140309"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثالثة - الفصل الثاني",
+    recommendedSemester: "السنة الثالثة - الفصل الثاني",
     availableSemesters: ["second"],
   },
   {
@@ -652,6 +801,8 @@ export const courses: Course[] = [
     prerequisites: ["12140413"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الرابعة - الفصل الثاني",
+    recommendedSemester: "السنة الرابعة - الفصل الثاني",
     availableSemesters: ["second"],
   },
   {
@@ -660,6 +811,8 @@ export const courses: Course[] = [
     prerequisites: ["12140523"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الخامسة - الفصل الأول",
+    recommendedSemester: "السنة الخامسة - الفصل الأول",
     availableSemesters: ["first"],
   },
   {
@@ -669,6 +822,8 @@ export const courses: Course[] = [
     credits: 1,
     category: "متطلب تخصص إجباري",
     minCredits: 120,
+    semester: "السنة الخامسة - الفصل الأول",
+    recommendedSemester: "السنة الخامسة - الفصل الأول",
   },
   {
     id: "12140523",
@@ -676,7 +831,9 @@ export const courses: Course[] = [
     prerequisites: ["12140309", "12140312"],
     credits: 3,
     category: "متطلب تخصص إجباري",
-    availableSemesters: ["second"],
+    semester: "السنة الرابعة - الفصل الثاني",
+    recommendedSemester: "السنة الرابعة - الفصل الثاني",
+    availableSemesters: ["first", "second"],
   },
   {
     id: "12140524",
@@ -685,6 +842,9 @@ export const courses: Course[] = [
     credits: 3,
     category: "متطلب تخصص إجباري",
     minCredits: 120,
+    isGraduationProject: true,
+    semester: "السنة الخامسة - الفصل الثاني",
+    recommendedSemester: "السنة الخامسة - الفصل الثاني",
   },
   {
     id: "12140527",
@@ -692,6 +852,8 @@ export const courses: Course[] = [
     prerequisites: ["12130303", "12140312"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الخامسة - الفصل الثاني",
+    recommendedSemester: "السنة الخامسة - الفصل الثاني",
     availableSemesters: ["second", "summer"],
   },
   {
@@ -700,6 +862,8 @@ export const courses: Course[] = [
     prerequisites: ["12140204", "12140205"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الرابعة - الفصل الثاني",
+    recommendedSemester: "السنة الرابعة - الفصل الثاني",
     availableSemesters: ["first", "second", "summer"],
   },
   {
@@ -708,6 +872,8 @@ export const courses: Course[] = [
     prerequisites: ["12130303", "12140205"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الرابعة - الفصل الأول",
+    recommendedSemester: "السنة الرابعة - الفصل الأول",
     availableSemesters: ["first"],
   },
   {
@@ -716,6 +882,8 @@ export const courses: Course[] = [
     prerequisites: [],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الخامسة - الفصل الأول",
+    recommendedSemester: "السنة الخامسة - الفصل الأول",
   },
   {
     id: "15010229",
@@ -723,6 +891,8 @@ export const courses: Course[] = [
     prerequisites: ["15010102"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثانية - الفصل الأول",
+    recommendedSemester: "السنة الثانية - الفصل الأول",
   },
   {
     id: "15010230",
@@ -730,16 +900,20 @@ export const courses: Course[] = [
     prerequisites: ["15010229"],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الثانية - الفصل الثاني",
+    recommendedSemester: "السنة الثانية - الفصل الثاني",
   },
   {
     id: "15010325",
     name: "تحليل عددي",
-    prerequisites: ["15010102"],
+    prerequisites: [],
     credits: 3,
     category: "متطلب تخصص إجباري",
+    semester: "السنة الخامسة - الفصل الأول",
+    recommendedSemester: "السنة الخامسة - الفصل الأول",
   },
 
-  // متطلب تخصص اختياري
+  // متطلب تخصص اختياري (15 ساعة — 5 مساقات)
   {
     id: "12130415",
     name: "أنظمة الألياف الضوئية",
@@ -764,7 +938,7 @@ export const courses: Course[] = [
   {
     id: "12140505",
     name: "الحوسبة السحابية",
-    prerequisites: ["12140312"],
+    prerequisites: [],
     credits: 3,
     category: "متطلب تخصص اختياري",
   },
@@ -792,7 +966,7 @@ export const courses: Course[] = [
   {
     id: "12140528",
     name: "الحوسبة المتوازية",
-    prerequisites: ["12140308", "12140413"],
+    prerequisites: ["12140308|12140413"],
     credits: 3,
     category: "متطلب تخصص اختياري",
   },
@@ -813,7 +987,7 @@ export const courses: Course[] = [
   {
     id: "12140531",
     name: "أنظمة تشغيل متقدمة",
-    prerequisites: ["12140308"],
+    prerequisites: [],
     credits: 3,
     category: "متطلب تخصص اختياري",
   },
@@ -951,12 +1125,18 @@ export const coursesById = new Map<string, Course>(
 
 export const courseDependentsMap = new Map<string, string[]>();
 for (const course of courses) {
-  for (const prereq of course.prerequisites) {
-    const list = courseDependentsMap.get(prereq);
-    if (list) {
-      list.push(course.id);
-    } else {
-      courseDependentsMap.set(prereq, [course.id]);
+  for (const prereqRule of course.prerequisites) {
+    const prereqIds = String(prereqRule)
+      .split(/[/|]|\s+OR\s+/i)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const prereq of prereqIds) {
+      const list = courseDependentsMap.get(prereq);
+      if (list) {
+        if (!list.includes(course.id)) list.push(course.id);
+      } else {
+        courseDependentsMap.set(prereq, [course.id]);
+      }
     }
   }
 }

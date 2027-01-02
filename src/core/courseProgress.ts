@@ -1,5 +1,5 @@
 import type { Course } from "../data";
-import { TOTAL_CREDITS } from "../constants";
+import { TOTAL_CREDITS, courseRecommendedSemesters } from "../constants";
 import { normalizeArabicText } from "../utils";
 
 export const REMEDIAL_COURSE_ID = "15200099";
@@ -161,6 +161,18 @@ export function extractPrerequisiteIds(prereqRule: string): string[] {
       .filter(Boolean);
   }
   return [clean];
+}
+
+/**
+ * Formats a prerequisite rule (single course ID or OR-separated alternatives) into a readable Arabic label.
+ */
+export function formatPrerequisiteRule(
+  prereqRule: string,
+  resolveName?: (courseId: string) => string | undefined,
+): string {
+  const ids = extractPrerequisiteIds(prereqRule);
+  if (ids.length === 0) return prereqRule;
+  return ids.map((id) => resolveName?.(id) || id).join(" أو ");
 }
 
 /**
@@ -813,7 +825,11 @@ export interface YearProgressSummary {
  * Infers the academic year (1-5) from the course recommended semester or course code based on PTUK conventions.
  */
 export function inferCourseYear(course: Course): number {
-  const sem = course.semester || (course as any).recommendedSemester || "";
+  const sem =
+    course.semester ||
+    (course as any).recommendedSemester ||
+    courseRecommendedSemesters[course.id] ||
+    "";
   if (sem.includes("الخامسة") || sem.includes("الخامسه")) return 5;
   if (sem.includes("الرابعة") || sem.includes("الرابعه")) return 4;
   if (sem.includes("الثالثة") || sem.includes("الثالثه")) return 3;

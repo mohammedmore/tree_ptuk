@@ -84,16 +84,30 @@ export function useCoursesCatalogState({
     const buckets: ElectiveBucketSummary[] = [];
     Object.entries(categoryRequirements).forEach(([cat, reqCredits]) => {
       if (cat.includes("اختياري") && reqCredits > 0) {
-        const compCourses = courses.filter(
-          (c) => c.category === cat && completedCourses.has(c.id),
+        const catCourses = courses.filter((c) => c.category === cat);
+        const compCourses = catCourses.filter((c) =>
+          completedCourses.has(c.id),
         );
         const compCredits = compCourses.reduce((sum, c) => sum + c.credits, 0);
+        const typicalCredits =
+          catCourses.length > 0
+            ? Math.max(
+                1,
+                Math.min(
+                  ...catCourses
+                    .map((c) => c.credits)
+                    .filter((cr) => Number.isFinite(cr) && cr > 0),
+                ),
+              )
+            : cat.includes("جامعة")
+              ? 2
+              : 3;
         buckets.push({
           category: cat,
           requiredCredits: reqCredits,
           completedCredits: compCredits,
           completedCoursesCount: compCourses.length,
-          totalCoursesCount: Math.ceil(reqCredits / 3),
+          totalCoursesCount: Math.ceil(reqCredits / typicalCredits),
           isFulfilled: compCredits >= reqCredits,
         });
       }

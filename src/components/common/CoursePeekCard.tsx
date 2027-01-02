@@ -1,5 +1,6 @@
 import React from "react";
 import type { Course } from "../../data";
+import { extractPrerequisiteIds } from "../../core/courseProgress";
 import { BookOpen, Clock, Snowflake, Sun } from "lucide-react";
 import { cn } from "../../utils";
 
@@ -67,6 +68,13 @@ export const CoursePeekCard: React.FC<CoursePeekCardProps> = ({
         </div>
       </div>
 
+      {course.electiveGroup && (
+        <div className="text-[11px] text-[var(--text-2)] border-t border-[var(--line)] pt-1.5">
+          <span className="font-semibold">المجموعة: </span>
+          <span>{course.electiveGroup}</span>
+        </div>
+      )}
+
       {course.minCredits !== undefined && course.minCredits > 0 && (
         <div className="text-[11px] text-amber-700 dark:text-amber-400 border-t border-[var(--line)] pt-1.5 flex items-center justify-between font-medium">
           <span>تتطلب إنجاز {course.minCredits} س معتمدة</span>
@@ -106,15 +114,50 @@ export const CoursePeekCard: React.FC<CoursePeekCardProps> = ({
           <span className="font-semibold text-[var(--text-2)] block mb-1">
             المتطلبات السابقة:
           </span>
+          <div className="flex flex-wrap items-center gap-1">
+            {course.prerequisites.map((prereqRule) => {
+              const alternatives = extractPrerequisiteIds(prereqRule);
+              return (
+                <span
+                  key={prereqRule}
+                  className="inline-flex flex-wrap items-center gap-1"
+                >
+                  {alternatives.map((pId, idx) => (
+                    <React.Fragment key={pId}>
+                      {idx > 0 && (
+                        <span className="text-[10px] font-bold text-[var(--accent)]">
+                          أو
+                        </span>
+                      )}
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--sunken)] border border-[var(--line)] text-[10px] text-[var(--text)] font-medium inline-flex items-center gap-1">
+                        <span>{prerequisiteNames[pId] || pId}</span>
+                        <span className="text-[9px] font-mono text-[var(--text-3)]">
+                          ({pId})
+                        </span>
+                      </span>
+                    </React.Fragment>
+                  ))}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {course.coPrerequisites && course.coPrerequisites.length > 0 && (
+        <div className="text-[11px] text-[var(--text-3)] border-t border-[var(--line)] pt-1.5">
+          <span className="font-semibold text-[var(--text-2)] block mb-1">
+            المتطلبات المتزامنة:
+          </span>
           <div className="flex flex-wrap gap-1">
-            {course.prerequisites.map((pId) => (
+            {course.coPrerequisites.map((coId) => (
               <span
-                key={pId}
+                key={coId}
                 className="px-1.5 py-0.5 rounded bg-[var(--sunken)] border border-[var(--line)] text-[10px] text-[var(--text)] font-medium inline-flex items-center gap-1"
               >
-                <span>{prerequisiteNames[pId] || pId}</span>
+                <span>{prerequisiteNames[coId] || coId}</span>
                 <span className="text-[9px] font-mono text-[var(--text-3)]">
-                  ({pId})
+                  ({coId})
                 </span>
               </span>
             ))}

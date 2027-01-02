@@ -611,7 +611,7 @@ test("computeCriticalPath discovers the longest prerequisite bottleneck chain", 
 });
 
 test("calculateYearlyProgress accurately sums completed and total degree credits per academic year", () => {
-  const completed = new Set(["15010101", "15020101", "15200101"]); // Real catalog Year 1 courses (Calc 1, Physics 1, Palestine Issue)
+  const completed = new Set(["15010101", "15020101", "12140101"]); // Real catalog Year 1 courses (Calc 1, Physics 1, Programming 1)
   const yearly = calculateYearlyProgress(realCatalogCourses, completed);
 
   // 164-credit CSE engineering plan scales to 5 academic years
@@ -621,8 +621,8 @@ test("calculateYearlyProgress accurately sums completed and total degree credits
   const year5 = yearly[4];
   assert.ok(year1 && year4 && year5);
   assert.equal(year1.year, 1);
-  assert.ok(year1.totalCredits > 30);
-  assert.ok(year1.completedCredits >= 9);
+  assert.equal(year1.totalCredits, 30);
+  assert.equal(year1.completedCredits, 10);
   assert.ok(year1.percentage > 0 && year1.percentage <= 100);
 
   // Year 4 and Year 5 should have 0 completed initially

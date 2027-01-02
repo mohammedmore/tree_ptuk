@@ -15,22 +15,83 @@ const SEMESTER_HEADING_REGEX =
   /(?:الفصل\s*(?:الأول|الاول|الثاني|الصيفي|الدراسي)|\b(?:20\d{2}\s*[-/]\s*20\d{2})\b|الدورة\s*الصيفية)/i;
 
 function inferCategoryFromHeading(heading) {
-  const h = cleanText(heading);
+  const h = cleanText(heading).replace(/[إأآ]/g, "ا");
   if (!h) return "";
   if (h.includes("استدراكي")) return "متطلب استدراكي إجباري";
   if (h.includes("جامعة") && h.includes("اختياري")) return "متطلب جامعة اختياري";
-  if (h.includes("جامعة") && (h.includes("إجباري") || h.includes("اجباري")))
-    return "متطلب جامعة إجباري";
+  if (h.includes("جامعة") && h.includes("اجباري")) return "متطلب جامعة إجباري";
   if (h.includes("كلية") && h.includes("اختياري")) return "متطلب كلية اختياري";
-  if (h.includes("كلية") && (h.includes("إجباري") || h.includes("اجباري")))
-    return "متطلب كلية إجباري";
+  if (h.includes("كلية") && h.includes("اجباري")) return "متطلب كلية إجباري";
   if (h.includes("تخصص") && h.includes("اختياري")) return "متطلب تخصص اختياري";
-  if (h.includes("تخصص") && (h.includes("إجباري") || h.includes("اجباري")))
-    return "متطلب تخصص إجباري";
+  if (h.includes("تخصص") && h.includes("اجباري")) return "متطلب تخصص إجباري";
   if (h.includes("مساند")) return "متطلب مساند إجباري";
   if (h.includes("اختياري حر") || (h.includes("متطلب") && h.includes("حر")))
     return "متطلب اختياري حر";
   return "";
+}
+
+function extractHeadingCredits(heading) {
+  const text = cleanText(heading);
+  const match =
+    text.match(/(?:\(\s*)?(\d{1,3})(?:\s*\))?\s*(?:ساعة|ساعات|معتمدة|س\.م)/) ||
+    text.match(
+      /(?:ساعات|ساعة|المعتمدة|المطلوبة|س\.م)\s*[:：(\s]*(\d{1,3})/,
+    );
+  if (!match) return null;
+  const parsed = parseInt(match[1], 10);
+  return parsed >= 1 && parsed <= 180 ? parsed : null;
+}
+
+function recordCategoryCredits(categoryRequirements, category, credits) {
+  if (!category || !Number.isFinite(credits) || credits < 1 || credits > 180) {
+    return;
+  }
+  if (
+    category === "متطلب جامعة اختياري" &&
+    categoryRequirements[category] &&
+    credits <= 3
+  ) {
+    categoryRequirements[category] += credits;
+  } else {
+    categoryRequirements[category] = credits;
+  }
+}
+
+function extractPrerequisiteRules(rawText, selfCode) {
+  const text = cleanText(rawText);
+  if (!text) return [];
+  const rules = [];
+  const seen = new Set();
+
+  const orChainRegex =
+    /\(?\s*\b\d{6,8}\b\s*\)?(?:\s*(?:\||\/|\bOR\b|او|أو)\s*\(?\s*\b\d{6,8}\b\s*\)?)+/gi;
+  const remaining = text.replace(orChainRegex, (match) => {
+    const codes = Array.from(
+      new Set((match.match(/\b\d{6,8}\b/g) || []).filter((c) => c !== selfCode)),
+    );
+    if (codes.length >= 2) {
+      const rule = codes.join("|");
+      if (!seen.has(rule)) {
+        seen.add(rule);
+        rules.push(rule);
+      }
+    } else if (codes.length === 1 && !seen.has(codes[0])) {
+      seen.add(codes[0]);
+      rules.push(codes[0]);
+    }
+    return " ";
+  });
+
+  const standalone = (remaining.match(/\b\d{6,8}\b/g) || []).filter(
+    (c) => c !== selfCode,
+  );
+  for (const code of standalone) {
+    if (!seen.has(code)) {
+      seen.add(code);
+      rules.push(code);
+    }
+  }
+  return rules;
 }
 
 function isLikelyHtml(input) {
@@ -104,7 +165,7 @@ function parseHtmlDocument(html) {
 
   let totalDegreeCredits = 0;
   const totalMatch = bodyText.match(
-    /(?:مجموع\s*الساعات|إجمالي\s*الساعات|الساعات\s*المطلوبة\s*للتخرج)\s*[:：]?\s*(\d{2,3})/,
+    /(?:ساعات\s*الخطة|مجموع\s*الساعات|إجمالي\s*الساعات|اجمالي\s*الساعات|الساعات\s*المطلوبة\s*للتخرج)\s*[:：]?\s*(\d{2,3})/,
   );
   if (totalMatch) {
     totalDegreeCredits = parseInt(totalMatch[1], 10);
@@ -175,9 +236,13 @@ function parseHtmlDocument(html) {
 
     const detectedCategory = inferCategoryFromHeading(headingCandidate);
     if (detectedCategory) {
-      const crMatch = headingCandidate.match(/(\d{1,2})\s*(?:ساعة|ساعات|معتمدة)/);
-      if (crMatch) {
-        categoryRequirements[detectedCategory] = parseInt(crMatch[1], 10);
+      const headingCredits = extractHeadingCredits(headingCandidate);
+      if (headingCredits !== null) {
+        recordCategoryCredits(
+          categoryRequirements,
+          detectedCategory,
+          headingCredits,
+        );
       }
     }
 
@@ -306,14 +371,12 @@ function parseHtmlDocument(html) {
           seenPlanCodes.add(code);
           let prerequisites = [];
           if (colMap.prereq !== -1 && cells[colMap.prereq]) {
-            prerequisites = (
-              cells[colMap.prereq].match(/\b\d{6,8}\b/g) || []
-            ).filter((p) => p !== code);
-          } else {
-            const allCodes = joined.match(/\b\d{6,8}\b/g) || [];
-            prerequisites = Array.from(
-              new Set(allCodes.filter((p) => p !== code)),
+            prerequisites = extractPrerequisiteRules(
+              cells[colMap.prereq],
+              code,
             );
+          } else {
+            prerequisites = extractPrerequisiteRules(joined, code);
           }
           planCourses.push({
             id: code,
@@ -374,15 +437,12 @@ function parseCourseRowTokens(code, tokens) {
   let creditsFound = false;
   let grade = null;
   let name = "";
-  const extraCodes = [];
+  const prerequisites = extractPrerequisiteRules(
+    nonCodeTokens.join(" "),
+    code,
+  );
 
   for (const tok of nonCodeTokens) {
-    // Collect any additional 6-8 digit codes (prerequisites in plan rows)
-    const nestedCodes = tok.match(/\b\d{6,8}\b/g) || [];
-    for (const nc of nestedCodes) {
-      if (nc !== code) extraCodes.push(nc);
-    }
-
     if (!statusText && STATUS_REGEX.test(tok)) {
       const m = tok.match(STATUS_REGEX);
       statusText = m ? m[0] : tok;
@@ -431,7 +491,8 @@ function parseCourseRowTokens(code, tokens) {
         .replace(/\b\d{6,8}\b/g, " ")
         .replace(STATUS_REGEX, " ")
         .replace(/\b\d+(?:\.\d+)?\b/g, " ")
-        .replace(/[:：\-|/]+/g, " ")
+        .replace(/[:：\-|/()]+/g, " ")
+        .replace(/\b(?:او|أو|OR)\b/gi, " ")
         .replace(/\s+/g, " ")
         .trim();
       if (cleanedName.length >= 2) {
@@ -446,7 +507,7 @@ function parseCourseRowTokens(code, tokens) {
     credits,
     grade,
     statusText,
-    prerequisites: Array.from(new Set(extraCodes)),
+    prerequisites,
   };
 }
 
@@ -497,7 +558,7 @@ function parsePlainText(rawInput) {
 
   let totalDegreeCredits = 0;
   const totalMatch = normalizedFull.match(
-    /(?:مجموع\s*الساعات|إجمالي\s*الساعات|الساعات\s*المطلوبة\s*للتخرج)\s*[:：]?\s*(\d{2,3})/,
+    /(?:ساعات\s*الخطة|مجموع\s*الساعات|إجمالي\s*الساعات|اجمالي\s*الساعات|الساعات\s*المطلوبة\s*للتخرج)\s*[:：]?\s*(\d{2,3})/,
   );
   if (totalMatch) {
     totalDegreeCredits = parseInt(totalMatch[1], 10);
@@ -523,9 +584,13 @@ function parsePlainText(rawInput) {
     if (detectedCat && !/\b\d{6,8}\b/.test(trimmed)) {
       currentPlanCategory = detectedCat;
       inPlanSection = true;
-      const crMatch = trimmed.match(/(\d{1,2})\s*(?:ساعة|ساعات|معتمدة)/);
-      if (crMatch) {
-        categoryRequirements[detectedCat] = parseInt(crMatch[1], 10);
+      const headingCredits = extractHeadingCredits(trimmed);
+      if (headingCredits !== null) {
+        recordCategoryCredits(
+          categoryRequirements,
+          detectedCat,
+          headingCredits,
+        );
       }
       continue;
     }

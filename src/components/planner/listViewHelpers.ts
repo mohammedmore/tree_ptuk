@@ -1,8 +1,10 @@
 import {
   courseCommonNames,
   getRecommendedSemesterOfCourse,
+  type ElectiveSlotDef,
 } from "../../constants";
 import type { AdvisoryPlanResult } from "../../core/advisoryPlan";
+import { isDegreeCreditBearing } from "../../core/courseProgress";
 import type { Course } from "../../data";
 
 export type ListGroupBy = "category" | "semester";
@@ -106,10 +108,7 @@ export function buildCategoryItems(params: {
   advisoryPlan: AdvisoryPlanResult;
   activeMajorId?: string;
   semesterSlots: Record<string, string[]>;
-  electiveDefs: Record<
-    string,
-    { id: string; category: string; label: string; defaultCourseId: string }
-  >;
+  electiveDefs: Record<string, ElectiveSlotDef>;
   selectedElectives: Record<string, string>;
   completedCourses: ReadonlySet<string>;
   completedCreditsPerCategory: Record<string, number>;
@@ -160,10 +159,16 @@ export function buildCategoryItems(params: {
     ];
 
     totalCr = itemsList.reduce((sum, item) => {
-      if (item.type === "course") return sum + item.course.credits;
+      if (item.type === "course") {
+        return isDegreeCreditBearing(item.course)
+          ? sum + item.course.credits
+          : sum;
+      }
       const slotDef = electiveDefs[item.slotId];
       const matchingCourses = courses.filter(
-        (c) => c.category === slotDef?.category,
+        (c) =>
+          c.category === slotDef?.category &&
+          (!slotDef?.electiveGroup || c.electiveGroup === slotDef.electiveGroup),
       );
       const defaultCourse = slotDef
         ? coursesById.get(slotDef.defaultCourseId) || matchingCourses[0]
@@ -178,7 +183,9 @@ export function buildCategoryItems(params: {
           : selectedElectives[item.slotId];
       if (cId && completedCourses.has(cId)) {
         const course = coursesById.get(cId);
-        return sum + (course?.credits || 0);
+        if (course && isDegreeCreditBearing(course)) {
+          return sum + (course.credits || 0);
+        }
       }
       return sum;
     }, 0);

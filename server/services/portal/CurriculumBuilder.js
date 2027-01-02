@@ -8,7 +8,10 @@ import {
   upsertMajor,
   getCourses,
 } from "../../db.js";
-import { AI_CURRICULUM_COURSES } from "../../majorsData.js";
+import {
+  AI_CURRICULUM_COURSES,
+  CSE_CURRICULUM_COURSES,
+} from "../../majorsData.js";
 import {
   EDUGATE_PLAN_SOURCE,
   EDUGATE_LIVE_CURRICULUM_SOURCE,
@@ -51,9 +54,14 @@ export function applyTopologicalSemestersToCurriculum(courses, maxYears = 4) {
   courses.forEach((c) => {
     const prereqs = Array.isArray(c.prerequisites) ? c.prerequisites : [];
     prereqs.forEach((p) => {
-      const pId = String(p).trim();
-      if (courseMap.has(pId)) {
-        prereqGraph.get(c.id).push(pId);
+      const alternatives = String(p)
+        .split(/[/|]|\s+(?:OR|او|أو)\s+/i)
+        .map((id) => id.trim())
+        .filter(Boolean);
+      for (const pId of alternatives) {
+        if (courseMap.has(pId)) {
+          prereqGraph.get(c.id).push(pId);
+        }
       }
     });
   });
@@ -134,6 +142,19 @@ export function applyTopologicalSemestersToCurriculum(courses, maxYears = 4) {
 }
 
 export function extractCoursesFromDataTs() {
+  if (Array.isArray(CSE_CURRICULUM_COURSES) && CSE_CURRICULUM_COURSES.length > 0) {
+    return CSE_CURRICULUM_COURSES.map((course) => ({
+      ...course,
+      code: course.id,
+      prerequisites: Array.isArray(course.prerequisites)
+        ? [...course.prerequisites]
+        : [],
+      coPrerequisites: Array.isArray(course.coPrerequisites)
+        ? [...course.coPrerequisites]
+        : [],
+    }));
+  }
+
   try {
     const dataTsPath = join(__dirname, "..", "..", "..", "src", "data.ts");
     if (!existsSync(dataTsPath)) return [];
@@ -327,16 +348,15 @@ export function applyCurriculumPrerequisitesAndSemesters(
   const PREREQ_MAP = {
     12140102: ["12140101"],
     12140203: ["12140102"],
-    12140204: ["12140101"],
     12140205: ["12140203"],
-    12120207: ["12140101"],
     12120208: ["12120207"],
-    12110236: ["15020102"],
+    12110236: ["15010101", "15020102"],
     12110237: ["12110236"],
     12120205: ["12110236"],
+    12120206: ["12110237", "12120205"],
     12110316: ["12120207"],
     12140312: ["12140203"],
-    12140523: ["12140102"],
+    12140523: ["12140309", "12140312"],
     12110317: ["12120205"],
     19040113: ["19040112"],
     19030203: ["19040113"],
@@ -367,18 +387,18 @@ export function applyCurriculumPrerequisitesAndSemesters(
     19041491: ["19041306"],
     15010102: ["15010101"],
     15010229: ["15010102"],
-    15010230: ["15010102"],
-    15010325: ["15010229"],
+    15010230: ["15010229"],
     19041222: ["15010101"],
     15060101: ["15010101"],
     15020102: ["15020101"],
-    15020105: ["15020101"],
-    15020106: ["15020102"],
     15200106: ["15200099"],
     15200112: ["15200106"],
   };
 
   const isAi = majorId === "ai" || (majorName && majorName.includes("الذكاء"));
+  const isCse =
+    (majorId === "cse" || (majorName && majorName.includes("أنظمة الحاسوب"))) &&
+    !isAi;
   const workingCourses = [...courses];
   if (isAi) {
     const existingCodeSet = new Set(
@@ -399,26 +419,54 @@ export function applyCurriculumPrerequisitesAndSemesters(
     workingCourses.map((c) => String(c.id || c.code)),
   );
   const aiCourseMap = new Map(AI_CURRICULUM_COURSES.map((c) => [c.id, c]));
+  const cseCourseMap = new Map(CSE_CURRICULUM_COURSES.map((c) => [c.id, c]));
 
   return workingCourses.map((c) => {
     const code = String(c.id || c.code);
     const existingPrereqs = Array.isArray(c.prerequisites)
       ? [...c.prerequisites]
       : [];
+    const existingCoPrereqs = Array.isArray(c.coPrerequisites)
+      ? [...c.coPrerequisites]
+      : [];
     const aiTemplate = aiCourseMap.get(code);
+    const cseTemplate = isCse ? cseCourseMap.get(code) : undefined;
+    const majorTemplate = cseTemplate || aiTemplate;
 
-    const mapped = PREREQ_MAP[code] || aiTemplate?.prerequisites || [];
+    if (cseTemplate && Array.isArray(cseTemplate.coPrerequisites)) {
+      for (const coId of cseTemplate.coPrerequisites) {
+        if (courseCodesSet.has(coId) && !existingCoPrereqs.includes(coId)) {
+          existingCoPrereqs.push(coId);
+        }
+      }
+    }
+
+    const mapped =
+      (cseTemplate ? cseTemplate.prerequisites : PREREQ_MAP[code]) ||
+      aiTemplate?.prerequisites ||
+      [];
     for (const p of mapped) {
-      if (courseCodesSet.has(p) && !existingPrereqs.includes(p)) {
-        existingPrereqs.push(p);
+      const alternatives = String(p)
+        .split(/[/|]|\s+(?:OR|او|أو)\s+/i)
+        .map((id) => id.trim())
+        .filter(Boolean);
+      const validAlts = alternatives.filter((altId) =>
+        courseCodesSet.has(altId),
+      );
+      if (validAlts.length > 0) {
+        const normalizedRule = validAlts.join("|");
+        if (!existingPrereqs.includes(normalizedRule)) {
+          existingPrereqs.push(normalizedRule);
+        }
       }
     }
 
     const cName = c.name || "";
     if (
-      cName.includes("(2)") ||
-      cName.includes(" 2") ||
-      cName.includes("ثاني")
+      !cseTemplate &&
+      (cName.includes("(2)") ||
+        cName.includes(" 2") ||
+        cName.includes("ثاني"))
     ) {
       const baseName1 = cName.replace(/\(2\)| 2|ثاني|الثاني/g, "").trim();
       const p1 = workingCourses.find(
@@ -434,7 +482,11 @@ export function applyCurriculumPrerequisitesAndSemesters(
       }
     }
 
-    if (cName.includes("مختبر") || cName.includes("عملي")) {
+    if (
+      !cseTemplate &&
+      existingCoPrereqs.length === 0 &&
+      (cName.includes("مختبر") || cName.includes("عملي"))
+    ) {
       const baseLecture = cName.replace(/مختبر|عملي/g, "").trim();
       const lecture = workingCourses.find(
         (other) =>
@@ -448,7 +500,8 @@ export function applyCurriculumPrerequisitesAndSemesters(
       }
     }
 
-    let semester = c.semester || c.recommendedSemester || aiTemplate?.semester;
+    let semester =
+      c.semester || c.recommendedSemester || majorTemplate?.semester;
     if (!semester || !semester.includes("السنة")) {
       const level = code.length >= 6 ? parseInt(code.charAt(5), 10) : 1;
       const y = !Number.isNaN(level) && level >= 1 && level <= 5 ? level : 1;
@@ -463,7 +516,8 @@ export function applyCurriculumPrerequisitesAndSemesters(
         ][y] || "السنة الأولى";
 
       const hasPrereqInSameYear = existingPrereqs.some((p) => {
-        const pLevel = p.length >= 6 ? parseInt(p.charAt(5), 10) : 1;
+        const firstId = String(p).split(/[|/]/)[0].trim();
+        const pLevel = firstId.length >= 6 ? parseInt(firstId.charAt(5), 10) : 1;
         return pLevel === y;
       });
       const isSecondPart =
@@ -480,8 +534,18 @@ export function applyCurriculumPrerequisitesAndSemesters(
 
     return {
       ...c,
-      category: c.category || aiTemplate?.category || "متطلب تخصص إجباري",
+      category: c.category || majorTemplate?.category || "متطلب تخصص إجباري",
+      ...(c.electiveGroup || cseTemplate?.electiveGroup
+        ? { electiveGroup: c.electiveGroup || cseTemplate?.electiveGroup }
+        : {}),
+      ...(c.minCredits !== undefined || cseTemplate?.minCredits !== undefined
+        ? { minCredits: c.minCredits ?? cseTemplate?.minCredits }
+        : {}),
+      ...(c.isGraduationProject || cseTemplate?.isGraduationProject
+        ? { isGraduationProject: true }
+        : {}),
       prerequisites: existingPrereqs,
+      coPrerequisites: existingCoPrereqs,
       semester,
       recommendedSemester: semester,
     };

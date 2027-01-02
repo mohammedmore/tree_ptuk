@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import type { Course, ScheduleEntry } from "../../data";
 import {
+  extractPrerequisiteIds,
+  formatPrerequisiteRule,
   isCourseAvailable as defaultIsCourseAvailable,
   isPrerequisiteSatisfied,
 } from "../../core/courseProgress";
@@ -115,7 +117,7 @@ export const CourseRow: React.FC<CourseRowProps> = ({
   const lockExplanation = missingMinCredits
     ? `تتطلب إنجاز ${c.minCredits} س معتمدة (أنجزت ${currentDegreeCredits}/${c.minCredits})`
     : missingPrereqs.length > 0
-      ? `بانتظار متطلب: ${missingPrereqs.map((p) => coursesById.get(p)?.name || p).join("، ")}`
+      ? `بانتظار متطلب: ${missingPrereqs.map((p) => formatPrerequisiteRule(p, (id) => coursesById.get(id)?.name || id)).join("، ")}`
       : "مقفلة بانتظار متطلب";
 
   const courseTrackedItems = trackedList.filter((s) => s.courseCode === c.id);
@@ -305,28 +307,89 @@ export const CourseRow: React.FC<CourseRowProps> = ({
         </td>
 
         <td className="py-2 px-4 text-[13px] text-[var(--text-2)]">
-          {c.category || "متطلب تخصص"}
+          <div>{c.category || "متطلب تخصص"}</div>
+          {c.electiveGroup && (
+            <div className="text-[11px] text-[var(--text-3)] mt-0.5">
+              {c.electiveGroup}
+            </div>
+          )}
         </td>
 
         <td className="py-2 px-4 text-[13px] text-[var(--text-2)]">
-          {c.prerequisites && c.prerequisites.length > 0 ? (
+          {(c.prerequisites && c.prerequisites.length > 0) ||
+          (c.coPrerequisites && c.coPrerequisites.length > 0) ? (
             <div className="flex flex-wrap items-center gap-1">
-              {c.prerequisites.map((pId) => {
-                const pCourse = coursesById.get(pId);
-                const isPrereqPassed = isPrerequisiteSatisfied(
-                  pId,
-                  completedCourses,
+              {(c.prerequisites || []).map((prereqRule) => {
+                const alternatives = extractPrerequisiteIds(prereqRule);
+                return (
+                  <span
+                    key={prereqRule}
+                    className="inline-flex flex-wrap items-center gap-1"
+                  >
+                    {alternatives.map((pId, idx) => {
+                      const pCourse = coursesById.get(pId);
+                      const isPrereqPassed = completedCourses.has(pId);
+                      const isPrereqEq =
+                        isPrereqPassed && courseGrades?.[pId] === -1;
+                      return (
+                        <React.Fragment key={pId}>
+                          {idx > 0 && (
+                            <span className="text-[10px] font-bold text-[var(--accent)] px-0.5">
+                              أو
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onMouseEnter={(e) =>
+                              onShowPeek(
+                                pCourse || {
+                                  id: pId,
+                                  name: pId,
+                                  credits: 3,
+                                  category: "",
+                                  prerequisites: [],
+                                },
+                                e.currentTarget,
+                              )
+                            }
+                            onMouseLeave={onHidePeek}
+                            className={cn(
+                              "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] text-[11px] font-medium border transition-colors cursor-pointer",
+                              isPrereqEq
+                                ? "bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line-control)]"
+                                : isPrereqPassed
+                                  ? "bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/30"
+                                  : "bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line-control)] hover:border-[var(--text)]",
+                            )}
+                            title={pCourse?.name || pId}
+                          >
+                            {isPrereqEq ? (
+                              <GraduationCap size={11} aria-hidden="true" />
+                            ) : isPrereqPassed ? (
+                              <Check size={11} aria-hidden="true" />
+                            ) : (
+                              <Lock size={11} aria-hidden="true" />
+                            )}
+                            <span>{pCourse ? pCourse.name : pId}</span>
+                          </button>
+                        </React.Fragment>
+                      );
+                    })}
+                  </span>
                 );
-                const isPrereqEq = isPrereqPassed && courseGrades?.[pId] === -1;
+              })}
+              {(c.coPrerequisites || []).map((coId) => {
+                const coCourse = coursesById.get(coId);
+                const isCoPassed = completedCourses.has(coId);
                 return (
                   <button
-                    key={pId}
+                    key={`co-${coId}`}
                     type="button"
                     onMouseEnter={(e) =>
                       onShowPeek(
-                        pCourse || {
-                          id: pId,
-                          name: pId,
+                        coCourse || {
+                          id: coId,
+                          name: coId,
                           credits: 3,
                           category: "",
                           prerequisites: [],
@@ -336,23 +399,15 @@ export const CourseRow: React.FC<CourseRowProps> = ({
                     }
                     onMouseLeave={onHidePeek}
                     className={cn(
-                      "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] text-[11px] font-medium border transition-colors cursor-pointer",
-                      isPrereqEq
-                        ? "bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line-control)]"
-                        : isPrereqPassed
-                          ? "bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/30"
-                          : "bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line-control)] hover:border-[var(--text)]",
+                      "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] text-[11px] font-medium border border-dashed transition-colors cursor-pointer",
+                      isCoPassed
+                        ? "bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/40"
+                        : "bg-[var(--sunken)] text-[var(--text-2)] border-[var(--line-control)] hover:border-[var(--text)]",
                     )}
-                    title={pCourse?.name || pId}
+                    title={`متطلب متزامن: ${coCourse?.name || coId}`}
                   >
-                    {isPrereqEq ? (
-                      <GraduationCap size={11} aria-hidden="true" />
-                    ) : isPrereqPassed ? (
-                      <Check size={11} aria-hidden="true" />
-                    ) : (
-                      <Lock size={11} aria-hidden="true" />
-                    )}
-                    <span>{pCourse ? pCourse.name : pId}</span>
+                    <span>{coCourse ? coCourse.name : coId}</span>
+                    <span className="text-[10px] opacity-80">(متزامن)</span>
                   </button>
                 );
               })}
