@@ -139,31 +139,36 @@ export const PlanHeader: React.FC<PlanHeaderProps> = (props) => {
     );
 
   return (
-    <header className="bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] shrink-0">
-      <div className="min-h-[var(--toolbar-h)] px-4 sm:px-6 flex flex-wrap items-center gap-x-5 gap-y-1 py-1 md:py-0 md:h-[var(--toolbar-h)]">
-        <div className="flex items-center gap-4 min-w-0">
+    <header className="bg-[var(--bg-surface)]/95 border-b border-[var(--border-subtle)] shrink-0">
+      <div className="min-h-[44px] px-3 sm:px-5 flex flex-wrap items-center gap-x-4 gap-y-1.5 py-1.5 md:py-0 md:h-[46px]">
+        <div className="flex items-center gap-3 min-w-0">
           {activeMajorName && activeMajorName !== "تخصص الطالب" && (
-            <span className="text-[13px] font-medium text-[var(--text-primary)] truncate max-w-[200px]">
+            <span className="text-[13px] font-bold text-[var(--text-primary)] truncate max-w-[200px]">
               {activeMajorName}
             </span>
           )}
 
           <div
-            className="relative flex items-center gap-2 text-[12.5px] text-[var(--text-secondary)] whitespace-nowrap"
+            className="relative flex items-center gap-2 text-[12px] text-[var(--text-secondary)] whitespace-nowrap bg-[var(--sunken)]/70 border border-[var(--line)] rounded-full px-2.5 py-1"
             ref={detailsRef}
           >
-            <span className="tabular-nums privacy-sensitive">
-              {earnedCredits} / {totalDegreeCredits} س ·{" "}
-              <span dir="ltr">{progressPercent}%</span>
+            <span className="tabular-nums font-medium privacy-sensitive">
+              <strong className="text-[var(--text-primary)]">
+                {earnedCredits}
+              </strong>{" "}
+              / {totalDegreeCredits} س ·{" "}
+              <span dir="ltr" className="font-semibold text-[var(--accent)]">
+                {progressPercent}%
+              </span>
               {estimatedSemestersNeeded > 0 &&
                 ` · ~${estimatedSemestersNeeded} فصول`}
             </span>
             <span
               aria-hidden="true"
-              className="w-16 h-[3px] rounded-full bg-[var(--border-subtle)] overflow-hidden"
+              className="hidden sm:block w-14 h-1.5 rounded-full bg-[var(--line)] overflow-hidden"
             >
               <span
-                className="block h-full bg-[var(--accent-primary)]"
+                className="block h-full rounded-full bg-[var(--accent-primary)] transition-[width] duration-300"
                 style={{ width: `${progressPercent}%` }}
               />
             </span>
@@ -171,13 +176,13 @@ export const PlanHeader: React.FC<PlanHeaderProps> = (props) => {
               type="button"
               aria-expanded={showCategoryBreakdown}
               onClick={() => setShowCategoryBreakdown((prev) => !prev)}
-              className="text-[12.5px] text-[var(--accent-primary)] hover:underline cursor-pointer"
+              className="text-[11.5px] font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
             >
               التفاصيل
             </button>
 
             {showCategoryBreakdown && (
-              <div className="absolute start-0 top-full mt-1.5 w-[min(560px,90vw)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg shadow-[var(--shadow-pop)] z-50 p-4 space-y-3 text-start whitespace-normal">
+              <div className="absolute start-0 top-full mt-2 w-[min(560px,90vw)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl shadow-[var(--shadow-pop)] z-50 p-4 space-y-3 text-start whitespace-normal">
                 <section
                   aria-label="أهلية التدريب الميداني ومشروع التخرج"
                   className="flex flex-wrap items-center gap-x-4 gap-y-1"
@@ -238,11 +243,11 @@ export const PlanHeader: React.FC<PlanHeaderProps> = (props) => {
           />
         </div>
 
-        <div className="flex items-center gap-2 ms-auto">
+        <div className="flex items-center gap-1.5 ms-auto">
           <div
             role="group"
             aria-label="طريقة العرض"
-            className="hidden md:grid grid-cols-2 gap-0.5 p-0.5 rounded-md bg-[var(--bg-subtle)]"
+            className="hidden md:grid grid-cols-2 gap-0.5 p-0.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--line)]"
           >
             {(
               [
@@ -256,9 +261,9 @@ export const PlanHeader: React.FC<PlanHeaderProps> = (props) => {
                 aria-pressed={viewMode === opt.key}
                 onClick={() => setViewMode(opt.key)}
                 className={cn(
-                  "h-7 px-3 rounded text-[12.5px] transition-colors cursor-pointer",
+                  "h-7 px-3 rounded-md text-[12px] transition-colors cursor-pointer",
                   viewMode === opt.key
-                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-[var(--shadow-card)]"
+                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] font-bold shadow-[var(--shadow-card)]"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
                 )}
               >

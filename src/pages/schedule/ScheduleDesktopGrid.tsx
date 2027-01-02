@@ -63,20 +63,25 @@ export const ScheduleDesktopGrid: React.FC<ScheduleDesktopGridProps> = ({
   }, [scheduledList]);
 
   return (
-    <div className="hidden md:flex flex-col flex-1 p-4 sm:p-6 overflow-x-auto">
+    <div className="hidden md:flex flex-col flex-1 p-4 sm:p-5 overflow-x-auto">
       <div
         id="weekly-schedule-grid-container"
-        className="min-w-[750px] border border-[var(--line)] bg-[var(--surface)] rounded-[var(--r-surface)] overflow-hidden shadow-xs"
+        className="min-w-[750px] border border-[var(--line)] bg-[var(--surface)] rounded-2xl overflow-hidden shadow-[var(--shadow-card)]"
       >
         {/* Header Row */}
-        <div className="grid grid-cols-7 border-b border-[var(--line)] bg-[var(--sunken)]">
-          <div className="py-2.5 px-3 text-center text-[12px] text-[var(--text-2)] border-l border-[var(--line)] font-medium">
+        <div className="grid grid-cols-7 border-b border-[var(--line)] bg-[var(--sunken)]/80">
+          <div className="py-2.5 px-3 text-center text-[11.5px] text-[var(--text-3)] border-l border-[var(--line)] font-semibold">
             الوقت
           </div>
-          {DAYS.map((day) => (
+          {DAYS.map((day, idx) => (
             <div
               key={day}
-              className="py-2.5 px-3 text-center text-[13px] font-semibold text-[var(--text-2)] border-l last:border-l-0 border-[var(--line)]"
+              className={cn(
+                "py-2.5 px-3 text-center text-[13px] font-bold border-l last:border-l-0 border-[var(--line)]",
+                idx === currentDayIdx
+                  ? "text-[var(--accent)] bg-[var(--accent-soft)]/50"
+                  : "text-[var(--text-2)]",
+              )}
             >
               {day}
             </div>
@@ -88,11 +93,11 @@ export const ScheduleDesktopGrid: React.FC<ScheduleDesktopGridProps> = ({
           {hours.map((hour) => (
             <div
               key={hour}
-              className="grid grid-cols-7 h-20 border-b last:border-b-0 border-[var(--line)]"
+              className="grid grid-cols-7 h-20 border-b last:border-b-0 border-[var(--line)]/70"
             >
               <div
                 dir="ltr"
-                className="py-1 px-2 text-center text-[12px] text-[var(--text-2)] tabular-nums border-l border-[var(--line)] bg-[var(--sunken)] flex items-start justify-center font-mono"
+                className="py-1.5 px-2 text-center text-[11.5px] text-[var(--text-3)] tabular-nums border-l border-[var(--line)] bg-[var(--sunken)]/40 flex items-start justify-center font-mono"
               >
                 {String(hour).padStart(2, "0")}:00
               </div>
@@ -100,7 +105,10 @@ export const ScheduleDesktopGrid: React.FC<ScheduleDesktopGridProps> = ({
               {DAYS.map((_, dayIdx) => (
                 <div
                   key={dayIdx}
-                  className="border-l last:border-l-0 border-[var(--line)] relative"
+                  className={cn(
+                    "border-l last:border-l-0 border-[var(--line)]/70 relative",
+                    dayIdx === currentDayIdx && "bg-[var(--accent-soft)]/10",
+                  )}
                 />
               ))}
             </div>
@@ -126,33 +134,33 @@ export const ScheduleDesktopGrid: React.FC<ScheduleDesktopGridProps> = ({
                 data-section={item.entry.section}
                 style={{
                   position: "absolute",
-                  top: `${topPx + 2}px`,
-                  height: `${heightPx - 4}px`,
-                  right: `calc((100% / 7) * ${colIdx + 1})`,
-                  width: `calc(100% / 7 - 4px)`,
+                  top: `${topPx + 3}px`,
+                  height: `${heightPx - 6}px`,
+                  right: `calc((100% / 7) * ${colIdx + 1} + 2px)`,
+                  width: `calc(100% / 7 - 5px)`,
                 }}
                 className={cn(
-                  "rounded-[var(--r-control)] overflow-hidden transition-all duration-[var(--dur-2)]",
+                  "rounded-lg overflow-hidden transition-colors duration-150",
                   isConflict
                     ? "border border-dashed border-[var(--warn)] bg-[var(--warn-soft)]"
                     : isLive
                       ? cn(
-                          "border-2 border-emerald-600 ring-2 ring-emerald-500/30",
+                          "border-2 border-[var(--accent)] ring-2 ring-[var(--accent)]/25",
                           palette.bg,
-                          "shadow-md",
+                          "shadow-[var(--shadow-pop)]",
                         )
                       : cn(
-                          "border border-[var(--line-control)]/40",
+                          "border border-[var(--line)]",
                           palette.bg,
-                          "hover:brightness-95 dark:hover:brightness-110 shadow-xs",
+                          "hover:border-[var(--line-control)] shadow-[var(--shadow-card)]",
                         ),
                 )}
               >
                 {!isConflict && (
                   <div
                     className={cn(
-                      "absolute right-0 top-0 bottom-0 w-[3px] pointer-events-none",
-                      isLive ? "bg-emerald-600" : palette.bar,
+                      "absolute right-0 top-0 bottom-0 w-[3.5px] pointer-events-none",
+                      isLive ? "bg-[var(--accent)]" : palette.bar,
                     )}
                   />
                 )}

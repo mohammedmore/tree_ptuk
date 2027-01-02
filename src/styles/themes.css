@@ -298,114 +298,102 @@
 
   /* Dynamically calculated helper tokens */
   --sunken: color-mix(in srgb, var(--bg) 85%, var(--text) 15%);
-  --scrim: color-mix(in srgb, var(--text) 50%, transparent);
-  --text-2: color-mix(in srgb, var(--text) 72%, var(--bg));
-  --text-3: color-mix(in srgb, var(--text) 62%, var(--bg));
+  --scrim: color-mix(in oklab, var(--text) 48%, transparent);
+  --text-2: color-mix(in oklab, var(--text) 74%, var(--bg));
+  --text-3: color-mix(in oklab, var(--text) 56%, var(--bg));
   --text-on-accent: var(--bg);
-  --line-control: color-mix(in srgb, var(--line) 60%, var(--text));
-  --accent-hover: color-mix(in srgb, var(--accent) 85%, var(--text));
-  --accent-soft: color-mix(in srgb, var(--accent) 15%, var(--bg));
+  --line-control: color-mix(in oklab, var(--line) 64%, var(--text));
+  --accent-hover: color-mix(in oklab, var(--accent) 86%, var(--text));
+  --accent-soft: color-mix(in oklab, var(--accent) 14%, var(--bg));
   --warn: #8a5f10;
-  --warn-soft: color-mix(in srgb, var(--warn) 15%, var(--bg));
+  --warn-soft: color-mix(in oklab, var(--warn) 15%, var(--bg));
   --danger: #9e2a2b;
-  --danger-soft: color-mix(in srgb, var(--danger) 15%, var(--bg));
-  --shadow-pop: 0 4px 16px color-mix(in srgb, var(--text) 12%, transparent);
+  --danger-soft: color-mix(in oklab, var(--danger) 15%, var(--bg));
+  --shadow-pop: 0 8px 24px color-mix(in oklab, var(--text) 12%, transparent);
 
-  /* Timetable Colors Derived from Custom Palette */
-  --c1-bg: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  /* Timetable Colors Derived from Custom Palette (overridable individually) */
   --c1-bar: var(--accent);
-  --c2-bg: color-mix(in srgb, #3b82f6 14%, var(--surface));
+  --c1-bg: color-mix(in srgb, var(--accent) 14%, var(--surface));
   --c2-bar: #3b82f6;
-  --c3-bg: color-mix(in srgb, #10b981 14%, var(--surface));
+  --c2-bg: color-mix(in oklab, var(--c2-bar) 14%, var(--surface));
   --c3-bar: #10b981;
-  --c4-bg: color-mix(in srgb, #f59e0b 14%, var(--surface));
+  --c3-bg: color-mix(in oklab, var(--c3-bar) 14%, var(--surface));
   --c4-bar: #f59e0b;
-  --c5-bg: color-mix(in srgb, #8b5cf6 14%, var(--surface));
+  --c4-bg: color-mix(in oklab, var(--c4-bar) 14%, var(--surface));
   --c5-bar: #8b5cf6;
-  --c6-bg: color-mix(in srgb, #ec4899 14%, var(--surface));
+  --c5-bg: color-mix(in oklab, var(--c5-bar) 14%, var(--surface));
   --c6-bar: #ec4899;
+  --c6-bg: color-mix(in oklab, var(--c6-bar) 14%, var(--surface));
 }
 
 :root[data-theme="custom"][data-color-scheme="dark"] {
   color-scheme: dark;
-  --sunken: color-mix(in srgb, var(--bg) 80%, #000000 20%);
-  --scrim: rgb(0 0 0 / 0.7);
-  --text-on-accent: #000000;
+  --sunken: color-mix(in oklab, var(--bg) 82%, #000000 18%);
+  --scrim: rgb(0 0 0 / 0.72);
+  --text-on-accent: #0b0d0b;
   --warn: #d8a548;
-  --warn-soft: #382d16;
+  --warn-soft: color-mix(in oklab, var(--warn) 18%, var(--bg));
   --danger: #e07a68;
-  --danger-soft: #3d221d;
-  --shadow-pop: 0 4px 20px rgba(0, 0, 0, 0.5);
+  --danger-soft: color-mix(in oklab, var(--danger) 18%, var(--bg));
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.55);
 }
 
 :root[data-theme="custom"][data-color-scheme="light"] {
   color-scheme: light;
-  --sunken: color-mix(in srgb, var(--bg) 90%, #000000 10%);
+  --sunken: color-mix(in oklab, var(--bg) 92%, #000000 8%);
   --scrim: rgb(0 0 0 / 0.45);
   --text-on-accent: #ffffff;
   --warn: #8a5f10;
-  --warn-soft: #f9f1db;
+  --warn-soft: color-mix(in oklab, var(--warn) 14%, var(--bg));
   --danger: #9e2a2b;
-  --danger-soft: #fce8e8;
-  --shadow-pop: 0 4px 16px rgba(0, 0, 0, 0.08);
+  --danger-soft: color-mix(in oklab, var(--danger) 14%, var(--bg));
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.08);
 }
 
 /* ==========================================================================
-   Anti-AI Flat Architectural Overrides
-   Strict Rules:
-   - Zero gradients, glows, blurs, colored shadows, or animated entrances
-   - Flat surfaces separated by 1px borders
-   - Unified 8px border radius
+   Editorial Architectural Surface Polish & Native Control Harmony
    ========================================================================== */
-*,
-*::before,
-*::after {
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  text-shadow: none !important;
+html {
+  accent-color: var(--accent);
+  scrollbar-color: var(--line-control) transparent;
+}
+
+::selection {
+  background-color: var(--accent-soft);
+  color: var(--text);
 }
 
 body {
-  background: var(--bg) !important;
-  background-image: none !important;
+  background-color: var(--bg);
+  background-image: none;
 }
 
-.card,
-[class*="card"],
-[class*="panel"],
-[class*="surface"],
-[role="dialog"] {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+/* Respect user preference for reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
-.card:hover,
-[class*="card"]:hover {
-  border-color: var(--line-control);
-  transform: none !important;
-}
-
-/* Eliminate animated entrances and bouncy card/modal jumps */
-[class*="animate-in"],
-[class*="fade-in"],
-[class*="slide-in"],
-[class*="zoom-in"] {
-  animation: none !important;
-}
-
-/* Standardize 8px border radius on interactive controls */
-button:not([class*="rounded-none"]):not([class*="rounded-full"]),
-input:not([class*="rounded-none"]):not([class*="rounded-full"]),
-select:not([class*="rounded-none"]):not([class*="rounded-full"]),
-textarea:not([class*="rounded-none"]):not([class*="rounded-full"]) {
-  border-radius: 8px;
-}
-
-button:hover,
-a:hover {
-  transform: none !important;
+/* Windows Forced Colors (High Contrast) safe semantic fallbacks */
+@media (forced-colors: active) {
+  :root {
+    --bg: Canvas;
+    --surface: Canvas;
+    --sunken: Canvas;
+    --text: CanvasText;
+    --text-2: CanvasText;
+    --text-3: GrayText;
+    --line: CanvasText;
+    --line-control: ButtonBorder;
+    --accent: Highlight;
+    --text-on-accent: HighlightText;
+  }
 }
 
 :root {

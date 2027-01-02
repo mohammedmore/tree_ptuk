@@ -56,7 +56,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   return (
     <nav
       aria-label="التنقل الرئيسي للهاتف"
-      className="md:hidden fixed bottom-0 inset-x-0 h-[calc(58px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] bg-[var(--surface)] border-t border-[var(--line)] flex items-center justify-around px-1 z-[var(--z-sticky)]"
+      className="md:hidden fixed bottom-0 inset-x-0 h-[calc(60px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] bg-[var(--surface)]/95 backdrop-blur-md border-t border-[var(--line)] flex items-center justify-around px-1.5 z-[var(--z-sticky)]"
     >
       {MOBILE_NAV_ITEMS.map((item) => {
         const isLocked = item.route === "gpa" && FEATURE_FLAGS.gpaLocked;
@@ -71,9 +71,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               aria-disabled="true"
               title="المعدل والعلامات مغلق حالياً"
               aria-label={`${item.label} (مغلق حالياً)`}
-              className="flex-1 min-h-[44px] min-w-[44px] h-full flex flex-col items-center justify-center py-1 rounded-xl text-[11px] text-[var(--text-3)] opacity-55 cursor-not-allowed select-none"
+              className="flex-1 min-h-[44px] min-w-[44px] h-full flex flex-col items-center justify-center py-1 rounded-xl text-[11px] text-[var(--text-3)] opacity-50 cursor-not-allowed select-none"
             >
-              <div className="relative p-1 rounded-xl flex items-center justify-center">
+              <div className="relative p-1 rounded-lg flex items-center justify-center">
                 <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
                 <Lock
                   size={10}
@@ -94,21 +94,27 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             aria-label={item.label}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "flex-1 min-h-[44px] min-w-[44px] h-full flex flex-col items-center justify-center py-1 rounded-xl transition-all no-underline text-[11px] active:scale-95 select-none",
+              "relative flex-1 min-h-[44px] min-w-[44px] h-full flex flex-col items-center justify-center py-1 rounded-xl transition-colors no-underline text-[11px] active:scale-95 select-none",
               isActive
-                ? "text-[var(--accent)] font-bold font-semibold"
+                ? "text-[var(--accent)] font-bold"
                 : "text-[var(--text-2)] hover:text-[var(--text)] font-medium",
             )}
           >
+            {isActive && (
+              <span
+                aria-hidden="true"
+                className="absolute top-0 inset-x-1/2 -translate-x-1/2 w-6 h-[2.5px] rounded-full bg-[var(--accent)]"
+              />
+            )}
             <div
               className={cn(
-                "p-1 rounded-xl transition-all flex items-center justify-center",
-                isActive && "bg-[var(--accent)]/15 shadow-2xs",
+                "px-2.5 py-1 rounded-full transition-colors flex items-center justify-center",
+                isActive && "bg-[var(--accent-soft)]",
               )}
             >
               <Icon
                 size={17}
-                strokeWidth={isActive ? 2.5 : 1.75}
+                strokeWidth={isActive ? 2.25 : 1.75}
                 aria-hidden="true"
               />
             </div>

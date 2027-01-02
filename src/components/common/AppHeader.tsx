@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Lock, Menu, MoreHorizontal, Search } from "lucide-react";
+import { Menu, MoreHorizontal, Palette, Search } from "lucide-react";
 import { FEATURE_FLAGS } from "../../constants/featureFlags";
 import type { AppRoute } from "../../router";
 import { useUIStore } from "../../stores/useUIStore";
@@ -96,7 +96,26 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   }, [setIsToolsMenuOpen]);
 
   const isAr = language === "ar";
-  const navLinks = SIDEBAR_NAV_ITEMS;
+  const activeNav = SIDEBAR_NAV_ITEMS.find(
+    (item) => item.route === currentRoute,
+  );
+  const routeTitle = activeNav
+    ? isAr
+      ? activeNav.labelAr
+      : activeNav.labelEn
+    : currentRoute === "login"
+      ? isAr
+        ? "استيراد السجل الأكاديمي"
+        : "Import Academic Record"
+      : isAr
+        ? "بوابة التخطيط الأكاديمي"
+        : "PTUK Academic Planner";
+  const routeDescription = activeNav
+    ? isAr
+      ? activeNav.descriptionAr
+      : activeNav.descriptionEn
+    : null;
+  const ActiveIcon = activeNav?.icon;
   const studentLabel = studentName ?? (isAr ? "حسابي" : "Account");
   const themeLabel =
     themeMode === "dark"
@@ -136,8 +155,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
     "w-full h-8 px-3.5 text-start text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors flex items-center justify-between gap-2 cursor-pointer";
 
   return (
-    <header className="h-[var(--topbar-h)] bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] sticky top-0 z-[var(--z-sticky)] px-3 sm:px-5 flex items-center justify-between gap-4 select-none shrink-0">
-      <div className="flex items-center gap-3 lg:gap-6 min-w-0 h-full">
+    <header className="h-[46px] bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-subtle)] sticky top-0 z-[var(--z-sticky)] px-3 sm:px-5 flex items-center justify-between gap-3 select-none shrink-0">
+      <div className="flex items-center gap-2.5 min-w-0 h-full">
         <button
           type="button"
           onClick={onOpenMobileSidebar}
@@ -151,85 +170,68 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
         <a
           href="#/plan"
-          className="text-[15px] font-semibold text-[var(--text-primary)] whitespace-nowrap shrink-0"
+          className="md:hidden text-[14px] font-bold text-[var(--text-primary)] whitespace-nowrap shrink-0"
         >
           {isAr ? "خطتي · خضوري" : "PTUK Planner"}
         </a>
 
-        <nav
-          aria-label={isAr ? "التنقل الرئيسي" : "Primary navigation"}
-          className="hidden md:flex items-stretch gap-4 lg:gap-5 h-full min-w-0 overflow-x-auto [scrollbar-width:none]"
-        >
-          {navLinks.map((item) => {
-            const isLocked = item.route === "gpa" && FEATURE_FLAGS.gpaLocked;
-            const active = !isLocked && item.route === currentRoute;
-            const navLabel =
-              item.route === "plan"
-                ? isAr
-                  ? "الخطة"
-                  : "Plan"
-                : isAr
-                  ? item.labelAr
-                  : item.labelEn;
-            if (isLocked) {
-              return (
-                <button
-                  key={item.route}
-                  type="button"
-                  onClick={() =>
-                    showAppToast(
-                      isAr
-                        ? "قسم المعدل والعلامات مغلق حالياً."
-                        : "GPA & Grades is currently locked.",
-                    )
-                  }
-                  aria-disabled="true"
-                  title={
-                    isAr
-                      ? "قسم المعدل والعلامات مغلق حالياً"
-                      : "GPA & Grades is currently locked"
-                  }
-                  className="relative flex items-center gap-1 text-[13px] lg:text-[14px] whitespace-nowrap text-[var(--text-muted)] opacity-60 cursor-not-allowed"
-                >
-                  <Lock size={13} className="shrink-0" aria-hidden="true" />
-                  <span>{navLabel}</span>
-                </button>
-              );
-            }
-            return (
-              <a
-                key={item.route}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "relative flex items-center text-[13px] lg:text-[14px] whitespace-nowrap transition-colors",
-                  active
-                    ? "text-[var(--text-primary)] font-semibold after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-[var(--accent-primary)]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-                )}
-              >
-                {navLabel}
-              </a>
-            );
-          })}
-        </nav>
+        {/* Desktop Contextual Route Breadcrumb (single source of truth is AppSidebar) */}
+        <div className="hidden md:flex items-center gap-2.5 min-w-0">
+          {ActiveIcon && (
+            <span className="w-7 h-7 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
+              <ActiveIcon size={15} aria-hidden="true" />
+            </span>
+          )}
+          <div className="flex items-baseline gap-2 min-w-0">
+            <span className="text-[14px] font-bold text-[var(--text-primary)] truncate">
+              {routeTitle}
+            </span>
+            {routeDescription && (
+              <span className="hidden lg:inline text-[12px] text-[var(--text-muted)] truncate">
+                · {routeDescription}
+              </span>
+            )}
+          </div>
+        </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <button
           type="button"
           onClick={onOpenCommandPalette}
-          className="flex items-center gap-2 h-8 px-2.5 text-[13px] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer whitespace-nowrap"
+          className="flex items-center gap-2 h-8 px-2.5 text-[12.5px] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] rounded-lg bg-[var(--bg-subtle)]/70 hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer whitespace-nowrap"
           title={isAr ? "لوحة الأوامر السريعة" : "Quick Command Palette"}
           aria-label={isAr ? "بحث" : "Search"}
         >
           <Search size={14} className="shrink-0" />
           <span className="hidden sm:inline">
-            {isAr ? "بحث..." : "Search..."}
+            {isAr ? "بحث سريع..." : "Quick search..."}
           </span>
-          <kbd className="hidden md:inline-block kbd-desktop-only text-[10px] font-mono tabular-nums text-[var(--text-muted)]">
+          <kbd className="hidden lg:inline-block kbd-desktop-only px-1.5 py-0.5 text-[10px] font-mono tabular-nums text-[var(--text-muted)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded">
             Ctrl K
           </kbd>
+        </button>
+
+        {/* 1-Click Theme & Color Studio Trigger */}
+        <button
+          type="button"
+          onClick={onOpenThemeStudio}
+          className="flex items-center gap-1.5 h-8 px-2 sm:px-2.5 text-[12.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] rounded-lg bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer whitespace-nowrap"
+          title={
+            isAr
+              ? "استوديو الألوان — خصّص جميع ألوان الموقع"
+              : "Theme Studio — Customize all colors"
+          }
+          aria-label={isAr ? "استوديو الألوان" : "Theme Studio"}
+        >
+          <Palette size={14} className="text-[var(--accent)] shrink-0" />
+          <span className="hidden lg:inline">
+            {isAr ? "الألوان" : "Colors"}
+          </span>
+          <span
+            aria-hidden="true"
+            className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] border border-[var(--border-strong)] shrink-0"
+          />
         </button>
 
         {hasCurrentStudent ? (
@@ -237,7 +239,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             type="button"
             onClick={onOpenRecords}
             className={cn(
-              "hidden sm:flex items-center h-8 px-2.5 max-w-[160px] text-[13px] font-medium text-[var(--text-primary)] rounded-md hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer truncate",
+              "hidden sm:flex items-center h-8 px-2.5 max-w-[160px] text-[12.5px] font-semibold text-[var(--text-primary)] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer truncate",
               isPrivacyMasked && "blur-xs select-none",
             )}
             title={studentLabel}
@@ -248,7 +250,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           <button
             type="button"
             onClick={onLogin}
-            className="h-8 px-3 text-[13px] font-semibold rounded-md bg-[var(--accent-primary)] text-[var(--accent-primary-text)] hover:bg-[var(--accent-primary-hover)] transition-colors cursor-pointer whitespace-nowrap"
+            className="h-8 px-3 text-[12.5px] font-semibold rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-text)] hover:bg-[var(--accent-primary-hover)] transition-colors cursor-pointer whitespace-nowrap"
           >
             {isAr ? "استيراد من Edugate" : "Import Edugate"}
           </button>

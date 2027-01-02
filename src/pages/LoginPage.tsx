@@ -2,9 +2,12 @@ import React, { useState, useRef } from "react";
 import {
   AlertCircle,
   ClipboardPaste,
+  Compass,
   ExternalLink,
   FileUp,
+  KeyRound,
   Loader2,
+  ShieldCheck,
 } from "lucide-react";
 import { formatUserError, FormattedError } from "../utils/errorHandler";
 import {
@@ -158,25 +161,31 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   return (
     <main
       dir="rtl"
-      className="w-full min-h-[calc(100vh-52px)] bg-[var(--bg)] text-[var(--text)] flex justify-center px-4 pt-[var(--s-8)] pb-12"
+      className="w-full min-h-[calc(100dvh-46px)] bg-[var(--bg)] text-[var(--text)] flex items-start justify-center px-4 py-8 sm:py-12"
     >
-      <div className="w-full max-w-[440px] text-right flex flex-col">
-        <div className="mb-[var(--s-5)]">
-          <h1 className="text-[var(--fs-xl)] font-title text-[var(--text)] m-0">
-            استيراد سجلك وخطتك
+      <div className="w-full max-w-[520px] text-right flex flex-col gap-5">
+        {/* Editorial Hero Header */}
+        <header className="space-y-2.5">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--line)] text-[11.5px] font-semibold">
+            <ShieldCheck size={14} aria-hidden="true" />
+            <span>خصوصية كاملة · بدون كلمة مرور · يعمل على الجوال والكمبيوتر</span>
+          </div>
+          <h1 className="text-[24px] sm:text-[28px] font-bold font-title text-[var(--text)] tracking-tight m-0 leading-snug">
+            استيراد سجلك وخطتك الأكاديمية
           </h1>
-          <p className="text-[14px] text-[var(--text-2)] mt-1 mb-0">
-            بدون كلمة مرور أو تثبيت أي برامج — يعمل على الجوال والكمبيوتر
+          <p className="text-[14px] text-[var(--text-2)] m-0 leading-relaxed">
+            انسخ صفحة سجلك أو خطتك من بوابة Edugate لإنشاء خريطة تخرجك التفاعلية
+            وجداولك الفصلية خلال ثوانٍ.
           </p>
-        </div>
+        </header>
 
         <div aria-live="polite">
           {pageError && (
             <div
               role="alert"
-              className="mb-[var(--s-4)] p-3 rounded-[var(--r-control)] bg-[var(--danger-soft)] border-r-[3px] border-[var(--danger)] text-[var(--text)] text-[13px] leading-relaxed"
+              className="p-3.5 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger)]/30 border-r-[3px] border-r-[var(--danger)] text-[var(--text)] text-[13px] leading-relaxed"
             >
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-2.5">
                 <AlertCircle
                   size={16}
                   className="text-[var(--danger)] shrink-0 mt-0.5"
@@ -193,121 +202,151 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             data-feature-tour="login-form"
             onSubmit={handleImportSubmit}
             noValidate
-            className="rounded-[var(--r-surface)] bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5 space-y-4"
+            className="rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-5"
           >
             {/* Step 1: Open Edugate */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[13.5px] font-semibold text-[var(--text)]">
-                  1. انسخ صفحتك من بوابة خضوري
-                </span>
-                <a
-                  href="https://edugate.ptuk.edu.ps/faces/ui/login.xhtml"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--r-control)] bg-[var(--sunken)] hover:bg-[var(--line)] border border-[var(--line-control)] text-[12.5px] font-medium text-[var(--accent)] no-underline transition-colors shrink-0"
-                >
-                  <span>فتح Edugate</span>
-                  <ExternalLink size={13} aria-hidden="true" />
-                </a>
+            <div className="flex items-start gap-3">
+              <span
+                aria-hidden="true"
+                className="w-6 h-6 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-[12px] font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums"
+              >
+                1
+              </span>
+              <div className="flex-1 min-w-0 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[14px] font-bold text-[var(--text)]">
+                    انسخ صفحتك من بوابة خضوري
+                  </span>
+                  <a
+                    href="https://edugate.ptuk.edu.ps/faces/ui/login.xhtml"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--sunken)] hover:bg-[var(--line)] border border-[var(--line)] text-[12px] font-semibold text-[var(--accent)] no-underline transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-2"
+                  >
+                    <span>فتح Edugate</span>
+                    <ExternalLink size={13} aria-hidden="true" />
+                  </a>
+                </div>
+                <p className="m-0 text-[12.5px] text-[var(--text-2)] leading-relaxed">
+                  سجّل دخولك وافتح{" "}
+                  <strong className="text-[var(--text)]">السجل الأكاديمي</strong>{" "}
+                  أو{" "}
+                  <strong className="text-[var(--text)]">الخطة الدراسية</strong>
+                  ، ثم اختر{" "}
+                  <strong className="text-[var(--text)]">
+                    تحديد الكل ← نسخ
+                  </strong>
+                  .
+                </p>
               </div>
-              <p className="m-0 text-[12.5px] text-[var(--text-2)] leading-relaxed">
-                سجّل دخولك وافتح{" "}
-                <strong className="text-[var(--text)]">السجل الأكاديمي</strong>{" "}
-                أو <strong className="text-[var(--text)]">الخطة الدراسية</strong>،
-                ثم اضغط <strong>تحديد الكل ← نسخ</strong>.
-              </p>
             </div>
 
             <div className="h-px bg-[var(--line)]" />
 
             {/* Step 2: Paste or Upload */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <label
-                  htmlFor="edugate-paste-input"
-                  className="text-[13.5px] font-semibold text-[var(--text)]"
-                >
-                  2. الصق النص هنا
-                </label>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={handlePasteFromClipboard}
-                    disabled={isImporting}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--r-control)] bg-[var(--sunken)] hover:bg-[var(--line)] border border-[var(--line-control)] text-[12px] font-medium text-[var(--text)] cursor-pointer transition-colors disabled:opacity-50"
+            <div className="flex items-start gap-3">
+              <span
+                aria-hidden="true"
+                className="w-6 h-6 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-[12px] font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums"
+              >
+                2
+              </span>
+              <div className="flex-1 min-w-0 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label
+                    htmlFor="edugate-paste-input"
+                    className="text-[14px] font-bold text-[var(--text)]"
                   >
-                    <ClipboardPaste size={13} aria-hidden="true" />
-                    <span>لصق</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={isImporting}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--r-control)] bg-[var(--sunken)] hover:bg-[var(--line)] border border-[var(--line-control)] text-[12px] font-medium text-[var(--text-2)] hover:text-[var(--text)] cursor-pointer transition-colors disabled:opacity-50"
-                  >
-                    <FileUp size={13} aria-hidden="true" />
-                    <span>ملف HTML</span>
-                  </button>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".html,.htm,.txt,text/html,text/plain"
-                    onChange={handleFileUpload}
-                    className="hidden"
-                    aria-label="رفع صفحة Edugate محفوظة"
-                  />
+                    الصق النص أو ارفع الملف هنا
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handlePasteFromClipboard}
+                      disabled={isImporting}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--sunken)] hover:bg-[var(--line)] border border-[var(--line)] text-[12px] font-semibold text-[var(--text)] cursor-pointer transition-colors disabled:opacity-50"
+                    >
+                      <ClipboardPaste size={13} aria-hidden="true" />
+                      <span>لصق من الحافظة</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isImporting}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--surface)] hover:bg-[var(--sunken)] border border-[var(--line)] text-[12px] font-medium text-[var(--text-2)] hover:text-[var(--text)] cursor-pointer transition-colors disabled:opacity-50"
+                    >
+                      <FileUp size={13} aria-hidden="true" />
+                      <span>ملف HTML</span>
+                    </button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      name="edugateFile"
+                      accept=".html,.htm,.txt,text/html,text/plain"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                      aria-label="رفع صفحة Edugate محفوظة"
+                    />
+                  </div>
                 </div>
+
+                <textarea
+                  ref={textareaRef}
+                  id="edugate-paste-input"
+                  name="edugatePaste"
+                  rows={5}
+                  value={pastedContent}
+                  onChange={(e) => {
+                    setPastedContent(e.target.value);
+                    setUploadedFileName(null);
+                    if (inputError) setInputError("");
+                    if (pageError) setPageError(null);
+                  }}
+                  disabled={isImporting}
+                  spellCheck={false}
+                  aria-invalid={Boolean(inputError)}
+                  aria-describedby={inputError ? "paste-error" : undefined}
+                  placeholder="الصق النص المنسوخ من صفحة السجل الأكاديمي أو الخطة الدراسية هنا..."
+                  className="w-full p-3 rounded-xl bg-[var(--bg)] text-[var(--text)] text-[13.5px] leading-relaxed border border-[var(--line-control)] box-border resize-y transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-1 placeholder:text-[var(--text-3)]"
+                />
+
+                {uploadedFileName && (
+                  <p className="m-0 text-[12px] text-[var(--accent)] font-semibold flex items-center gap-1.5">
+                    <FileUp size={13} aria-hidden="true" />
+                    <span>تم تحميل الملف: {uploadedFileName}</span>
+                  </p>
+                )}
+
+                {inputError && (
+                  <p
+                    id="paste-error"
+                    role="alert"
+                    className="m-0 text-[12.5px] text-[var(--danger)] font-medium flex items-center gap-1.5"
+                  >
+                    <AlertCircle size={14} aria-hidden="true" />
+                    <span>{inputError}</span>
+                  </p>
+                )}
               </div>
-
-              <textarea
-                ref={textareaRef}
-                id="edugate-paste-input"
-                rows={5}
-                value={pastedContent}
-                onChange={(e) => {
-                  setPastedContent(e.target.value);
-                  setUploadedFileName(null);
-                  if (inputError) setInputError("");
-                  if (pageError) setPageError(null);
-                }}
-                disabled={isImporting}
-                aria-invalid={Boolean(inputError)}
-                aria-describedby={inputError ? "paste-error" : undefined}
-                placeholder="الصق النص المنسوخ من Edugate هنا..."
-                className="w-full p-3 rounded-[var(--r-control)] bg-[var(--bg)] text-[var(--text)] text-[13.5px] leading-relaxed border border-[var(--line-control)] box-border resize-y focus:outline-none focus:ring-2 focus:ring-[var(--accent)] placeholder:text-[var(--text-3)]"
-              />
-
-              {uploadedFileName && (
-                <p className="m-0 text-[12px] text-[var(--accent)] font-medium">
-                  تم تحميل الملف: {uploadedFileName}
-                </p>
-              )}
-
-              {inputError && (
-                <p
-                  id="paste-error"
-                  role="alert"
-                  className="m-0 text-[12.5px] text-[var(--danger)] font-medium"
-                >
-                  {inputError}
-                </p>
-              )}
             </div>
 
             <button
               type="submit"
               disabled={isImporting}
               aria-busy={isImporting}
-              className="w-full h-[var(--control-h)] px-4 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] font-semibold text-[15px] rounded-[var(--r-control)] transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full h-11 px-4 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] font-bold text-[14.5px] rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.99]"
             >
               {isImporting ? (
                 <>
-                  <Loader2 size={17} className="animate-spin" aria-hidden="true" />
-                  <span>جاري استيراد السجل والخطة...</span>
+                  <Loader2
+                    size={17}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
+                  <span>جاري تحليل واستيراد السجل والخطة...</span>
                 </>
               ) : (
-                <span>استيراد السجل والخطة</span>
+                <span>استيراد السجل وبناء الخطة</span>
               )}
             </button>
           </form>
@@ -328,19 +367,28 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           />
         )}
 
+        {/* Secondary Action Cards */}
         {!showRetrieveInline && (
-          <div
-            data-feature-tour="login-options"
-            className="mt-[var(--s-5)] flex items-center justify-between text-[13.5px]"
-          >
-            <div className="flex items-center gap-4">
+          <div data-feature-tour="login-options" className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={onContinueAsGuest}
-                className="text-[var(--text-2)] hover:text-[var(--text)] hover:underline p-0 bg-transparent border-0 cursor-pointer"
+                className="flex items-center gap-3 p-3.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--sunken)] hover:border-[var(--line-control)] text-start transition-colors cursor-pointer"
               >
-                تصفح كضيف
+                <span className="w-9 h-9 rounded-lg bg-[var(--sunken)] text-[var(--text-2)] flex items-center justify-center shrink-0">
+                  <Compass size={17} aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-bold text-[var(--text)]">
+                    تصفح كضيف
+                  </span>
+                  <span className="block text-[11.5px] text-[var(--text-3)] truncate">
+                    استكشف الخطط بدون استيراد
+                  </span>
+                </span>
               </button>
+
               <button
                 type="button"
                 onClick={() => {
@@ -348,19 +396,32 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   setPageError(null);
                   setRetrieveError("");
                 }}
-                className="text-[var(--text-2)] hover:text-[var(--text)] hover:underline p-0 bg-transparent border-0 cursor-pointer"
+                className="flex items-center gap-3 p-3.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--sunken)] hover:border-[var(--line-control)] text-start transition-colors cursor-pointer"
               >
-                استرجاع جدول برمز
+                <span className="w-9 h-9 rounded-lg bg-[var(--sunken)] text-[var(--text-2)] flex items-center justify-center shrink-0">
+                  <KeyRound size={17} aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-bold text-[var(--text)]">
+                    استرجاع جدول برمز
+                  </span>
+                  <span className="block text-[11.5px] text-[var(--text-3)] truncate">
+                    افتح خطة أو جدول مشارك
+                  </span>
+                </span>
               </button>
             </div>
-            <a
-              href="/privacy"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[12.5px] text-[var(--text-3)] hover:text-[var(--text-2)] no-underline hover:underline"
-            >
-              الخصوصية
-            </a>
+
+            <div className="flex items-center justify-center">
+              <a
+                href="/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[12px] text-[var(--text-3)] hover:text-[var(--text-2)] no-underline hover:underline"
+              >
+                سياسة الخصوصية وحماية البيانات
+              </a>
+            </div>
           </div>
         )}
       </div>

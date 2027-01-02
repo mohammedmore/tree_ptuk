@@ -325,24 +325,24 @@ export const GpaToolsAndSummary: React.FC<GpaToolsAndSummaryProps> = ({
         aria-label="ملخص المعدلات"
         className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4"
       >
-        <article className="min-w-0 p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line)] rounded-[var(--r-surface)] shadow-sm">
+        <article className="min-w-0 p-5 bg-[var(--surface)] border border-[var(--line)] rounded-2xl shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold text-[var(--text-2)]">
+            <span className="text-[13px] font-bold text-[var(--text-2)]">
               المعدل التراكمي الفعلي
             </span>
-            <span className="px-2 py-1 rounded-full bg-[var(--sunken)] text-[10px] text-[var(--text-2)] font-medium">
+            <span className="px-2.5 py-0.5 rounded-full bg-[var(--sunken)] border border-[var(--line)] text-[11px] text-[var(--text-2)] font-semibold">
               السجل الحالي
             </span>
           </div>
-          <div className="flex items-baseline gap-2 mt-3">
-            <span className="text-[var(--fs-figure)] font-semibold text-[var(--text)] tabular-nums leading-none privacy-sensitive">
+          <div className="flex items-baseline gap-2 mt-3.5">
+            <span className="text-[var(--fs-figure)] font-bold text-[var(--text)] tabular-nums leading-none privacy-sensitive tracking-tight">
               <span dir="ltr">
                 {cumulativeGPA > 0 ? `${cumulativeGPA.toFixed(2)}%` : "0.00%"}
               </span>
             </span>
           </div>
           <div
-            className="mt-4 w-full bg-[var(--sunken)] h-1.5 rounded-full overflow-hidden"
+            className="mt-4 w-full bg-[var(--sunken)] border border-[var(--line)] h-2 rounded-full overflow-hidden"
             role="progressbar"
             aria-label="نسبة المعدل التراكمي الفعلي"
             aria-valuemin={0}
@@ -350,34 +350,51 @@ export const GpaToolsAndSummary: React.FC<GpaToolsAndSummaryProps> = ({
             aria-valuenow={Math.min(100, Math.max(0, cumulativeGPA))}
           >
             <div
-              className="bg-[var(--accent)] h-full transition-all duration-[var(--dur-2)]"
+              className="bg-[var(--accent)] h-full rounded-full transition-[width] duration-300"
               style={{ width: `${Math.min(100, Math.max(0, cumulativeGPA))}%` }}
             />
           </div>
-          <p className="text-[13px] text-[var(--text-2)] tabular-nums mt-2 m-0">
-            {earnedCredits} من أصل {effectiveTotalCredits} ساعة منجزة (
-            {remainingCredits} ساعة متبقية)
+          <p className="text-[12.5px] text-[var(--text-2)] tabular-nums mt-2.5 m-0">
+            <strong className="text-[var(--text)]">{earnedCredits}</strong> من
+            أصل {effectiveTotalCredits} ساعة منجزة ({remainingCredits} ساعة
+            متبقية)
           </p>
         </article>
 
-        <article className="min-w-0 p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line)] rounded-[var(--r-surface)] shadow-sm">
+        <article className="min-w-0 p-5 bg-[var(--surface)] border border-[var(--line)] rounded-2xl shadow-[var(--shadow-card)]">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold text-[var(--text-2)]">
+            <span className="text-[13px] font-bold text-[var(--text-2)]">
               المعدل المتوقع
             </span>
-            <span className="px-2 py-1 rounded-full bg-[var(--accent-soft)] text-[10px] text-[var(--accent)] font-medium">
-              حسب خطتك
+            <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/25 text-[11px] text-[var(--accent)] font-semibold">
+              حسب محاكي «ماذا لو»
             </span>
           </div>
-          <div className="flex items-baseline gap-2 mt-3">
-            <span className="text-[var(--fs-figure)] font-semibold text-[var(--accent)] tabular-nums leading-none privacy-sensitive">
+          <div className="flex items-baseline gap-2.5 mt-3.5 flex-wrap">
+            <span className="text-[var(--fs-figure)] font-bold text-[var(--accent)] tabular-nums leading-none privacy-sensitive tracking-tight">
               <span dir="ltr">
                 {projectedGPA > 0 ? `${projectedGPA.toFixed(2)}%` : "0.00%"}
               </span>
             </span>
+            {cumulativeGPA > 0 &&
+              projectedGPA > 0 &&
+              Math.abs(projectedGPA - cumulativeGPA) >= 0.01 && (
+                <span
+                  dir="ltr"
+                  className={cn(
+                    "text-[12px] font-bold px-2 py-0.5 rounded-full tabular-nums border",
+                    projectedGPA >= cumulativeGPA
+                      ? "bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/25"
+                      : "bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--danger)]/25",
+                  )}
+                >
+                  {projectedGPA >= cumulativeGPA ? "+" : ""}
+                  {(projectedGPA - cumulativeGPA).toFixed(2)}%
+                </span>
+              )}
           </div>
           <div
-            className="mt-4 w-full bg-[var(--sunken)] h-1.5 rounded-full overflow-hidden"
+            className="mt-4 w-full bg-[var(--sunken)] border border-[var(--line)] h-2 rounded-full overflow-hidden"
             role="progressbar"
             aria-label="نسبة المعدل المتوقع"
             aria-valuemin={0}
@@ -385,20 +402,21 @@ export const GpaToolsAndSummary: React.FC<GpaToolsAndSummaryProps> = ({
             aria-valuenow={Math.min(100, Math.max(0, projectedGPA))}
           >
             <div
-              className="bg-[var(--accent)] h-full transition-all duration-[var(--dur-2)]"
+              className="bg-[var(--accent)] h-full rounded-full transition-[width] duration-300"
               style={{
                 width: `${Math.min(100, Math.max(0, projectedGPA))}%`,
               }}
             />
           </div>
-          <p className="text-[13px] text-[var(--text-2)] tabular-nums mt-2 m-0">
-            {projectedCredits} ساعة محتسبة إجمالاً
+          <p className="text-[12.5px] text-[var(--text-2)] tabular-nums mt-2.5 m-0">
+            <strong className="text-[var(--text)]">{projectedCredits}</strong>{" "}
+            ساعة محتسبة إجمالاً
             {projectedDeltaCredits > 0
               ? ` (+${projectedDeltaCredits} ساعة متوقعة)`
               : ""}
           </p>
           {cumulativeGPA >= 85 && projectedGPA < 85 && projectedGPA > 0 && (
-            <div className="mt-2.5 text-[11px] font-bold text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/25 px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+            <div className="mt-3 text-[11.5px] font-semibold text-[var(--danger)] bg-[var(--danger-soft)] border border-[var(--danger)]/30 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
               <AlertTriangle
                 size={13}
                 className="shrink-0"
@@ -411,12 +429,8 @@ export const GpaToolsAndSummary: React.FC<GpaToolsAndSummaryProps> = ({
             </div>
           )}
           {cumulativeGPA > 0 && cumulativeGPA < 85 && projectedGPA >= 85 && (
-            <div className="mt-2.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 rounded-lg flex items-center gap-1.5">
-              <TrendingUp
-                size={13}
-                className="shrink-0 text-amber-700 dark:text-amber-400"
-                aria-hidden="true"
-              />
+            <div className="mt-3 text-[11.5px] font-semibold text-[var(--accent)] bg-[var(--accent-soft)] border border-[var(--accent)]/30 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+              <TrendingUp size={13} className="shrink-0" aria-hidden="true" />
               <span>
                 سيناريو ممتاز: هذه الدرجات تؤهلك للحصول على منحة التفوق
                 الأكاديمي (85%+).

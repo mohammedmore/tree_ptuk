@@ -531,15 +531,57 @@ export class ThemeManager {
       "accent",
       "line",
     ];
-    for (const key of coreKeys) {
+    const extendedKeys: string[] = [
+      "sunken",
+      "text-2",
+      "text-3",
+      "text-on-accent",
+      "line-control",
+      "accent-hover",
+      "accent-soft",
+      "warn",
+      "warn-soft",
+      "danger",
+      "danger-soft",
+      "c1-bar",
+      "c1-bg",
+      "c2-bar",
+      "c2-bg",
+      "c3-bar",
+      "c3-bg",
+      "c4-bar",
+      "c4-bg",
+      "c5-bar",
+      "c5-bg",
+      "c6-bar",
+      "c6-bg",
+    ];
+
+    for (const key of [...coreKeys, ...extendedKeys]) {
       const val = tokens[key] || tokens[`--${key}`];
       if (val && typeof val === "string") {
         this.root.style.setProperty(`--${key}`, val.trim());
+      } else if (!coreKeys.includes(key as CustomTokenKey)) {
+        this.root.style.removeProperty(`--${key}`);
       }
     }
 
     const bg = tokens.bg || tokens["--bg"] || DEFAULT_CUSTOM_TOKENS.bg;
+    const accent =
+      tokens.accent || tokens["--accent"] || DEFAULT_CUSTOM_TOKENS.accent;
     const isDark = isColorDark(bg);
+
+    // Auto-select highest-contrast foreground for custom accent unless explicitly overridden
+    const explicitOnAccent =
+      tokens["text-on-accent"] || tokens["--text-on-accent"];
+    if (!explicitOnAccent && accent) {
+      const whiteContrast = calcContrastRatio("#FFFFFF", accent);
+      const darkContrast = calcContrastRatio("#111311", accent);
+      this.root.style.setProperty(
+        "--text-on-accent",
+        whiteContrast >= darkContrast ? "#FFFFFF" : "#111311",
+      );
+    }
 
     if (this.root.dataset) {
       this.root.dataset.colorScheme = isDark ? "dark" : "light";
@@ -553,8 +595,37 @@ export class ThemeManager {
     if (typeof document === "undefined" || !this.root || !this.root.style)
       return;
 
-    const coreKeys = ["bg", "surface", "text", "accent", "line"];
-    for (const key of coreKeys) {
+    const allKnownKeys = [
+      "bg",
+      "surface",
+      "text",
+      "accent",
+      "line",
+      "sunken",
+      "text-2",
+      "text-3",
+      "text-on-accent",
+      "line-control",
+      "accent-hover",
+      "accent-soft",
+      "warn",
+      "warn-soft",
+      "danger",
+      "danger-soft",
+      "c1-bar",
+      "c1-bg",
+      "c2-bar",
+      "c2-bg",
+      "c3-bar",
+      "c3-bg",
+      "c4-bar",
+      "c4-bg",
+      "c5-bar",
+      "c5-bg",
+      "c6-bar",
+      "c6-bg",
+    ];
+    for (const key of allKnownKeys) {
       this.root.style.removeProperty(`--${key}`);
     }
 

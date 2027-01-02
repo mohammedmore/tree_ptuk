@@ -190,10 +190,12 @@ const CourseNodeComponent = ({
       onClick={handleDetails}
       className={cn(
         "group relative flex flex-col justify-between gap-1 overflow-hidden select-none cursor-pointer box-border",
-        "w-[220px] h-[76px] min-h-[68px] pt-[10px] pr-[14px] pb-[10px] pl-[12px]",
-        "rounded-lg border bg-[var(--bg-surface)] shadow-[var(--shadow-card)]",
-        "transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]",
-        "hover:bg-[var(--bg-subtle)]",
+        "w-[220px] h-[78px] min-h-[70px] pt-[10px] pr-[15px] pb-[10px] pl-[12px]",
+        "rounded-xl border shadow-[var(--shadow-card)]",
+        isCompleted
+          ? "bg-[var(--accent-soft)]/35 hover:bg-[var(--accent-soft)]/55"
+          : "bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]",
+        "transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg)]",
         borderTone,
         isElective && !isCompleted && "border-dashed",
         isHighlighted && "z-20 ring-2 ring-[var(--accent-primary)]",
@@ -207,7 +209,7 @@ const CourseNodeComponent = ({
     >
       <div
         aria-hidden="true"
-        className={cn("absolute right-0 top-0 bottom-0 w-[3px]", statusBar)}
+        className={cn("absolute right-0 top-0 bottom-0 w-[3.5px]", statusBar)}
       />
 
       <Handle
@@ -275,10 +277,10 @@ const CourseNodeComponent = ({
             }
             aria-pressed={Boolean(isPinned)}
             className={cn(
-              "w-5 h-5 rounded flex items-center justify-center transition-colors cursor-pointer",
+              "w-5 h-5 rounded-md flex items-center justify-center transition-colors cursor-pointer",
               isPinned
                 ? "text-[var(--accent-primary)] bg-[var(--accent-soft)]"
-                : "text-[var(--text-muted)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]",
+                : "text-[var(--text-muted)] opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]",
             )}
           >
             <Pin size={11} className={cn(isPinned && "fill-current")} />
@@ -305,12 +307,12 @@ const CourseNodeComponent = ({
                     : "تحديد كمنجزة"
             }
             className={cn(
-              "w-5 h-5 rounded flex items-center justify-center transition-opacity cursor-pointer",
+              "w-5 h-5 rounded-md flex items-center justify-center transition-opacity cursor-pointer",
               isCompleted
-                ? "text-[var(--status-completed)] hover:bg-[var(--bg-hover)]"
+                ? "text-[var(--status-completed)] bg-[var(--accent-soft)] hover:bg-[var(--bg-hover)]"
                 : isLocked
                   ? "opacity-0 pointer-events-none"
-                  : "border border-[var(--border-strong)] text-transparent opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:text-[var(--status-completed)] hover:border-[var(--status-completed)]",
+                  : "border border-[var(--border-strong)] text-transparent opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 hover:text-[var(--status-completed)] hover:border-[var(--status-completed)]",
             )}
           >
             <Check size={12} strokeWidth={2.6} />

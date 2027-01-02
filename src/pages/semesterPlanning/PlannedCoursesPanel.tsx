@@ -258,29 +258,45 @@ export const PlannedCoursesPanel: React.FC<PlannedCoursesPanelProps> = ({
       </div>
 
       <div className="p-4 border-t border-[var(--line)] bg-[var(--surface)] space-y-3 shrink-0">
-        <div className="flex items-center justify-between">
-          <span
-            className={cn(
-              "text-[18px] font-bold tabular-nums",
-              isOverLimit
-                ? "text-rose-700 dark:text-rose-300"
-                : "text-[var(--text)]",
-            )}
-          >
-            الساعات: {currentPlannedCredits} من {creditLimit}
-          </span>
-          {isOverLimit && (
-            <span className="text-[12px] text-rose-700 dark:text-rose-300 font-semibold tabular-nums bg-rose-500/10 px-2 py-0.5 rounded-md">
-              تتجاوز الحد بـ {excessCredits} ساعات
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-baseline gap-1.5 tabular-nums">
+            <span
+              className={cn(
+                "text-[20px] font-bold leading-none",
+                isOverLimit ? "text-[var(--danger)]" : "text-[var(--text)]",
+              )}
+            >
+              {currentPlannedCredits}
+            </span>
+            <span className="text-[13px] font-medium text-[var(--text-2)]">
+              / {creditLimit} ساعة معتمدة
+            </span>
+          </div>
+
+          {isOverLimit ? (
+            <span className="inline-flex items-center gap-1 text-[11.5px] text-[var(--danger)] font-semibold tabular-nums bg-[var(--danger-soft)] border border-[var(--danger)]/30 px-2.5 py-0.5 rounded-full">
+              <AlertTriangle size={12} aria-hidden="true" />
+              <span>تجاوز بـ {excessCredits} س</span>
+            </span>
+          ) : (
+            <span className="text-[11.5px] text-[var(--text-2)] font-medium tabular-nums bg-[var(--sunken)] border border-[var(--line)] px-2.5 py-0.5 rounded-full">
+              متبقي {Math.max(0, creditLimit - currentPlannedCredits)} س
             </span>
           )}
         </div>
 
-        <div className="w-full h-1.5 bg-[var(--line)] rounded-full overflow-hidden">
+        <div
+          role="progressbar"
+          aria-label="حمل الساعات المخططة للفصل"
+          aria-valuenow={currentPlannedCredits}
+          aria-valuemin={0}
+          aria-valuemax={creditLimit}
+          className="w-full h-2 bg-[var(--sunken)] border border-[var(--line)] rounded-full overflow-hidden"
+        >
           <div
             className={cn(
-              "h-full rounded-full transition-all duration-300",
-              isOverLimit ? "bg-rose-600" : "bg-[var(--accent)]",
+              "h-full rounded-full transition-[width] duration-300",
+              isOverLimit ? "bg-[var(--danger)]" : "bg-[var(--accent)]",
             )}
             style={{
               width: `${Math.min(100, Math.round((currentPlannedCredits / Math.max(1, creditLimit)) * 100))}%`,
@@ -289,11 +305,11 @@ export const PlannedCoursesPanel: React.FC<PlannedCoursesPanelProps> = ({
         </div>
 
         {currentPlannedCredits > 0 && (
-          <div className="flex items-center justify-between text-[12px] bg-[var(--sunken)]/60 px-3 py-1.5 rounded-lg border border-[var(--line-control)] text-[var(--text-2)]">
-            <span>الرسوم التقديرية للفصل:</span>
-            <span className="font-semibold text-[var(--text)] tabular-nums">
+          <div className="flex items-center justify-between text-[12px] bg-[var(--sunken)]/70 px-3 py-2 rounded-xl border border-[var(--line)] text-[var(--text-2)]">
+            <span>الرسوم التقديرية للفصل</span>
+            <span className="font-bold text-[var(--text)] tabular-nums">
               {estimatedTuition.totalJOD} د.أ{" "}
-              <span className="text-[11px] font-normal text-[var(--text-2)]">
+              <span className="text-[11px] font-normal text-[var(--text-3)]">
                 (~{estimatedTuition.totalILS} ₪)
               </span>
             </span>
@@ -303,7 +319,7 @@ export const PlannedCoursesPanel: React.FC<PlannedCoursesPanelProps> = ({
         <button
           type="button"
           onClick={handleCommitSemester}
-          className="w-full min-h-[var(--control-h)] px-4 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] font-semibold text-[14px] rounded-[var(--r-control)] transition-colors cursor-pointer flex items-center justify-center gap-2"
+          className="w-full h-10 px-4 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] font-bold text-[13.5px] rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-2 active:scale-[0.99]"
         >
           <span>تثبيت الفصل والانتقال للتالي</span>
           <ChevronLeft size={16} />

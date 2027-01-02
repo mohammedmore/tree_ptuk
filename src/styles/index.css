@@ -56,6 +56,7 @@
   --color-accent-border: var(--accent);
   --accent-primary: var(--accent);
   --accent-primary-hover: var(--accent-hover);
+  --accent-primary-text: var(--text-on-accent);
   --accent-contrast: var(--text-on-accent);
   --accent-secondary: var(--accent-hover);
   --shadow-elevation: none;

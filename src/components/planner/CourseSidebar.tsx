@@ -146,7 +146,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
   return (
     <>
       <div
-        className="fixed inset-0 z-40 bg-[var(--scrim)]/60 md:hidden"
+        className="fixed inset-0 z-40 bg-[var(--scrim)]/65 backdrop-blur-[2px] md:hidden"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -160,14 +160,14 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
         tabIndex={-1}
         className={cn(
           "bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] flex flex-col z-50 transition-all duration-[var(--dur-2)]",
-          "md:w-[360px] md:h-full md:overflow-y-auto md:static",
-          "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[85vh] max-md:rounded-t-lg max-md:border-t max-md:border-r-0 max-md:shadow-[var(--shadow-pop)] max-md:overflow-hidden",
+          "md:w-[372px] md:h-full md:overflow-y-auto md:static",
+          "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[85dvh] max-md:rounded-t-2xl max-md:border-t max-md:border-r-0 max-md:shadow-[var(--shadow-pop)] max-md:overflow-hidden",
         )}
       >
-        <div className="w-10 h-1 bg-[var(--border-strong)] rounded-full mx-auto mt-2.5 mb-0.5 md:hidden" />
+        <div className="w-10 h-1 bg-[var(--border-strong)] rounded-full mx-auto mt-2.5 mb-0.5 md:hidden shrink-0" />
 
-        <div className="p-4 border-b border-[var(--border-subtle)] flex items-start justify-between gap-3">
-          <h2 className="text-[17px] font-semibold text-[var(--text-primary)] leading-snug m-0">
+        <div className="p-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-sm sticky top-0 z-10 flex items-start justify-between gap-3 shrink-0">
+          <h2 className="text-[16.5px] font-bold text-[var(--text-primary)] leading-snug m-0">
             {course.name}
           </h2>
           <div className="flex items-center gap-1 shrink-0">

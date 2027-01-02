@@ -93,45 +93,44 @@ export const ScheduleHeader: React.FC<ScheduleHeaderProps> = ({
   };
 
   return (
-    <header className="px-4 sm:px-6 py-4 border-b border-[var(--line)] bg-[var(--bg)] shrink-0">
+    <header className="px-4 sm:px-6 py-3.5 border-b border-[var(--line)] bg-[var(--surface)] shrink-0">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="text-[26px] font-semibold text-[var(--text)] font-['Noto_Naskh_Arabic',serif] leading-tight">
-            الجدول الأسبوعي
-          </h1>
-          <div className="flex flex-wrap items-center gap-2 mt-1">
-            <span className="text-[12.5px] text-[var(--text-2)]">
-              آخر تحديث للشعب: {syncTimeText}
-            </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-[20px] sm:text-[22px] font-bold text-[var(--text)] font-['Noto_Naskh_Arabic',serif] leading-tight m-0">
+              الجدول الأسبوعي
+            </h1>
             {scheduledCount > 0 && (
               <>
-                <span className="text-[12px] text-[var(--text-2)]">•</span>
-                <span className="text-[11.5px] px-2 py-0.5 rounded-full bg-[var(--sunken)] text-[var(--text-2)] border border-[var(--line)]">
-                  {scheduledCount} أوقات محاضرات
+                <span className="text-[11.5px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--sunken)] text-[var(--text-2)] border border-[var(--line)] tabular-nums">
+                  {scheduledCount} محاضرات
                 </span>
                 <span
                   className={cn(
-                    "text-[11.5px] px-2 py-0.5 rounded-full border font-medium",
+                    "text-[11.5px] px-2.5 py-0.5 rounded-full border font-semibold tabular-nums",
                     gapStats.totalGaps === 0
-                      ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/20"
+                      ? "bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--line)]"
                       : gapStats.totalGaps <= 3
-                        ? "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20"
-                        : "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/20",
+                        ? "bg-[var(--sunken)] text-[var(--text)] border-[var(--line)]"
+                        : "bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]/30",
                   )}
                 >
-                  أوقات الفراغ: {gapStats.totalGaps} س • {gapStats.rating}
+                  الفراغات: {gapStats.totalGaps} س · {gapStats.rating}
                 </span>
               </>
             )}
           </div>
+          <p className="text-[12px] text-[var(--text-3)] mt-1 m-0">
+            آخر تحديث للشعب: {syncTimeText}
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="اختر الفصل الدراسي"
             value={selectedSemester}
             onChange={(e) => onChangeSemester(e.target.value)}
-            className="h-[var(--control-h)] px-3 text-[13px] bg-[var(--surface)] border border-[var(--line-control)] rounded-[var(--r-control)] text-[var(--text)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer"
+            className="h-9 px-3 text-[13px] font-medium bg-[var(--bg)] border border-[var(--line-control)] rounded-lg text-[var(--text)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] cursor-pointer"
           >
             {SEMESTERS.map((s) => (
               <option key={s} value={s}>
@@ -144,11 +143,11 @@ export const ScheduleHeader: React.FC<ScheduleHeaderProps> = ({
             type="button"
             id="smart-schedule-solver-btn"
             onClick={onOpenSolver}
-            className="min-h-[var(--control-h)] px-3 text-[13px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)] border border-[var(--accent)] rounded-[var(--r-control)] transition-colors cursor-pointer flex items-center gap-1.5"
+            className="h-9 px-3.5 text-[13px] font-bold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--text-on-accent)] rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 shadow-[var(--shadow-card)]"
             title="توليد وحل الجداول واختيار الشعب المفضلة"
           >
             <LayoutGrid size={14} aria-hidden="true" />
-            <span>إنشاء جدول</span>
+            <span>إنشاء جدول ذكي</span>
           </button>
 
           <div className="relative" ref={exportMenuRef}>
@@ -162,11 +161,11 @@ export const ScheduleHeader: React.FC<ScheduleHeaderProps> = ({
                 setIsExportMenuOpen((prev) => !prev);
               }}
               disabled={scheduledCount === 0}
-              className="min-h-[var(--control-h)] px-3 text-[13px] font-medium text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line-control)] rounded-[var(--r-control)] bg-[var(--surface)] hover:bg-[var(--sunken)] transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="h-9 px-3 text-[13px] font-medium text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line)] rounded-lg bg-[var(--bg)] hover:bg-[var(--sunken)] transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
               title="خيارات تصدير الجدول (صورة، تقويم، طباعة)"
             >
               <Download size={14} aria-hidden="true" />
-              <span>تصدير الجدول</span>
+              <span>تصدير</span>
               <ChevronDown
                 size={13}
                 aria-hidden="true"
@@ -180,7 +179,7 @@ export const ScheduleHeader: React.FC<ScheduleHeaderProps> = ({
             {isExportMenuOpen && (
               <div
                 role="menu"
-                className="absolute left-0 top-full mt-1.5 w-52 bg-[var(--surface)] border border-[var(--line-control)] rounded-xl shadow-lg z-50 py-1 divide-y divide-[var(--line)] animate-in fade-in zoom-in-95 duration-100"
+                className="absolute left-0 top-full mt-1.5 w-52 bg-[var(--surface)] border border-[var(--line)] rounded-xl shadow-[var(--shadow-pop)] z-50 py-1 divide-y divide-[var(--line)]"
               >
                 <div className="p-1 space-y-0.5">
                   <button
@@ -261,15 +260,19 @@ export const ScheduleHeader: React.FC<ScheduleHeaderProps> = ({
       </div>
 
       {/* Drafts Toolbar Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--line)] mt-3">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-[var(--line)] mt-3">
+        <div
+          role="group"
+          aria-label="مسودات الجدول"
+          className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 snap-x snap-proximity [scrollbar-width:none]"
+        >
           <span className="text-xs font-bold text-[var(--text-2)] flex items-center gap-1.5 shrink-0 ml-1">
             <Bookmark
               size={13}
               aria-hidden="true"
-              className="text-amber-700 dark:text-amber-400"
+              className="text-[var(--accent)]"
             />
-            <span>مسودات الجدول:</span>
+            <span>المسودات:</span>
           </span>
 
           {drafts.map((d) => {
@@ -280,10 +283,10 @@ export const ScheduleHeader: React.FC<ScheduleHeaderProps> = ({
               <div
                 key={d.id}
                 className={cn(
-                  "h-8 px-2.5 rounded-lg border text-xs flex items-center gap-1.5 transition-all shrink-0",
+                  "snap-start h-8 px-2.5 rounded-lg border text-xs flex items-center gap-1.5 transition-colors shrink-0",
                   isActive
-                    ? "bg-[var(--accent)] text-[var(--text-on-accent)] border-[var(--accent)] font-bold shadow-2xs"
-                    : "bg-[var(--surface)] border-[var(--line-control)] text-[var(--text-2)] hover:text-[var(--text)]",
+                    ? "bg-[var(--accent)] text-[var(--text-on-accent)] border-[var(--accent)] font-bold shadow-[var(--shadow-card)]"
+                    : "bg-[var(--bg)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] hover:border-[var(--line-control)]",
                 )}
               >
                 {isEditing ? (
@@ -298,11 +301,12 @@ export const ScheduleHeader: React.FC<ScheduleHeaderProps> = ({
                       if (e.key === "Escape") setEditingDraftId(null);
                     }}
                     onBlur={() => commitDraftRename(d.id)}
-                    className="w-24 h-6 px-1.5 rounded text-xs text-black bg-white outline-none"
+                    className="w-24 h-6 px-1.5 rounded text-xs text-[var(--text)] bg-[var(--surface)] border border-[var(--line)] outline-none"
                   />
                 ) : (
                   <button
                     type="button"
+                    aria-pressed={isActive}
                     onClick={() => onSelectDraft(d.id)}
                     className="flex items-center gap-1.5 cursor-pointer"
                     title="التبديل إلى هذه المسودة"

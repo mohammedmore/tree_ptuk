@@ -24,7 +24,7 @@ export const SemesterPlanningPage: React.FC<SemesterPlanningPageProps> = (
   return (
     <div
       dir="rtl"
-      className="w-full min-h-[calc(100dvh-52px)] md:h-[calc(100dvh-52px)] md:overflow-hidden bg-[var(--bg)] flex flex-col text-[var(--text)]"
+      className="w-full min-h-[calc(100dvh-46px)] md:h-[calc(100dvh-46px)] md:overflow-hidden bg-[var(--bg)] flex flex-col text-[var(--text)]"
     >
       {vm.toastMessage && (
         <div
