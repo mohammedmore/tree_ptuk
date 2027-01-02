@@ -279,6 +279,7 @@ export function App() {
                   onPlanCourse={shell.handlePlanCourse}
                   activeMajorName={academic.activeMajorName}
                   syncTimeText={shell.syncTimeText}
+                  syncLastUpdatedAt={shell.syncLastUpdatedAt}
                   weeklySchedule={schedule.weeklySchedule}
                   setWeeklySchedule={schedule.setWeeklySchedule}
                 />
@@ -295,6 +296,7 @@ export function App() {
                     ui.setWeeklyScheduleModalOpen(true)
                   }
                   syncTimeText={shell.syncTimeText}
+                  syncLastUpdatedAt={shell.syncLastUpdatedAt}
                   completedCourses={academic.completedCourses}
                 />
               )}

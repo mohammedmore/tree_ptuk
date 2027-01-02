@@ -46,6 +46,7 @@ interface CoursesPageProps {
   onPlanCourse: (courseId: string) => void;
   activeMajorName?: string;
   syncTimeText?: string;
+  syncLastUpdatedAt?: string | null;
   weeklySchedule?: Record<string, Record<string, ScheduleEntry>>;
   setWeeklySchedule?: React.Dispatch<
     React.SetStateAction<Record<string, Record<string, ScheduleEntry>>>
@@ -66,7 +67,8 @@ export const CoursesPage: React.FC<CoursesPageProps> = ({
   onToggleEquivalent,
   onPlanCourse,
   activeMajorName: _activeMajorName = "الخطة الدراسية الجامعية",
-  syncTimeText = "منذ قليل",
+  syncTimeText = "لم يتم التحديث بعد",
+  syncLastUpdatedAt = null,
   weeklySchedule,
   setWeeklySchedule,
   failedCourseIds: failedCourseIdsProp,
@@ -289,6 +291,7 @@ export const CoursesPage: React.FC<CoursesPageProps> = ({
       <div data-feature-tour="courses-view courses-search courses-categories courses-instructors courses-status">
         <CoursesHeaderFilters
           syncTimeText={syncTimeText}
+          syncLastUpdatedAt={syncLastUpdatedAt}
           totalEquivalentCredits={catalogState.totalEquivalentCredits}
           viewMode={viewMode}
           onChangeViewMode={setViewMode}

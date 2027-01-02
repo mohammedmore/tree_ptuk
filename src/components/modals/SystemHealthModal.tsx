@@ -17,6 +17,7 @@ import {
 import { cn } from "../../utils";
 import { BaseModal } from "../common/BaseModal";
 import { getStudentSessionToken } from "../../services/studentService";
+import { apiClient } from "../../services/apiClient";
 
 interface SystemHealthModalProps {
   isOpen: boolean;
@@ -124,14 +125,25 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
     try {
-      const res = await fetch("/api/observability/stats", {
-        signal: controller.signal,
-        headers,
-      });
+      const res = await fetch(
+        apiClient.resolveUrl("/api/observability/stats"),
+        {
+          signal: controller.signal,
+          headers,
+        },
+      );
 
       if (res.status === 401 || res.status === 403) {
         setIsAuthRequired(true);
         setError("يتطلب صلاحيات المشرفين (Admin Access) لعرض مؤشرات النظام.");
+        return;
+      }
+
+      if (res.status === 404) {
+        setIsAuthRequired(false);
+        setError(
+          "يعمل الموقع حالياً بوضع النشر المباشر (Vercel + Supabase) بدون خادم Express منفصل؛ مؤشرات السيرفر متاحة فقط عند تشغيل الخادم الخلفي.",
+        );
         return;
       }
 
@@ -157,12 +169,15 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({
     if (!adminKeyInput.trim()) return;
     setAuthSubmitting(true);
     try {
-      const res = await fetch("/api/observability/stats", {
-        headers: {
-          Accept: "application/json",
-          "x-api-key": adminKeyInput.trim(),
+      const res = await fetch(
+        apiClient.resolveUrl("/api/observability/stats"),
+        {
+          headers: {
+            Accept: "application/json",
+            "x-api-key": adminKeyInput.trim(),
+          },
         },
-      });
+      );
       if (res.ok) {
         if (typeof window !== "undefined") {
           window.sessionStorage?.setItem(
@@ -175,6 +190,11 @@ export const SystemHealthModal: React.FC<SystemHealthModalProps> = ({
         setError(null);
         const payload = (await res.json()) as ObservabilityData;
         setData(payload);
+      } else if (res.status === 404) {
+        setIsAuthRequired(false);
+        setError(
+          "يعمل الموقع حالياً بوضع النشر المباشر (Vercel + Supabase) بدون خادم Express منفصل.",
+        );
       } else {
         setError("مفتاح الإدارة غير صالح. تم رفض الوصول.");
       }

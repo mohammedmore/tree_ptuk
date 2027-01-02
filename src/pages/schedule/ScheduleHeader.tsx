@@ -13,14 +13,18 @@ import {
   Bookmark,
   Download,
   ChevronDown,
+  Clock,
+  AlertTriangle,
 } from "lucide-react";
 import { SEMESTERS } from "../../constants";
 import type { ScheduleDraft } from "../../core/scheduleDrafts";
+import { getCatalogFreshnessInfo } from "../../services/syncService";
 import { cn } from "../../utils";
 import { triggerHaptic } from "../../utils/haptics";
 
 interface ScheduleHeaderProps {
   syncTimeText: string;
+  syncLastUpdatedAt?: string | null;
   scheduledCount: number;
   gapStats: { totalGaps: number; rating: string };
   selectedSemester: string;
@@ -42,6 +46,7 @@ interface ScheduleHeaderProps {
 
 export const ScheduleHeader: React.FC<ScheduleHeaderProps> = ({
   syncTimeText,
+  syncLastUpdatedAt = null,
   scheduledCount,
   gapStats,
   selectedSemester,
@@ -120,9 +125,41 @@ export const ScheduleHeader: React.FC<ScheduleHeaderProps> = ({
               </>
             )}
           </div>
-          <p className="text-[12px] text-[var(--text-3)] mt-1 m-0">
-            آخر تحديث للشعب: {syncTimeText}
-          </p>
+          {(() => {
+            const freshness = getCatalogFreshnessInfo(syncLastUpdatedAt);
+            const displaySyncText = freshness.hasSynced
+              ? freshness.relativeText
+              : syncTimeText;
+            return (
+              <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold border",
+                    freshness.isStale
+                      ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                      : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
+                  )}
+                  title={
+                    freshness.absoluteText
+                      ? `تاريخ آخر تحديث للشعب: ${freshness.absoluteText}`
+                      : "يتم تحديث الشعب دورياً من قبل إدارة المخطط"
+                  }
+                >
+                  {freshness.isStale ? (
+                    <AlertTriangle size={12} className="shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Clock size={12} className="shrink-0" aria-hidden="true" />
+                  )}
+                  <span>آخر تحديث للشعب: {displaySyncText}</span>
+                </span>
+                {freshness.isStale && freshness.hasSynced && (
+                  <span className="text-[11px] text-amber-700 dark:text-amber-300">
+                    قد تختلف حالة بعض الشعب عن البوابة
+                  </span>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

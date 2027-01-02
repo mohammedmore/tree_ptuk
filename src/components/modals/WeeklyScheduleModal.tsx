@@ -649,15 +649,15 @@ export const WeeklyScheduleModal: React.FC<WeeklyScheduleModalProps> = ({
     const perm = await ensureNotificationPermission();
     if (perm === "granted") {
       sendBrowserNotification(
-        "تم تفعيل تتبع الشعب المغلقة في الجدول",
-        `تتم الآن مراقبة (${closedSections.length}) شعبة مغلقة عبر المتصفح. ستصلك رسالة فورية عند توفر مقعد.`,
+        "تم حفظ تتبع الشعب المغلقة في الجدول",
+        `تمت إضافة (${closedSections.length}) شعبة مغلقة للمتابعة. سيتم تنبيهك تلقائياً عند أول تحديث للشعب يظهر فيه مقعد مفتوح.`,
       );
       setTrackedFeedback(
-        `تمت إضافة ${closedSections.length} شعبة مغلقة للمراقبة الفورية عبر المتصفح!`,
+        `تمت إضافة ${closedSections.length} شعبة مغلقة للمتابعة عند تحديث الشعب!`,
       );
     } else {
       setTrackedFeedback(
-        `تمت إضافة ${closedSections.length} شعبة مغلقة! يُرجى السماح بإشعارات المتصفح لتصلك التنبيهات فوراً.`,
+        `تمت إضافة ${closedSections.length} شعبة مغلقة! يُرجى السماح بإشعارات المتصفح ليصلك التنبيه عند تحديث الشعب.`,
       );
     }
     scheduleFeedbackReset(4000);

@@ -2,6 +2,7 @@ import { courses as fallbackCourses } from "../data.ts";
 import { apiClient, getBaseApiUrl } from "./apiClient";
 import { normalizeDayKey } from "./scheduleSolver";
 import { saveCatalogToIndexedDB, loadCatalogFromIndexedDB } from "./catalogDb";
+import { fetchCatalogFromSupabase } from "./supabaseCatalogClient";
 
 const STORAGE_CACHE_KEY = "ptuk_catalog_courses_cache";
 
@@ -258,7 +259,23 @@ async function loadCourses() {
     }
     throw new Error("لم يتم العثور على مساقات في الاستجابة.");
   } catch (fetchError) {
-    // Attempt graceful fallback: IndexedDB first, then localStorage, then static
+    // 1. Try direct read-only Supabase catalog (works on Vercel without Express API)
+    try {
+      const supabaseCourses = await fetchCatalogFromSupabase();
+      if (supabaseCourses && supabaseCourses.length > 0) {
+        const parsed = parseCourses(supabaseCourses);
+        if (parsed.length > 0) {
+          saveToLocalStorage(parsed);
+          saveCatalogToIndexedDB(parsed).catch(() => {});
+          isOfflineFallbackActive = false;
+          return parsed;
+        }
+      }
+    } catch {
+      // Continue to offline caches
+    }
+
+    // 2. Attempt graceful fallback: IndexedDB first, then localStorage, then static
     try {
       const idbCourses = await loadCatalogFromIndexedDB();
       if (idbCourses && idbCourses.length > 0) {

@@ -4,7 +4,6 @@ import "@xyflow/react/dist/style.css";
 import { CheckCircle2 } from "lucide-react";
 import { PlannerNodeActionsContext } from "../components/planner/PlannerNodeActionsContext";
 import { CourseSidebar } from "../components/planner/CourseSidebar";
-import { MajorTransferModal } from "../components/modals/MajorTransferModal";
 import { useAuthStore, useUIStore } from "../stores";
 import type { PlanPageProps } from "./plan/types";
 import { usePlanController } from "./plan/usePlanController";
@@ -77,7 +76,6 @@ function PlanFlowContent(props: PlanPageProps) {
             optionsMenuRef={vm.optionsMenuRef}
             isOptionsMenuOpen={vm.isOptionsMenuOpen}
             setIsOptionsMenuOpen={vm.setIsOptionsMenuOpen}
-            onOpenTransferModal={() => vm.setIsTransferModalOpen(true)}
             onAddCourse={onAddCourse}
             onOpenExportModal={() => vm.setIsExportModalOpen(true)}
             onSharePlanUrl={() => {
@@ -267,20 +265,6 @@ function PlanFlowContent(props: PlanPageProps) {
             activeMajorId={activeMajorId}
           />
         </div>
-
-        <MajorTransferModal
-          isOpen={vm.isTransferModalOpen}
-          onClose={() => vm.setIsTransferModalOpen(false)}
-          currentMajorId={
-            activeMajorId ||
-            (activeMajorName?.includes("أنظمة") ? "cse-2023" : "general")
-          }
-          currentMajorName={activeMajorName || "التخصص الحالي"}
-          completedCourses={completedCourses}
-          courseGrades={courseGrades}
-          allCourses={courses}
-          onApplyTransfer={vm.handleApplyMajorTransfer}
-        />
 
         {vm.isExportModalOpen && (
           <React.Suspense fallback={null}>

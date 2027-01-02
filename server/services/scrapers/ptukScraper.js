@@ -585,5 +585,11 @@ async function scrapePTUKSchedules(
   return [...coursesByCode.values()];
 }
 
-export { scrapePTUKSchedules };
+export {
+  scrapePTUKSchedules,
+  extractViewState,
+  getUpdateContent,
+  extractRowsFromXml,
+  addTableRows,
+};
 export default scrapePTUKSchedules;

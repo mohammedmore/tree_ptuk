@@ -53,6 +53,7 @@ interface WeeklySchedulePageProps {
   >;
   onShareSchedule?: () => void;
   syncTimeText?: string;
+  syncLastUpdatedAt?: string | null;
   onOpenScheduleSolver?: () => void;
   completedCourses?: Set<string>;
 }
@@ -63,7 +64,8 @@ export const WeeklySchedulePage: React.FC<WeeklySchedulePageProps> = ({
   weeklySchedule,
   setWeeklySchedule,
   onShareSchedule,
-  syncTimeText = "منذ قليل",
+  syncTimeText = "لم يتم التحديث بعد",
+  syncLastUpdatedAt = null,
   onOpenScheduleSolver,
 }) => {
   const [selectedSemester, setSelectedSemester] = useState<string>(() => {
@@ -299,6 +301,7 @@ export const WeeklySchedulePage: React.FC<WeeklySchedulePageProps> = ({
       <div data-feature-tour="schedule-semester schedule-export-share schedule-drafts">
         <ScheduleHeader
           syncTimeText={syncTimeText}
+          syncLastUpdatedAt={syncLastUpdatedAt}
           scheduledCount={scheduledList.length}
           gapStats={gapStats}
           selectedSemester={selectedSemester}

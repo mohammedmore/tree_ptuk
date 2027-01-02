@@ -14,7 +14,7 @@ import {
 } from "../services/majorService";
 import {
   fetchSyncStatus,
-  formatArabicSyncTime,
+  getCatalogFreshnessInfo,
   type SyncStatus,
 } from "../services/syncService";
 import {
@@ -29,6 +29,11 @@ import {
   shareScheduleToCloud,
   type SharedScheduleSnapshot,
 } from "../core/sharedSchedules";
+import {
+  enqueueMutation,
+  drainOfflineQueue,
+  getOfflineQueue,
+} from "../core/offlineQueue";
 import { writeAppStorageValue } from "../appStorage";
 import { CSV_HEADERS, escapeCsvValue, parseCsvRows } from "../core/csv";
 import {
@@ -231,10 +236,10 @@ export function usePlannerShell(navigateTo: (route: AppRoute) => void) {
     }
   }, [currentStudent]);
 
+  const syncLastUpdatedAt = syncStatus?.lastSyncTime ?? null;
   const syncTimeText = useMemo(() => {
-    if (!syncStatus?.lastSyncTime) return "منذ دقائق";
-    return formatArabicSyncTime(syncStatus.lastSyncTime);
-  }, [syncStatus]);
+    return getCatalogFreshnessInfo(syncLastUpdatedAt).relativeText;
+  }, [syncLastUpdatedAt]);
 
   const majorRequestSeqRef = useRef(0);
 
@@ -462,6 +467,16 @@ export function usePlannerShell(navigateTo: (route: AppRoute) => void) {
         },
       };
 
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        enqueueMutation("SHARE_SCHEDULE", snapshot);
+        uiStore.setShareState({
+          shareError:
+            "أنت غير متصل بالإنترنت حالياً. تم حفظ طلب المشاركة في الطابور وسيُرفع تلقائياً فور عودة الاتصال.",
+        });
+        showAppToast("تم حفظ طلب المشاركة للمزامنة فور عودة الإنترنت.");
+        return;
+      }
+
       const code = await shareScheduleToCloud(snapshot);
       uiStore.setShareState({ shareCode: code });
     } catch (err: unknown) {
@@ -474,7 +489,42 @@ export function usePlannerShell(navigateTo: (route: AppRoute) => void) {
       isSharingLockRef.current = false;
       uiStore.setShareState({ isSharing: false });
     }
-  }, [isDarkMode]);
+  }, [isDarkMode, showAppToast]);
+
+  // Automatically drain pending offline mutations whenever connectivity returns
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const flushOfflineQueue = async () => {
+      if (getOfflineQueue().length === 0) return;
+      const synced = await drainOfflineQueue(async (item) => {
+        if (item.type === "SHARE_SCHEDULE" && item.payload) {
+          const code = await shareScheduleToCloud(
+            item.payload as SharedScheduleSnapshot,
+          );
+          useUIStore.getState().setShareState({
+            shareCode: code,
+            shareError: null,
+          });
+          return true;
+        }
+        return true;
+      });
+      if (synced > 0) {
+        showAppToast(
+          `تمت مزامنة ${synced} عملية معلقة بنجاح بعد عودة الاتصال.`,
+        );
+      }
+    };
+
+    if (typeof navigator === "undefined" || navigator.onLine) {
+      void flushOfflineQueue();
+    }
+    const handleOnline = () => {
+      void flushOfflineQueue();
+    };
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, [showAppToast]);
 
   const handleOpenShare = useCallback(() => {
     const uiStore = useUIStore.getState();
@@ -917,6 +967,7 @@ export function usePlannerShell(navigateTo: (route: AppRoute) => void) {
     earnedCredits,
     completedCreditsPerCategory,
     syncTimeText,
+    syncLastUpdatedAt,
     ui,
     academic,
     schedule,

@@ -1025,7 +1025,6 @@ describe("Milestone 3: 10-Student Persona Multi-Angle Evaluation Suite", () => {
         "CourseComparisonDrawer.tsx",
         "DoctorScheduleModal.tsx",
         "ExportModal.tsx",
-        "MajorTransferModal.tsx",
         "ResetConfirmationModal.tsx",
         "SectionSwapModal.tsx",
         "StudentRecordsModal.tsx",

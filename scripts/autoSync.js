@@ -158,13 +158,9 @@ async function replaceSectionBlocks(
   return sectionBlocksData.length;
 }
 
-export async function runPTUKSync() {
+export async function uploadCatalogToSupabase(catalog, options = {}) {
   requireSupabaseConfiguration();
   const supabase = createClient(supabaseUrl, supabaseKey);
-
-  console.log("Authenticating to PTUK Edugate...");
-  const { cookie, viewState } = await authenticatePTUK();
-  const catalog = await scrapePTUKSchedules(cookie, viewState);
 
   if (!Array.isArray(catalog) || catalog.length === 0) {
     throw new Error("The PTUK scraper returned no courses; refusing to sync.");
@@ -202,9 +198,47 @@ export async function runPTUKSync() {
     sectionScheduleData,
   );
 
+  // Record exact last-updated timestamp in catalog_metadata so students see when sections were updated
+  const syncedAt = new Date().toISOString();
+  try {
+    await runSupabaseOperation("Upserting catalog_metadata", () =>
+      supabase.from("catalog_metadata").upsert(
+        {
+          id: 1,
+          last_synced_at: syncedAt,
+          total_courses: coursesData.length,
+          total_sections: sectionsData.length,
+          total_blocks: sectionBlocksCount,
+          semester_label: options.semesterLabel ?? null,
+          synced_by: options.syncedBy ?? "admin",
+        },
+        { onConflict: "id" },
+      ),
+    );
+  } catch (metaErr) {
+    const msg = metaErr instanceof Error ? metaErr.message : String(metaErr);
+    console.warn(
+      `Warning: could not update catalog_metadata (run supabase/catalog_metadata.sql once): ${msg}`,
+    );
+  }
+
   console.log(
-    `PTUK sync succeeded: ${coursesData.length} courses, ${sectionsData.length} sections, ${sectionBlocksCount} schedule blocks.`,
+    `PTUK sync succeeded: ${coursesData.length} courses, ${sectionsData.length} sections, ${sectionBlocksCount} schedule blocks (at ${syncedAt}).`,
   );
+
+  return {
+    syncedAt,
+    totalCourses: coursesData.length,
+    totalSections: sectionsData.length,
+    totalBlocks: sectionBlocksCount,
+  };
+}
+
+export async function runPTUKSync() {
+  console.log("Authenticating to PTUK Edugate...");
+  const { cookie, viewState } = await authenticatePTUK();
+  const catalog = await scrapePTUKSchedules(cookie, viewState);
+  return uploadCatalogToSupabase(catalog, { syncedBy: "autoSync" });
 }
 
 const isDirectExecution =

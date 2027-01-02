@@ -1,4 +1,5 @@
 import { apiClient } from "./apiClient";
+import { fetchCatalogSyncMetadataFromSupabase } from "./supabaseCatalogClient";
 
 export interface SyncStatus {
   success?: boolean;
@@ -11,9 +12,29 @@ export interface SyncStatus {
   lastErrorMessage?: string | null;
   nextScheduledSync?: string | null;
   syncIntervalCron?: string;
+  semesterLabel?: string | null;
+  source?: "api" | "supabase" | "cache";
+}
+
+export interface CatalogFreshnessInfo {
+  hasSynced: boolean;
+  ageHours: number | null;
+  isStale: boolean;
+  relativeText: string;
+  absoluteText: string | null;
 }
 
 const STORAGE_SYNC_CACHE_KEY = "ptuk_sync_status_cache";
+
+function persistSyncCache(data: SyncStatus): void {
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      window.localStorage.setItem(STORAGE_SYNC_CACHE_KEY, JSON.stringify(data));
+    } catch {
+      // Ignore storage quota error
+    }
+  }
+}
 
 export async function fetchSyncStatus(): Promise<SyncStatus> {
   try {
@@ -21,24 +42,28 @@ export async function fetchSyncStatus(): Promise<SyncStatus> {
       timeoutMs: 4000,
       skipAuth: true,
     });
-    if (typeof window !== "undefined" && window.localStorage) {
-      try {
-        window.localStorage.setItem(
-          STORAGE_SYNC_CACHE_KEY,
-          JSON.stringify(data),
-        );
-      } catch {
-        // Ignore storage quota error
-      }
-    }
-    return data;
+    const normalized: SyncStatus = { ...data, source: "api" };
+    persistSyncCache(normalized);
+    return normalized;
   } catch (err: unknown) {
+    // Direct Supabase fallback for Vercel/static deployments without Express API
+    try {
+      const supaStatus = await fetchCatalogSyncMetadataFromSupabase();
+      if (supaStatus && supaStatus.lastSyncTime) {
+        const normalized: SyncStatus = { ...supaStatus, source: "supabase" };
+        persistSyncCache(normalized);
+        return normalized;
+      }
+    } catch {
+      // Continue to cached status fallback
+    }
+
     // Return cached status if available
     if (typeof window !== "undefined" && window.localStorage) {
       const cached = window.localStorage.getItem(STORAGE_SYNC_CACHE_KEY);
       if (cached) {
         try {
-          return JSON.parse(cached) as SyncStatus;
+          return { ...(JSON.parse(cached) as SyncStatus), source: "cache" };
         } catch {
           // ignore corrupted cache
         }
@@ -71,6 +96,24 @@ export async function triggerManualSync(): Promise<{
     undefined,
     { timeoutMs: 15000 },
   );
+}
+
+export function formatAbsoluteArabicDateTime(
+  isoString: string | null | undefined,
+): string | null {
+  if (!isoString) return null;
+  const date = new Date(isoString);
+  if (isNaN(date.getTime())) return null;
+
+  const hours = date.getHours();
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  const period = hours >= 12 ? "م" : "ص";
+  const formattedHours = hours % 12 || 12;
+  const day = date.getDate();
+  const month = date.getMonth() + 1;
+  const year = date.getFullYear();
+
+  return `${day}/${month}/${year} الساعة ${formattedHours}:${minutes} ${period}`;
 }
 
 /**
@@ -112,4 +155,43 @@ export function formatArabicSyncTime(
   const year = date.getFullYear();
 
   return `${day}/${month}/${year} في ${formattedHours}:${minutes} ${period}`;
+}
+
+/**
+ * Evaluates how fresh the course sections catalog is for UI alerts.
+ * Marks catalog as stale if older than staleThresholdHours (default 24h) or never synced.
+ */
+export function getCatalogFreshnessInfo(
+  isoString: string | null | undefined,
+  staleThresholdHours = 24,
+): CatalogFreshnessInfo {
+  if (!isoString) {
+    return {
+      hasSynced: false,
+      ageHours: null,
+      isStale: true,
+      relativeText: "لم يتم التحديث بعد",
+      absoluteText: null,
+    };
+  }
+
+  const date = new Date(isoString);
+  if (isNaN(date.getTime())) {
+    return {
+      hasSynced: false,
+      ageHours: null,
+      isStale: true,
+      relativeText: "تاريخ غير معروف",
+      absoluteText: null,
+    };
+  }
+
+  const ageHours = Math.max(0, (Date.now() - date.getTime()) / 3600000);
+  return {
+    hasSynced: true,
+    ageHours,
+    isStale: ageHours >= staleThresholdHours,
+    relativeText: formatArabicSyncTime(isoString),
+    absoluteText: formatAbsoluteArabicDateTime(isoString),
+  };
 }

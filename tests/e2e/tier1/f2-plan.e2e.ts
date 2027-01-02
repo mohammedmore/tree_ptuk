@@ -281,45 +281,6 @@ export const tests: E2ETestCase[] = [
       }
     },
   },
-  {
-    id: "T1-F2-05",
-    tier: 1,
-    feature: "F2",
-    title:
-      "Major Transfer modal opens from #/plan and simulates course equivalence",
-    tags: ["tier1", "f2", "transfer"],
-    run: async (env) => {
-      const session = await openRouteAsStudent(env, regularStudent, "plan");
-      try {
-        const optionsMenuBtn = session.page
-          .locator("button")
-          .filter({ hasText: /^خيارات$/ })
-          .first();
-        await optionsMenuBtn.waitFor({ state: "visible", timeout: 10000 });
-        await optionsMenuBtn.click();
-
-        const transferBtn = session.page
-          .locator("button")
-          .filter({ hasText: /تحويل التخصص|محاكاة تحويل التخصص/ })
-          .first();
-        await transferBtn.waitFor({ state: "visible", timeout: 5000 });
-        await transferBtn.click();
-
-        const dialog = session.page.locator('[role="dialog"]:visible').last();
-        await dialog.waitFor({ state: "visible", timeout: 10000 });
-        const dialogText = await dialog.innerText();
-        assert.ok(
-          dialogText.includes("تحويل") || dialogText.includes("معادلة"),
-          "Expected Major Transfer modal content",
-        );
-
-        await session.page.keyboard.press("Escape");
-        assertStrictAppClean(session);
-      } finally {
-        await session.close();
-      }
-    },
-  },
 ];
 
 export function registerTests(registry: E2ETestRegistry): void {

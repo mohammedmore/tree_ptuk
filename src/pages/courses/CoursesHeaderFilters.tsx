@@ -6,8 +6,11 @@ import {
   LayoutGrid,
   List,
   BookOpen,
+  Clock,
+  AlertTriangle,
 } from "lucide-react";
 import { isOfflineCatalog } from "../../services/courseService";
+import { getCatalogFreshnessInfo } from "../../services/syncService";
 import { cn } from "../../utils";
 import { DoctorFilterCombobox } from "./DoctorFilterCombobox";
 
@@ -25,6 +28,7 @@ export interface ElectiveBucketSummary {
 
 interface CoursesHeaderFiltersProps {
   syncTimeText: string;
+  syncLastUpdatedAt?: string | null;
   totalEquivalentCredits: number;
   viewMode: "flat" | "grouped";
   onChangeViewMode: (mode: "flat" | "grouped") => void;
@@ -52,6 +56,7 @@ interface CoursesHeaderFiltersProps {
 
 export const CoursesHeaderFilters: React.FC<CoursesHeaderFiltersProps> = ({
   syncTimeText,
+  syncLastUpdatedAt = null,
   totalEquivalentCredits,
   viewMode,
   onChangeViewMode,
@@ -76,6 +81,11 @@ export const CoursesHeaderFilters: React.FC<CoursesHeaderFiltersProps> = ({
   onChangeCategoryFilter,
   electiveBuckets,
 }) => {
+  const freshness = getCatalogFreshnessInfo(syncLastUpdatedAt);
+  const displaySyncText = freshness.hasSynced
+    ? freshness.relativeText
+    : syncTimeText;
+
   return (
     <>
       <header className="px-4 sm:px-6 py-3.5 border-b border-[var(--line)] bg-[var(--surface)] shrink-0 no-print">
@@ -84,8 +94,32 @@ export const CoursesHeaderFilters: React.FC<CoursesHeaderFiltersProps> = ({
             <h1 className="text-[20px] sm:text-[22px] font-bold text-[var(--text)] font-['Noto_Naskh_Arabic',serif] leading-tight m-0">
               دليل المواد
             </h1>
-            <p className="text-[12px] text-[var(--text-3)] mt-1 mb-0 flex items-center gap-2 flex-wrap">
-              <span>آخر تحديث للشعب: {syncTimeText}</span>
+            <div className="text-[12px] text-[var(--text-3)] mt-1.5 mb-0 flex items-center gap-2 flex-wrap">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold border",
+                  freshness.isStale
+                    ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                    : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25",
+                )}
+                title={
+                  freshness.absoluteText
+                    ? `تاريخ آخر تحديث للشعب: ${freshness.absoluteText}`
+                    : "يتم تحديث الشعب دورياً من قبل إدارة المخطط"
+                }
+              >
+                {freshness.isStale ? (
+                  <AlertTriangle size={12} className="shrink-0" aria-hidden="true" />
+                ) : (
+                  <Clock size={12} className="shrink-0" aria-hidden="true" />
+                )}
+                <span>آخر تحديث للشعب: {displaySyncText}</span>
+              </span>
+              {freshness.isStale && freshness.hasSynced && (
+                <span className="text-[11px] text-amber-700 dark:text-amber-300">
+                  قد تختلف حالة بعض الشعب في بوابة الجامعة حالياً
+                </span>
+              )}
               {totalEquivalentCredits > 0 && (
                 <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--sunken)] border border-[var(--line)] text-[var(--text-2)] font-semibold tabular-nums">
                   الساعات المعادلة: {totalEquivalentCredits} س
@@ -100,7 +134,7 @@ export const CoursesHeaderFilters: React.FC<CoursesHeaderFiltersProps> = ({
                   <span>نسخة محفوظة محلياً (Offline)</span>
                 </span>
               )}
-            </p>
+            </div>
           </div>
 
           <search className="flex flex-wrap items-center gap-2">

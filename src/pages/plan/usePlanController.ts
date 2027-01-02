@@ -11,7 +11,6 @@ import { getCachedStudentProfile } from "../../services/studentService";
 import { useAcademicStore } from "../../stores";
 import type { PlanPageProps } from "./types";
 import { buildMobileSemestersData } from "./planHelpers";
-import * as derived from "./planDerivedHelpers";
 import { usePlanGraph } from "./usePlanGraph";
 import { usePlanMetrics } from "./usePlanMetrics";
 
@@ -26,13 +25,10 @@ export function usePlanController(props: PlanPageProps) {
     courseGrades = {},
     failedCourseIds = [],
     selectedElectives = {},
-    setSelectedElectives,
-    setPlannedCourses,
     categoryRequirements,
     totalDegreeCredits: externalTotalDegreeCredits,
   } = props;
 
-  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isOptionsMenuOpen, setIsOptionsMenuOpen] = useState(false);
   const optionsMenuRef = useRef<HTMLDivElement>(null);
@@ -254,43 +250,7 @@ export function usePlanController(props: PlanPageProps) {
     }
   }, [completedCourses, showToast]);
 
-  const handleApplyMajorTransfer = useCallback(
-    async (newMajorId: string) => {
-      if (!newMajorId) return;
-      try {
-        const result = await derived.executeMajorTransferMigration({
-          newMajorId,
-          completedCourses,
-          coursesById: metrics.coursesById,
-          plannedCourses,
-          selectedElectives,
-          setPlannedCourses,
-          setSelectedElectives,
-        });
-        setSelectedCourseId(null);
-        setPinnedCourseId(null);
-        setActiveCriticalPathId(null);
-        showToast(
-          `تم تطبيق التحويل إلى "${result.majorName}" ومعادلة ${result.migratedCount} مساقاً بنجاح.`,
-        );
-      } catch {
-        showToast("تعذر تحميل خطة التخصص المستهدف أثناء التحويل.");
-      }
-    },
-    [
-      completedCourses,
-      metrics.coursesById,
-      plannedCourses,
-      selectedElectives,
-      setPlannedCourses,
-      setSelectedElectives,
-      showToast,
-    ],
-  );
-
   return {
-    isTransferModalOpen,
-    setIsTransferModalOpen,
     isExportModalOpen,
     setIsExportModalOpen,
     isOptionsMenuOpen,
@@ -363,7 +323,6 @@ export function usePlanController(props: PlanPageProps) {
     ),
     clearAllFilters,
     handleSyncFromPortal,
-    handleApplyMajorTransfer,
     ...graph,
   };
 }

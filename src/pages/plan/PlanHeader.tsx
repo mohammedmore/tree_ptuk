@@ -33,7 +33,6 @@ interface PlanHeaderProps {
   optionsMenuRef: React.RefObject<HTMLDivElement | null>;
   isOptionsMenuOpen: boolean;
   setIsOptionsMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  onOpenTransferModal: () => void;
   onAddCourse?: () => void;
   onOpenExportModal: () => void;
   onSharePlanUrl: () => void;
@@ -87,7 +86,6 @@ export const PlanHeader: React.FC<PlanHeaderProps> = (props) => {
     optionsMenuRef,
     isOptionsMenuOpen,
     setIsOptionsMenuOpen,
-    onOpenTransferModal,
     onAddCourse,
     onOpenExportModal,
     onSharePlanUrl,
@@ -307,17 +305,6 @@ export const PlanHeader: React.FC<PlanHeaderProps> = (props) => {
 
             {isOptionsMenuOpen && (
               <div className="absolute end-0 top-full mt-1.5 w-56 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg shadow-[var(--shadow-pop)] z-50 py-1 text-[13px]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsOptionsMenuOpen(false);
-                    onOpenTransferModal();
-                  }}
-                  className={menuItem}
-                >
-                  محاكاة تحويل التخصص
-                </button>
-
                 {onAddCourse && (
                   <button
                     type="button"

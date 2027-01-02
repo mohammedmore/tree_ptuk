@@ -5,9 +5,7 @@ import {
 import { TOTAL_CREDITS, getYearOfCourse, isCseMajor } from "../../constants";
 import type { AdvisoryPlanResult } from "../../core/advisoryPlan";
 import { calculateGPA } from "../../core/courseProgress";
-import { fetchMajorPlan, setActiveMajorId } from "../../services/majorService";
 import { getCachedStudentProfile } from "../../services/studentService";
-import { useAcademicStore } from "../../stores";
 import { normalizeArabicText } from "../../utils";
 
 export function resolvePlanTotalDegreeCredits(params: {
@@ -186,67 +184,4 @@ export function computeCompletedCreditsPerCategory(
     }
   });
   return counts;
-}
-
-export async function executeMajorTransferMigration(params: {
-  newMajorId: string;
-  completedCourses: Set<string>;
-  coursesById: Map<string, Course>;
-  plannedCourses: Record<string, string>;
-  selectedElectives?: Record<string, string>;
-  setPlannedCourses?: (p: Record<string, string>) => void;
-  setSelectedElectives?: (e: Record<string, string>) => void;
-}): Promise<{ majorName: string; migratedCount: number }> {
-  const {
-    newMajorId,
-    completedCourses,
-    coursesById,
-    plannedCourses,
-    selectedElectives,
-    setPlannedCourses,
-    setSelectedElectives,
-  } = params;
-
-  const detail = await fetchMajorPlan(newMajorId);
-  const targetCourses = Array.isArray(detail.courses) ? [...detail.courses] : [];
-  const targetIds = new Set(targetCourses.map((c) => c.id));
-
-  const migratedCompleted = new Set<string>();
-  completedCourses.forEach((code) => {
-    const orig = coursesById.get(code);
-    if (targetIds.has(code)) {
-      migratedCompleted.add(code);
-    } else if (
-      orig &&
-      (orig.category?.includes("جامعة") || orig.category?.includes("حرة"))
-    ) {
-      migratedCompleted.add(code);
-      targetCourses.push(orig);
-      targetIds.add(code);
-    }
-  });
-
-  const migratedPlanned: Record<string, string> = {};
-  Object.entries(plannedCourses).forEach(([cId, sem]) => {
-    if (targetIds.has(cId) && !migratedCompleted.has(cId)) {
-      migratedPlanned[cId] = sem;
-    }
-  });
-
-  const store = useAcademicStore.getState();
-  if (targetCourses.length > 0) store.setCourses(targetCourses);
-  store.setActiveMajor(newMajorId, detail.name, detail.categoryRequirements);
-  store.setCompletedCourses(migratedCompleted);
-  if (setPlannedCourses) setPlannedCourses(migratedPlanned);
-  else store.setPlannedCourses(migratedPlanned);
-
-  if (setSelectedElectives && selectedElectives) {
-    const filteredElectives = Object.fromEntries(
-      Object.entries(selectedElectives).filter(([, cId]) => targetIds.has(cId)),
-    );
-    setSelectedElectives(filteredElectives);
-  }
-  setActiveMajorId(newMajorId, detail.name);
-
-  return { majorName: detail.name, migratedCount: migratedCompleted.size };
 }

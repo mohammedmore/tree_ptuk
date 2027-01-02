@@ -383,6 +383,95 @@ export function sendBrowserNotification(title: string, body: string): boolean {
   return false;
 }
 
+export interface NewlyOpenedSeatAlert {
+  courseCode: string;
+  courseName: string;
+  sec: string;
+  instructor?: string;
+}
+
+/**
+ * Compares locally tracked closed sections against freshly loaded catalog data.
+ * Whenever a previously closed tracked section is now open, marks it as open
+ * (to avoid duplicate alerts), fires a browser notification if permitted, and
+ * returns the newly opened alerts for in-app display.
+ */
+export function checkTrackedSeatsAgainstCatalog(
+  catalogCourses: Array<{
+    id: string;
+    name?: string;
+    sections?: Array<{
+      sec: string;
+      status?: string;
+      instructor?: string;
+    }>;
+  }>,
+): NewlyOpenedSeatAlert[] {
+  if (!Array.isArray(catalogCourses) || catalogCourses.length === 0) return [];
+  const tracked = getTrackedSeats();
+  if (tracked.length === 0) return [];
+
+  const catalogById = new Map(catalogCourses.map((c) => [c.id, c]));
+  const newlyOpened: NewlyOpenedSeatAlert[] = [];
+  let changed = false;
+
+  const updated = tracked.map((item) => {
+    if (!item.isFull) return item;
+    const course = catalogById.get(item.courseCode);
+    if (!course || !Array.isArray(course.sections) || course.sections.length === 0) {
+      return item;
+    }
+
+    if (item.sec === "all") {
+      const openSec = course.sections.find((s) => !isSectionClosed(s.status));
+      if (openSec) {
+        changed = true;
+        newlyOpened.push({
+          courseCode: item.courseCode,
+          courseName: item.courseName || course.name || item.courseCode,
+          sec: openSec.sec,
+          instructor: openSec.instructor,
+        });
+        return { ...item, isFull: false };
+      }
+      return item;
+    }
+
+    const targetSec = course.sections.find(
+      (s) => String(s.sec) === String(item.sec),
+    );
+    if (targetSec && !isSectionClosed(targetSec.status)) {
+      changed = true;
+      newlyOpened.push({
+        courseCode: item.courseCode,
+        courseName: item.courseName || course.name || item.courseCode,
+        sec: targetSec.sec,
+        instructor: targetSec.instructor || item.instructor,
+      });
+      return { ...item, isFull: false };
+    }
+
+    return item;
+  });
+
+  if (changed && typeof window !== "undefined" && window.localStorage) {
+    try {
+      window.localStorage.setItem(STORAGE_SEATS_KEY, JSON.stringify(updated));
+    } catch {
+      // Ignore storage write error
+    }
+  }
+
+  for (const alert of newlyOpened) {
+    sendBrowserNotification(
+      `مقعد متاح الآن: ${alert.courseName}`,
+      `الشعبة ${alert.sec} لمادة ${alert.courseName} أصبحت مفتوحة في آخر تحديث للشعب!`,
+    );
+  }
+
+  return newlyOpened;
+}
+
 export async function autoRequestAndNotify(
   courseName: string,
   sec: string,
@@ -394,10 +483,10 @@ export async function autoRequestAndNotify(
       webPushEnabled: true,
     });
     sendBrowserNotification(
-      "تتبع المقاعد المغلقة نشط في المتصفح.",
+      "تم حفظ تتبع الشعبة المغلقة",
       sec === "all"
-        ? `ستصلك إشعارات المتصفح الفورية فور فتح أي مقعد في الشعب المغلقة لمادة ${courseName}.`
-        : `ستصلك إشعارات المتصفح الفورية فور فتح مقعد في شعبة ${sec} لمادة ${courseName}.`,
+        ? `سيتم تنبيهك تلقائياً عند أول تحديث للشعب يظهر فيه مقعد مفتوح لمادة ${courseName}.`
+        : `سيتم تنبيهك تلقائياً عند أول تحديث للشعب يظهر فيه مقعد مفتوح في شعبة ${sec} لمادة ${courseName}.`,
     );
     return true;
   }

@@ -9,6 +9,7 @@ import {
   ensureNotificationPermission,
   isSectionClosed,
   getSectionCapacityDetails,
+  checkTrackedSeatsAgainstCatalog,
   type TrackedSeat,
 } from "../../core/seatTracker";
 import {
@@ -55,6 +56,18 @@ export function useCoursesTracking(expandedCourseId: string | null) {
           if (c && c.id) map[c.id] = c;
         }
         setCatalogMap(map);
+
+        const newlyOpened = checkTrackedSeatsAgainstCatalog(catalogCourses);
+        if (newlyOpened.length > 0) {
+          setTrackedList(getTrackedSeats());
+          const first = newlyOpened[0];
+          setWebPushNotice(
+            newlyOpened.length === 1 && first
+              ? `مقعد متاح الآن: ${first.courseName} (شعبة ${first.sec}) أصبحت مفتوحة في آخر تحديث للشعب!`
+              : `أصبحت ${newlyOpened.length} شعب كنت تتابعها مفتوحة الآن في آخر تحديث للشعب!`,
+          );
+          setTimeout(() => setWebPushNotice(""), 8000);
+        }
       })
       .catch((err) => {
         console.warn("Could not load catalog courses:", err);
@@ -127,8 +140,8 @@ export function useCoursesTracking(expandedCourseId: string | null) {
     const perm = await ensureNotificationPermission();
     if (perm === "granted") {
       sendBrowserNotification(
-        "تم تفعيل تتبع المقعد المغلق",
-        `ستصلك رسالة فورية على شاشتك فور فتح مقعد في ${secLabel} لمادة ${courseName}.`,
+        "تم حفظ تتبع الشعبة المغلقة",
+        `سيتم تنبيهك تلقائياً عند أول تحديث للشعب يظهر فيه مقعد مفتوح في ${secLabel} لمادة ${courseName}.`,
       );
       setPermissionWarning(null);
       return true;
